@@ -1,5 +1,5 @@
 {
-  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
+  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
   "case": "cause-prior-run",
   "entry": "packet",
   "description": "causes: contracts/fixtures/sidecar-bundle/production-shaped with a prior Run Record, so cause, cause_reason and cause_summary compare against it",

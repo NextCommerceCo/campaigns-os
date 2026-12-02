@@ -56,7 +56,7 @@ import { disabledLiveRead } from "./live-campaign-refs.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const GOLDEN_DIR = join(ROOT, "fixtures", "doctor-golden", "doctor");
-const BASE_SHA = "9b9076c971853ed55e52a123a1b1191381513f22";
+const BASE_SHA = "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10";
 const FROZEN_NOW = "2026-01-01T00:00:00.000Z";
 const REGEN = "UPDATE_GOLDEN=1 node --test src/doctor-golden.test.mjs";
 // Only the exact value "1" regenerates, and never under CI: a CI run that
