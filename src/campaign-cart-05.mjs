@@ -143,10 +143,6 @@ export function isSdk05Attribute(name) {
   return exact05.has(value) || prefixes05.some((prefix) => value.startsWith(prefix) && value.length > prefix.length);
 }
 
-// What 0.5 removed (migrating-from-0.4.md, "Removed"), each with how a built
-// page shows it and what replaces it. `markup` entries are read from element
-// attributes; `script` entries from the page's inline and campaign-owned
-// script text.
 // A script's text with its // and /* */ comments blanked out (each comment
 // character becomes a space, newlines kept), so a REMOVED_IN_05 script
 // pattern reads code only: a starter config.js that notes "SDK 0.5 removed
@@ -183,6 +179,10 @@ export function stripJsComments(text) {
   return out;
 }
 
+// What 0.5 removed (migrating-from-0.4.md, "Removed"), each with how a built
+// page shows it and what replaces it. `markup` entries are read from element
+// attributes; `script` entries from the page's inline and campaign-owned
+// script text.
 export const REMOVED_IN_05 = Object.freeze([
   Object.freeze({ id: "accept_upsell_action", kind: "markup", attribute: "data-next-action", value: "accept-upsell",
     label: 'data-next-action="accept-upsell"', remedy: 'Use data-next-upsell-action="add" inside the offer, or data-next-action="acceptUpsell".' }),
