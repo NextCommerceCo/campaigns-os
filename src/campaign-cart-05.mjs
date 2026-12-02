@@ -2,7 +2,7 @@
 // tolerate a page pinned to 0.5.0 or later without changing how they judge a
 // 0.4.x page.
 //
-// Source: NextCommerceCo/campaign-cart at tag v0.5.1 (rechecked from v0.5.0):
+// Source: NextCommerceCo/campaign-cart at tag v0.5.2 (rechecked from v0.5.0 and v0.5.1):
 //   docs/guides/migrating-from-0.4.md            (Removed, Deprecated)
 //   docs/architecture/parity-0.4.md              (every 0.4.43 name)
 //   docs/guides/attribute-reference/setup/loader-script.md, page-state.md
@@ -104,7 +104,7 @@ export const SDK_05_ERROR_VALUES = Object.freeze(["config", "load", "campaign"])
 // The data-next-* names the 0.5.x source reads or writes, by the recipe that
 // built SDK_DATA_NEXT_ATTRIBUTES, run at v0.5.1, less the deprecated names
 // (accordion, timer, tooltip, the tracking-tag meta) the 0.4.x index already
-// lists. v0.5.1 adds data-next-define to the v0.5.0 set. A 0.5 page reads
+// lists. v0.5.1 adds data-next-define to the v0.5.0 set; v0.5.2 adds none. A 0.5 page reads
 // these on top of the 0.4.x names its legacy layer keeps.
 export const SDK_05_DATA_NEXT_ATTRIBUTES = Object.freeze([
   "data-next-action", "data-next-active", "data-next-address", "data-next-address-field",
@@ -147,6 +147,42 @@ export function isSdk05Attribute(name) {
 // page shows it and what replaces it. `markup` entries are read from element
 // attributes; `script` entries from the page's inline and campaign-owned
 // script text.
+// A script's text with its // and /* */ comments blanked out (each comment
+// character becomes a space, newlines kept), so a REMOVED_IN_05 script
+// pattern reads code only: a starter config.js that notes "SDK 0.5 removed
+// nextConfig.googleMaps: ..." in a comment has no googleMaps key. String and
+// template literals are kept as they are, so a quoted event name still
+// matches. A regex literal is read as code; the patterns are warnings only.
+export function stripJsComments(text) {
+  const source = String(text ?? "");
+  let out = "";
+  let quote = null;
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (quote) {
+      out += char;
+      if (char === "\\" && i + 1 < source.length) { out += source[i + 1]; i += 1; }
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === "`") { quote = char; out += char; continue; }
+    if (char === "/" && source[i + 1] === "/") {
+      while (i < source.length && source[i] !== "\n") { out += " "; i += 1; }
+      if (i < source.length) out += "\n";
+      continue;
+    }
+    if (char === "/" && source[i + 1] === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const stop = end === -1 ? source.length : end + 2;
+      out += source.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop - 1;
+      continue;
+    }
+    out += char;
+  }
+  return out;
+}
+
 export const REMOVED_IN_05 = Object.freeze([
   Object.freeze({ id: "accept_upsell_action", kind: "markup", attribute: "data-next-action", value: "accept-upsell",
     label: 'data-next-action="accept-upsell"', remedy: 'Use data-next-upsell-action="add" inside the offer, or data-next-action="acceptUpsell".' }),

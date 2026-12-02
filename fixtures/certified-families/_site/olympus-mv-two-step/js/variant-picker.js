@@ -130,6 +130,63 @@
     return null;
   }
 
+  // ── Tier coupons ────────────────────────────────────────────────────────────
+  // next.swapCart() replaces the whole cart. On SDK 0.5 that includes the coupon the selected tier
+  // card applied (0.4.x kept it, and its selector added and removed card coupons itself). So after
+  // each swap the active card's data-next-bundle-vouchers are applied again, and on 0.5 a coupon that
+  // belongs only to another card is taken off. Codes already in the right state are skipped, which
+  // makes this a no-op on 0.4.x. Coupons the shopper typed are never touched.
+  function cardVouchers(card) {
+    var raw = card ? (card.getAttribute('data-next-bundle-vouchers') || '').trim() : '';
+    if (!raw) return [];
+    var list;
+    try { list = raw.charAt(0) === '[' ? JSON.parse(raw) : raw.split(','); } catch (e) { list = []; }
+    return (Array.isArray(list) ? list : []).map(function (c) { return String(c).trim(); }).filter(Boolean);
+  }
+
+  function appliedCoupons() {
+    try {
+      var data = window.next.getCartData() || {};
+      return (data.appliedCoupons || data.vouchers || []).map(function (c) {
+        return String((c && c.code) || c || '').toUpperCase();
+      });
+    } catch (e) { return []; }
+  }
+
+  // Codes go to the SDK exactly as the card writes them; only the comparisons ignore case.
+  function hasCode(list, code) {
+    var want = code.toUpperCase();
+    return list.some(function (c) { return String(c).toUpperCase() === want; });
+  }
+
+  // Never throws: a refused or failed coupon call must not stop the price / image refresh after a swap.
+  async function syncTierVouchers() {
+    var next = window.next;
+    if (!next || typeof next.applyCoupon !== 'function' || typeof next.getCartData !== 'function') return;
+    var active = [];
+    var others = [];
+    document.querySelectorAll('[data-next-bundle-selector] [data-next-bundle-card]').forEach(function (card) {
+      var codes = cardVouchers(card);
+      if (card.getAttribute('data-next-bundle-id') === 'buy' + activeQty) active = codes;
+      else others = others.concat(codes);
+    });
+    var i;
+    try {
+      if (next.actions && typeof next.actions.removeCoupon === 'function') {
+        for (i = 0; i < others.length; i++) {
+          if (!hasCode(active, others[i]) && hasCode(appliedCoupons(), others[i])) {
+            await next.actions.removeCoupon({ code: others[i] });
+          }
+        }
+      }
+      for (i = 0; i < active.length; i++) {
+        if (!hasCode(appliedCoupons(), active[i])) await next.applyCoupon(active[i]);
+      }
+    } catch (err) {
+      console.warn('[variant-picker] Unable to sync tier coupons', err);
+    }
+  }
+
   // ── Cart application (guarded — no-ops cleanly with no SDK) ─────────────────
   function applyCart() {
     if (!window.next) return Promise.resolve();
@@ -139,6 +196,7 @@
       if (seq !== cartApplySeq) return;
       if (typeof window.next.swapCart === 'function') {
         await window.next.swapCart(items);
+        if (seq === cartApplySeq) await syncTierVouchers();
         updateAllSlotPrices();
         updateAllSlotImages();
         return;

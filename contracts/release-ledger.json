@@ -6910,6 +6910,105 @@
         }
       ],
       "entry_sha256": "5387e30cd492c9fa02ca6dd10eae3458a0cbb5c763b099e0a9ae504e703f7774"
+    },
+    {
+      "id": "RL-0390",
+      "sequence": 374,
+      "date": "2026-12-02",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.0+agent.2",
+      "changelog_sha256": "bd69801327c551e6de51f9bd5a65e4190329940c878682a6e13c75c71576199e",
+      "agent_impact": "The vendored starter catalog, family script reference and certified-family fixtures follow the starter templates to Campaign Cart SDK 0.5.2, and the SDK support policy records 0.5.2 as latest_known_release, so template freshness names 0.5.2 as the current SDK. On an exact 0.5.0 pin, blocked-events-ignored-sdk-05 now advises pinning 0.5.1 or later, or 0.5.2 or later and moving the list to nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents (tracking event names such as upsell_completed); no check id or severity changes. An agent bumping a campaign to 0.5 also checks that tier coupons are JSON arrays, every page of a funnel resolves the same funnel name, swapCart re-applies card coupons, upsell tags do not route by page_location, coupon helper reads use the 0.5 shapes, and an older starter meta.adapter.js is replaced. Bundled skills carry revision 1.72.0+skills.3: an agent that loaded an earlier revision should start a fresh session.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "generated_runtime",
+          "path": "campaign-spec/rules/analytics-contract-shape.ts",
+          "surface_entry": null,
+          "summary": "blocked-events-ignored-sdk-05 advice names pinning 0.5.1 or later, or 0.5.2 or later with nextConfig.analytics.destinations.<name>.blockedEvents by tracking event name, instead of your own tag or a listener; the rule comment says the same."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "The analytics vendors note points per-destination filtering at destinations.<gtm|ga4|meta|rudderstack>.blockedEvents from 0.5.2, instead of saying destinations only turns a destination on or off."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/skills-revision.md",
+          "surface_entry": "docs/skills-revision.md",
+          "summary": "Examples name 1.72.0+skills.3."
+        },
+        {
+          "class": "skill",
+          "path": "skills.json",
+          "surface_entry": "skills.json",
+          "summary": "bundle_revision 1.72.0+skills.3; each skill one patch higher."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-sdk-bump/SKILL.md",
+          "surface_entry": null,
+          "summary": "Crossing to 0.5 adds destinations blockedEvents (0.5.2), JSON-array tier coupons, one funnel name per funnel, swapCart dropping card coupons, page_location on dl_upsell_purchase, coupon helper shapes and the starter meta.adapter.js; storage note checked to 0.5.2; a 0.5.2 known-changes row; revision 1.72.0+skills.3, version 1.0.29."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os-setup/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-build/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-polish/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-qa/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-lifecycle-orientation/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-run-evidence/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-readback-classification/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/contribution-intake/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
+        }
+      ],
+      "entry_sha256": "686babf51f4f582bac6a895d0d6a7923f8bad2b80dfd9ae3ecb8b42845953f4e"
     }
   ]
 }

@@ -3,7 +3,7 @@
   "purpose": "Bytes, SHA-256 and provenance of the public starter-family scripts doctor's family script divergence advisory compares a campaign's built copies against. Hashes establish equality; the blobs give line and hunk deltas. A filename or path match nominates a candidate; it does not prove the campaign copy descends from the family file.",
   "source": {
     "repo": "NextCommerceCo/campaign-cart-starter-templates",
-    "sha": "10237b6259259ff479c48d633ab6a331a654c9b9",
+    "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
     "pin": "contracts/commerce-surface-catalog.json _synced_from_sha"
   },
   "generated_by": "scripts/refresh-family-script-reference.mjs",
@@ -28,7 +28,7 @@
   },
   "families": {
     "apollo": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -68,16 +68,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/apollo/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/apollo/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",
@@ -152,7 +152,7 @@
       ]
     },
     "apollo-mv-single-step": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -192,16 +192,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/apollo-mv-single-step/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",
@@ -290,14 +290,14 @@
         {
           "built_path": "js/variant-picker.js",
           "source_path": "src/apollo-mv-single-step/assets/js/variant-picker.js",
-          "sha256": "22c01e436a86a4b9d5a48cc7a10f51db38ebb51172753333ef12020481553bfd",
-          "bytes": 17666,
-          "lines": 404
+          "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
+          "bytes": 20488,
+          "lines": 462
         }
       ]
     },
     "demeter": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -337,16 +337,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/demeter/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/demeter/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",
@@ -421,7 +421,7 @@
       ]
     },
     "olympus": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -461,16 +461,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/olympus/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",
@@ -545,7 +545,7 @@
       ]
     },
     "olympus-mv-single-step": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -585,16 +585,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/olympus-mv-single-step/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",
@@ -683,14 +683,14 @@
         {
           "built_path": "js/variant-picker.js",
           "source_path": "src/olympus-mv-single-step/assets/js/variant-picker.js",
-          "sha256": "22c01e436a86a4b9d5a48cc7a10f51db38ebb51172753333ef12020481553bfd",
-          "bytes": 17666,
-          "lines": 404
+          "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
+          "bytes": 20488,
+          "lines": 462
         }
       ]
     },
     "olympus-mv-two-step": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -737,16 +737,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/olympus-mv-two-step/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",
@@ -835,14 +835,14 @@
         {
           "built_path": "js/variant-picker.js",
           "source_path": "src/olympus-mv-two-step/assets/js/variant-picker.js",
-          "sha256": "22c01e436a86a4b9d5a48cc7a10f51db38ebb51172753333ef12020481553bfd",
-          "bytes": 17666,
-          "lines": 404
+          "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
+          "bytes": 20488,
+          "lines": 462
         }
       ]
     },
     "shop-single-step": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -875,16 +875,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/shop-single-step/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/shop-single-step/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",
@@ -959,7 +959,7 @@
       ]
     },
     "shop-three-step": {
-      "sdk_version": "0.4.43",
+      "sdk_version": "0.5.2",
       "scripts": [
         {
           "built_path": "js/axon.adapter.js",
@@ -1006,16 +1006,16 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/shop-three-step/assets/js/meta.adapter.js",
-          "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
-          "bytes": 15871,
-          "lines": 301
+          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+          "bytes": 11038,
+          "lines": 209
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/shop-three-step/assets/js/next-forwarder-core.js",
-          "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
-          "bytes": 23235,
-          "lines": 410
+          "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+          "bytes": 24883,
+          "lines": 428
         },
         {
           "built_path": "js/northbeam.adapter.js",

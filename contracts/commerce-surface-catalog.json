@@ -857,9 +857,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -869,8 +869,8 @@
       "templateReference": {
         "id": "template-reference-apollo",
         "family": "apollo",
-        "version": "sdk-0.4.43-shipping-coupon-tiers-2026-10-23",
-        "source_commit": "11af184434963340df74bee96a1f8559fcbf9028",
+        "version": "sdk-0.5.2-usd-2026-12-01",
+        "source_commit": "4e9ab75f10990a68b9f3733f8498e499fd61a161",
         "provenance_url": "https://raw.githubusercontent.com/NextCommerceCo/campaign-cart-starter-templates/main/docs/template-references/apollo/README.md",
         "contract_path": "contracts/commerce-surface-catalog.json",
         "standard_viewport_refs": [
@@ -880,10 +880,10 @@
             "url": "https://raw.githubusercontent.com/NextCommerceCo/campaign-cart-starter-templates/main/docs/template-references/apollo/checkout-desktop.png",
             "width": 1440,
             "height": 1491,
-            "sha256": "3a619d34f9fc8507b3a606db50218936c4d44bd1c2a21a2e8f87af3efa545fa7",
+            "sha256": "b329f312d0c8534b733fa8bbe40f544ece4d2f5e4045238600e6f61fb18d71e3",
             "device_profile": "Desktop 1440",
             "browser": "chromium",
-            "captured_at": "2026-10-23T22:04:21.000Z"
+            "captured_at": "2026-12-01T22:31:38.000Z"
           },
           {
             "id": "apollo-checkout-mobile",
@@ -891,10 +891,10 @@
             "url": "https://raw.githubusercontent.com/NextCommerceCo/campaign-cart-starter-templates/main/docs/template-references/apollo/checkout-mobile.png",
             "width": 390,
             "height": 2648,
-            "sha256": "5a8dc7560c89e7c9e162ed41a64af94a2324b0b725ff1c167719dc259ebf59a6",
+            "sha256": "e5c1420232e5f277962479f2f92d1f32845193ac3fcbd92c2ba16279eee0bf78",
             "device_profile": "Mobile 390",
             "browser": "chromium",
-            "captured_at": "2026-10-23T22:04:21.000Z"
+            "captured_at": "2026-12-01T22:31:38.000Z"
           }
         ]
       },
@@ -1289,9 +1289,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -1608,9 +1608,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -1918,9 +1918,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -2267,9 +2267,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -2714,9 +2714,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3078,9 +3078,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3368,9 +3368,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.4.43",
-        "verified_at": "2026-11-20T03:53:53Z",
-        "evidence": "sdk-0.4.43-2026-11-20",
+        "sdk_version": "0.5.2",
+        "verified_at": "2026-12-02T01:23:20Z",
+        "evidence": "sdk-0.5.2-2026-12-02",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3560,5 +3560,5 @@
   },
   "_synced_from_repo": "NextCommerceCo/campaign-cart-starter-templates",
   "_synced_from_ref": "main",
-  "_synced_from_sha": "10237b6259259ff479c48d633ab6a331a654c9b9"
+  "_synced_from_sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e"
 }

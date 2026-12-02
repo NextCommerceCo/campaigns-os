@@ -1,11 +1,11 @@
 ---
 name: next-campaigns-sdk-bump
-version: 1.0.28
+version: 1.0.29
 description: Bump a live campaign's Campaign Cart SDK from one 0.4.x release to a later 0.4.x, or from 0.4.x to 0.5.x, on a page-kit or static repo. Use for any request to bump, upgrade or move a campaign to SDK 0.4.x or 0.5.x, including when the repository has its own BUMP.md. Find every pin, check the release diff and storage against the campaign's own code, prove on a preview with approved test orders, and report what is not proven.
 ---
 
-Bundle revision: 1.72.0+skills.2
-Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.0+skills.2`
+Bundle revision: 1.72.0+skills.3
+Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.0+skills.3`
 from the campaign's Page Kit folder, where it runs the project's pinned copy and
 never installs one, at the start of each task. Start a fresh session if it
 reports `mismatch`: this text is already in your context and is never re-read
@@ -93,12 +93,20 @@ change for the page to load, and what no longer works, is this:
   `next.fomo()`; `token` and `pmData` on `payment:tokenized`. As above, do not
   just delete a removed call: name what replaces it, or stop and ask.
 - **Analytics.** `providers.*.blockedEvents` does nothing on 0.5.0 (it reads
-  only each provider's `enabled`); 0.5.1 reads it again, deprecated, so target
-  0.5.1 or later when a campaign relies on it. `providers.custom` does nothing
-  on any 0.5 release: post to the endpoint from `next.analytics.on('*', …)`.
-  `nextConfig.analytics.destinations` only turns a destination on or off, so
-  any other filtering goes in your own tag or that listener. The CampaignSpec
-  rule `AnalyticsContractShape` warns on both.
+  only each provider's `enabled`); 0.5.1 reads it again, deprecated, with
+  `dl_*` names, so target 0.5.1 or later when a campaign relies on it. From
+  0.5.2, `nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents`
+  keeps events off one destination by tracking event name, such as
+  `upsell_completed` (`gtm` keeps them off `window.dataLayer` and also takes
+  `dl_*` names). A bump may leave a working `providers` list as it is.
+  `providers.custom` does nothing on any 0.5 release: post to the endpoint
+  from `next.analytics.on('*', …)`. The CampaignSpec rule
+  `AnalyticsContractShape` warns on both.
+- **`page_location` on `dl_upsell_purchase` is the next page.** 0.4.43
+  reported the page where the upsell was accepted; 0.5 sends the event when
+  the next page loads, so it carries that page's URL. Search the funnel's tags
+  and scripts for anything that names or routes an upsell event by its page,
+  and tell the developer what changes.
 - **Meta PageView.** From 0.5.1 the SDK's Meta destination sends `PageView`
   on every page load, as 0.4.x did. Remove `fbq('track', 'PageView')` from
   any hand-written pixel base code on the funnel's pages, or Meta counts each
@@ -108,7 +116,41 @@ change for the page to load, and what no longer works, is this:
   `html.next-display-ready`), and `html[data-next-error="config|load|campaign"]`
   when it cannot start. Rewrite CSS or scripts that wait on
   `data-next-sdk-loading`.
-- **Open carts are lost.** No 0.5.x tag (checked to 0.5.1) ships
+- **Every page of a funnel must resolve the same funnel name.** 0.5 scopes
+  the cart and the order in storage by API key plus funnel name. The name is
+  `data-funnel` on the loader, else `nextConfig.funnel`, else
+  `<meta name="next-funnel">`, else the first folder of the path.
+  `storageScope` and `next-storage-scope` no longer set the scope; they only
+  name the legacy visitor id key. A funnel in its own folder is fine. A funnel
+  served from the site root with no funnel name gets a new scope on every
+  page: `dl_purchase` fires again on each later page and `dl_upsell_purchase`
+  is lost. The starter layouts emit `next-funnel` only on pages without their
+  own `meta_tags`, so a page that sets `meta_tags` must restate it. For a
+  root-level funnel, check the funnel name on every built page; set
+  `data-funnel` on the loader where they differ.
+- **Tier coupons must be a JSON array.** 0.5 reads `data-next-bundle-vouchers`
+  only as a JSON array (`'["CODE"]'`); 0.4 also read `CODE` and `A,B`. A plain
+  value is ignored with no error, and the card's discount is not applied.
+  0.4.43 reads the JSON form too, so fix every `data-next-bundle-vouchers`
+  value in the built pages that does not start with `[` before the bump, in
+  its own commit.
+- **`next.swapCart()` drops the card's coupons.** On 0.5 it replaces the cart
+  and removes coupons applied through `data-next-bundle-vouchers`; 0.4 kept
+  them. Coupons from `next.applyCoupon()` stay on both. The starter
+  `variant-picker.js` re-applies the card's codes after the swap; a funnel
+  with its own copy of that script, or its own `swapCart` call on a page that
+  also has card coupons, needs the same. Check the price after a swap in
+  step 6.
+- **Coupon helpers changed shape.** `next.applyCoupon()` resolves `true` or
+  `false` on 0.5, not `{ success, message }`, and `next.getCartData()` lists
+  coupons under `appliedCoupons`, not `vouchers`. That list may leave out card
+  coupons: do not read it to decide whether a card's discount is on. Update
+  scripts that read either.
+- **Starter `meta.adapter.js`.** The current starter file only does advanced
+  matching (its cookie re-sync is gone), and the starter partial loads it only
+  when `meta_advanced_matching_enabled` is set. A funnel carrying an older
+  copy takes the current file and partial in the bump.
+- **Open carts are lost.** No 0.5.x tag (checked to 0.5.2) ships
   `docs/compatibility/storage-migrations.v1.json`, so step 4 cannot run and
   0.5 does not read a 0.4 cart from storage. Tell the developer that shoppers
   mid-funnel at deploy lose their cart, and deploy in a quiet hour.
@@ -236,6 +278,7 @@ release notes:
 | 0.4.42 | `next:initialized` fires once and is not replayed. | Guard every listener, as above. |
 | 0.4.43 | Shop Pay in the express-checkout container. | Check whether the campaign's `expressCheckout.methodOrder` or the store shows it, as in the payment-methods bullet above, and plan it for step 6. |
 | 0.5.1 | Meta gets `PageView` from the SDK on every page load, `AddToCart` only for the first add of a session (GA4, RudderStack and `dl_add_to_cart` still get every add), and one `Purchase` per order, none for an accepted upsell. | Remove `fbq('track', 'PageView')` from the pixel base code. If the campaign counts accepted upsells in Meta, ask the developer how they should now be sent; do not add a second `Purchase` for the main order. In step 6, check Meta's test events show one `PageView` per page and one `Purchase` per order. |
+| 0.5.2 | `nextConfig.analytics.destinations.<gtm\|ga4\|meta\|rudderstack>.blockedEvents` keeps tracking events, by name, off one destination. The address suggestions header and every error-box message have a text key. | Nothing to change. If the campaign filters events per destination, the destinations list is the place for new filtering, as in the Analytics bullet above. |
 | Any, if a page has a hand-written `<link rel="modulepreload">` list of SDK files | The SDK's chunk file names change between versions. | Rebuild the list from the target tag's `dist/` or remove it; otherwise every listed file 404s. |
 
 ## 4. Storage check

@@ -365,9 +365,10 @@ Meta, RudderStack, a custom endpoint), which reach the page through
 `config.js`. On SDK 0.5.0 a provider's `blockedEvents` does nothing (0.5.0
 reads only each provider's `enabled`); 0.5.1 reads it again, deprecated. On
 any 0.5 release the `custom` provider does nothing. The CampaignSpec rule
-warns on both. `nextConfig.analytics.destinations` only turns a destination
-on or off, so to keep an event from one vendor on 0.5, filter it in your own
-tag or in a `next.analytics.on('*', fn)` listener.
+warns on both. From 0.5.2, to keep an event from one destination, list it
+under `nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents`
+by its tracking event name, such as `upsell_completed` (`gtm` keeps it off
+`window.dataLayer` and also takes `dl_*` names).
 
 The CampaignSpec declares them under `analytics.vendors`, keyed by vendor,
 in the shape the Map Builder saves:
