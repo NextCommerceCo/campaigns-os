@@ -102,6 +102,12 @@ const UNKNOWN_SHAPE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)?$/;
 // set does not have (null in the 0.5 set) owns nothing.
 const owns = (attrs, ownership) => ownership != null && attrs.has(ownership.attribute) && (ownership.values == null || ownership.values.includes(attrs.get(ownership.attribute)));
 
+// The 0.4 {qty} forms ({qty*2}, {qty+1}) are always scanned for, so a set
+// without a quantity-text renderer (0.5) still reports one as unowned
+// instead of letting the raw text through unseen.
+const QTY_FORMS_04 = SDK_TEMPLATE_PLACEHOLDERS.quantity_text.qty_forms;
+const QTY_SHAPE_04 = new RegExp(`^(?:${QTY_FORMS_04})$`);
+
 function grammarOf(set) {
   const qtyForms = set.quantity_text?.qty_forms ?? null;
   const qty = qtyForms ? new RegExp(`^(?:${qtyForms})$`) : null;
@@ -115,10 +121,10 @@ function grammarOf(set) {
   };
   return {
     set,
-    candidate: new RegExp(`\\{([A-Za-z_][A-Za-z0-9_]*(?:\\.${FIELD})*${qtyForms ? `|${qtyForms}` : ""})\\}`, "g"),
+    candidate: new RegExp(`\\{([A-Za-z_][A-Za-z0-9_]*(?:\\.${FIELD})*|${qtyForms ?? QTY_FORMS_04})\\}`, "g"),
     isQty: (value) => qty != null && qty.test(value),
     isKnown,
-    isCandidate: (value) => isKnown(value) || UNKNOWN_SHAPE.test(value),
+    isCandidate: (value) => isKnown(value) || UNKNOWN_SHAPE.test(value) || QTY_SHAPE_04.test(value),
     ownsItemList: (attrs) => itemLists.some((ownership) => owns(attrs, ownership)),
   };
 }

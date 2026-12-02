@@ -59,6 +59,11 @@ test("0.5.2: what 0.4 substituted live and 0.5 does not is no longer owned", () 
   assert.deepEqual(rowsOf("0.5.2", control).map((row) => [row.result, row.reason_code]), [["review", "unknown_brace"]]);
   // {package.*} has no 0.5 renderer.
   assert.deepEqual(rowsOf("0.5.2", "<p>{package.name}</p>").map((row) => [row.result, row.reason_code]), [["review", "unknown_brace"]]);
+  // 0.5 has no quantity-text renderer: every {qty} form stays as written, inside the old owner or not.
+  for (const body of ["<span data-next-quantity-text>{qty*2} bottles</span>", "<span>{qty+1}</span>", "<span>{qty-1}</span>", "<span>{qty}</span>"]) {
+    assert.deepEqual(rowsOf("0.5.2", body).map((row) => [row.result, row.reason_code]), [["review", "unknown_brace"]], body);
+  }
+  assert.equal(rowsOf("0.4.43", "<span data-next-quantity-text>{qty*2} bottles</span>")[0].result, "pass");
 });
 
 test("0.5.2: a live known 0.5 token: warning (live_token)", () => {
