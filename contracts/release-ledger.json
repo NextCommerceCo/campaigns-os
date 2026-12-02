@@ -6918,7 +6918,7 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.0+agent.2",
-      "changelog_sha256": "db4dc05133b3364dabeddc463b1ad8596428a4bfeaff5056b1718129e662d5c2",
+      "changelog_sha256": "4dd6aaf677ff37591feb44c54dff08f375bf8a7cdd0d525c4e321284d28ad3d9",
       "agent_impact": "The vendored starter catalog, family script reference and certified-family fixtures follow the starter templates to Campaign Cart SDK 0.5.2, and the SDK support policy records 0.5.2 as latest_known_release, so template freshness names 0.5.2 as the current SDK. On an exact 0.5.0 pin, blocked-events-ignored-sdk-05 now advises pinning 0.5.1 or later, or 0.5.2 or later and moving the list to nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents (tracking event names such as upsell_completed); no check id or severity changes. built_output.sdk_markup.removed_in_sdk_05 no longer warns on a removed name inside a JS comment. On the certified starters' 0.5.2 pin the cart placeholder check reads every page as unexercised (sdk_pin_unverified), as on any 0.5 pin. An agent bumping a campaign to 0.5 also checks that tier coupons are JSON arrays, every page of a funnel resolves the same funnel name, swapCart re-applies card coupons, upsell tags do not route by page_location, coupon helper reads use the 0.5 shapes, and an older starter meta.adapter.js is replaced. Bundled skills carry revision 1.72.0+skills.3: an agent that loaded an earlier revision should start a fresh session.",
       "compatibility": "compatible",
       "migration": "none",
@@ -7008,7 +7008,7 @@
           "summary": "Revision 1.72.0+skills.3; version one patch higher; text otherwise unchanged."
         }
       ],
-      "entry_sha256": "7ce340e7f122db3665fc24f9de0739ca68dd57abadda95db71109b8bdfab70ae"
+      "entry_sha256": "773bb51fb100b637ba51f08baf38a460109766841402a809314f60e8bd47242f"
     }
   ]
 }
