@@ -408,8 +408,13 @@ export const SDK_TEMPLATE_PLACEHOLDERS_VERIFIED_PINS = Object.freeze(["0.4.38", 
 // selector, bundle templates and toggle templates are removed (parity-0.4.md:
 // 132-133,138,182-183,199,222-223,351). So {quantity}, {step}, {qty...}, {package.*},
 // {bundle.*} and {toggle.*} are not 0.5 placeholders, and nothing but a
-// <template> and the order item list owns a token. Every token fill in 0.5
-// reads /\{([\w.]+)\}/ (src/dom/dom.ts:38), so a namespace takes any key.
+// <template> and the order item list owns a token. 0.5 still reads
+// data-next-cart-items, but only to find a scroll-hint target
+// (src/compat/widgets.ts:132-138); it renders no rows there and fills no
+// token in it. Every token fill in 0.5 reads /\{([\w.]+)\}/
+// (src/dom/dom.ts:38), so a namespace takes any key of word characters;
+// {item.unit-price} stays raw text. The check does not read keys inside a
+// <template> or an order row template: what is there is the SDK's to fill.
 //
 // Regenerate whole when a new 0.5 release is verified; never edit by hand:
 //
