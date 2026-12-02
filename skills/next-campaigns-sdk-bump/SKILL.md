@@ -98,7 +98,11 @@ change for the page to load, and what no longer works, is this:
   0.5.2, `nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents`
   keeps events off one destination by tracking event name, such as
   `upsell_completed` (`gtm` keeps them off `window.dataLayer` and also takes
-  `dl_*` names). A bump may leave a working `providers` list as it is.
+  `dl_*` names). A bump may leave a working `providers` list as it is, but a
+  `destinations.<name>.blockedEvents` list replaces that destination's
+  `providers` list rather than adding to it: to filter one more event, move
+  the whole list (`facebook` becomes `meta`, and ga4, meta and rudderstack
+  take tracking event names, not `dl_*` names).
   `providers.custom` does nothing on any 0.5 release: post to the endpoint
   from `next.analytics.on('*', …)`. The CampaignSpec rule
   `AnalyticsContractShape` warns on both.
@@ -278,7 +282,7 @@ release notes:
 | 0.4.42 | `next:initialized` fires once and is not replayed. | Guard every listener, as above. |
 | 0.4.43 | Shop Pay in the express-checkout container. | Check whether the campaign's `expressCheckout.methodOrder` or the store shows it, as in the payment-methods bullet above, and plan it for step 6. |
 | 0.5.1 | Meta gets `PageView` from the SDK on every page load, `AddToCart` only for the first add of a session (GA4, RudderStack and `dl_add_to_cart` still get every add), and one `Purchase` per order, none for an accepted upsell. | Remove `fbq('track', 'PageView')` from the pixel base code. If the campaign counts accepted upsells in Meta, ask the developer how they should now be sent; do not add a second `Purchase` for the main order. In step 6, check Meta's test events show one `PageView` per page and one `Purchase` per order. |
-| 0.5.2 | `nextConfig.analytics.destinations.<gtm\|ga4\|meta\|rudderstack>.blockedEvents` keeps tracking events, by name, off one destination. The address suggestions header and every error-box message have a text key. | Nothing to change. If the campaign filters events per destination, the destinations list is the place for new filtering, as in the Analytics bullet above. |
+| 0.5.2 | `nextConfig.analytics.destinations.<gtm\|ga4\|meta\|rudderstack>.blockedEvents` keeps tracking events, by name, off one destination. The address suggestions header and every error-box message have a text key. | Nothing to change. If the campaign filters events per destination, new filtering goes in the destinations list, moving that destination's whole `providers` list with it, since the destinations list replaces it (see the Analytics bullet above). |
 | Any, if a page has a hand-written `<link rel="modulepreload">` list of SDK files | The SDK's chunk file names change between versions. | Rebuild the list from the target tag's `dist/` or remove it; otherwise every listed file 404s. |
 
 ## 4. Storage check
