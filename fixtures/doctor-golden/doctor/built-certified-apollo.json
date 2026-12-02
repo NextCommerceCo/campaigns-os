@@ -1,5 +1,5 @@
 {
-  "base_sha": "6da4f7ca707eef2baf41018dfe125286187afc38",
+  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
   "case": "certified-apollo",
   "entry": "built",
   "description": "certified family apollo rendered fixture, read in place with --family apollo",
@@ -31,8 +31,7 @@
       "SDK markup: 4 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-element, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 7 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with apollo at NextCommerceCo/campaign-cart-starter-templates@10237b6 (SDK 0.4.43) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/apollo/config.js.",
-      "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
+      "Family scripts compared with apollo at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/apollo/config.js."
     ],
     "derived": {
       "mode": "built_site",
@@ -230,31 +229,33 @@
           "id": "cart_placeholders:_site/apollo/checkout/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:decd2fe7e498409c907145fbd26036d4f010855b8d01218d0f9e1532934ccf40",
+          "state_fingerprint": "sha256:d98892186b3b8a07f689fd5ad7ada01487ebe4622e574ae6fecf9fe483ffbb70",
           "observation": {
             "page": "_site/apollo/checkout/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 106592,
+            "bytes": 106599,
             "candidates": 25
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -264,31 +265,33 @@
           "id": "cart_placeholders:_site/apollo/landing/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:42e62462455dc3e935dfb29ad8233fab62123f96caa5037ccd6a67baffed44ef",
+          "state_fingerprint": "sha256:ce3ddf78b695fb227b160d0d68e9436e1f6ef36a2579860c53f45063cb0a491d",
           "observation": {
             "page": "_site/apollo/landing/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 151929,
+            "bytes": 151928,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -298,31 +301,33 @@
           "id": "cart_placeholders:_site/apollo/presell/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:80e79d7e941633232ae8d3c23c52e790333422e2dab2f229c375e402459ec136",
+          "state_fingerprint": "sha256:f2de2bf3edb4483cc9a9e68705d0504ab6b3ddfd11790816382db469574ed72c",
           "observation": {
             "page": "_site/apollo/presell/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 21659,
+            "bytes": 21658,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -332,31 +337,33 @@
           "id": "cart_placeholders:_site/apollo/receipt/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:efbbffe71b255d63dcccc4ba211532f106a1cfacbe17bd123fa86c9975bd882d",
+          "state_fingerprint": "sha256:d346b56a7b6666cf90a2dc28c81cb5a321331050d92d0308a036ca8865b87529",
           "observation": {
             "page": "_site/apollo/receipt/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 29124,
+            "bytes": 29123,
             "candidates": 8
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -366,31 +373,33 @@
           "id": "cart_placeholders:_site/apollo/upsell-bundle-stepper/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:f021f851d5c1f3f7ce4c713e9de1bd683bc258976bacfb205187eefcbc55ec29",
+          "state_fingerprint": "sha256:e2ed48e8419ea7f63113f362c06c8c0e80d13120e95604dd9adae9185baeaf79",
           "observation": {
             "page": "_site/apollo/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 28878,
+            "bytes": 28877,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -400,31 +409,33 @@
           "id": "cart_placeholders:_site/apollo/upsell-bundle-tier-cards/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:6fda7bae9c96f263fc91fd6be48b894a0be733aa594273b91efed3d3ef5564f1",
+          "state_fingerprint": "sha256:3dfcefc51b427b11629dd23e84b47129ebb3d39d0221544f2f4ba00a38b2b13e",
           "observation": {
             "page": "_site/apollo/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 30831,
+            "bytes": 30830,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -434,31 +445,33 @@
           "id": "cart_placeholders:_site/apollo/upsell-bundle-tier-pills/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:4f9abe7fb9b7b9e21bc8ccbdb3990285e738c43cba7d997f97d5b70ef9a30479",
+          "state_fingerprint": "sha256:1ae08c218a836d39e30e90c55bde08f20b87e146e7b5d8897f36e0873ac93c97",
           "observation": {
             "page": "_site/apollo/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 30320,
+            "bytes": 30319,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -468,31 +481,33 @@
           "id": "cart_placeholders:_site/apollo/upsell-single/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:5597493778bac50997d005d4731b1eec4dbeb076470179af97ba8b98403f343d",
+          "state_fingerprint": "sha256:513b4701415f339deb764c5b7dd53cbbd170ae3e188646f3791e146fa8fc085b",
           "observation": {
             "page": "_site/apollo/upsell-single/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 27060,
+            "bytes": 27059,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -502,31 +517,33 @@
           "id": "cart_placeholders:_site/apollo/upsell-vsl/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/apollo/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:0fb29ec45be7232ccfd89335ab52c80e5031f47d9c452500da2e0ebb556e2457",
+          "state_fingerprint": "sha256:634446ed5a099872b4a59c0203082f8326876e70b8a6daf18dd6217d2de117c3",
           "observation": {
             "page": "_site/apollo/upsell-vsl/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 36784,
+            "bytes": 36783,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -3008,9 +3025,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "10237b6259259ff479c48d633ab6a331a654c9b9",
-          "sdk_version": "0.4.43",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@10237b6 (SDK 0.4.43)"
+          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
+          "sdk_version": "0.5.2",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
         },
         "status": "compared",
         "reason": null,

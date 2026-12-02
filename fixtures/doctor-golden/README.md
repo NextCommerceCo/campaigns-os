@@ -20,6 +20,14 @@ Regenerations since, each a separately reviewed behavior change:
   that name the starter pin changed its sha and label, and cases that print
   olympus's certification date changed that date; nothing else changed
   beyond `base_sha`.
+- Starter catalog refresh to `bc97a08` (the certified families on Campaign
+  Cart SDK 0.5.2): cases that name the starter pin changed its sha, label and
+  SDK version, cases that print olympus's certification date changed it, the
+  family script reference's byte counts moved with the files, and every
+  certified page's `cart_placeholders` row reads `unexercised`
+  (`sdk_pin_unverified`, pin 0.5.2) where it read `pass` on 0.4.43, because
+  the placeholder lists are verified for 0.4.38 through 0.4.43 only; nothing
+  else changed beyond `base_sha`.
 
 ## Rules for refactor changes
 

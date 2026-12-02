@@ -48,9 +48,11 @@
  *  10. On an SDK pin of exactly 0.5.0, `providers.*.blockedEvents` does
  *      nothing: 0.5.0 reads only each provider's `enabled`. 0.5.1 reads it
  *      again, deprecated (src/compat/analytics/blocked.ts), so a pin of 0.5.1
- *      or later is silent. `nextConfig.analytics.destinations` only switches a
- *      destination on or off (and names the Meta store), so the advice is to
- *      filter in your own tag or a `next.analytics.on('*', …)` listener. On
+ *      or later is silent. 0.5.2 adds
+ *      `nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents`
+ *      (src/analytics/destinations.ts), which takes tracking event names such
+ *      as `upsell_completed` (`gtm` also takes `dl_*` names), so the advice is
+ *      to pin 0.5.1 or later, or 0.5.2 or later and move the list there. On
  *      any 0.5 pin an enabled `providers.custom` does nothing: the SDK lists
  *      `custom` as unsupported (src/compat/legacy/globals.ts); send to the
  *      endpoint from `next.analytics.on('*', …)` (0.5 migrating-from-0.4.md).
@@ -71,6 +73,8 @@ const VALID_MODES = new Set(['auto', 'manual', 'disabled'])
 const SDK_05_ANALYTICS_VERSION = '0.5.0'
 // The first 0.5 release that reads `providers.<x>.blockedEvents` again.
 const SDK_05_BLOCKED_EVENTS_READ_AGAIN_VERSION = '0.5.1'
+// The first 0.5 release with `destinations.<name>.blockedEvents`.
+const SDK_05_DESTINATION_BLOCKED_EVENTS_VERSION = '0.5.2'
 const PURCHASE_EVENT = /^(?:dl_)?purchase$/i
 // dl_* events 0.5 never sends, so blocking one on a 0.5 pin blocks nothing.
 // A package change is a dl_remove_from_cart and a dl_add_to_cart from 0.5.0.
@@ -263,7 +267,7 @@ export const AnalyticsContractShape: Rule = {
         }
         // 10. SDK 0.5.0 ignores blockedEvents (0.5.1 reads it again); every 0.5 pin ignores custom.
         if (blockedEventsIgnored && isStringArray(provider.blockedEvents) && (provider.blockedEvents as string[]).length) {
-          warn(`analytics.providers.${kind}.blockedEvents does nothing on Campaign Cart SDK ${versionRef!.version}: ${SDK_05_ANALYTICS_VERSION} reads only each provider's enabled flag. Pin ${SDK_05_BLOCKED_EVENTS_READ_AGAIN_VERSION} or later, which reads blockedEvents again (deprecated), or filter the event in your own tag or a next.analytics.on('*', fn) listener. nextConfig.analytics.destinations only turns a destination on or off.`, `${base}/blockedEvents`, 'blocked-events-ignored-sdk-05', { kind, sdkVersion: versionRef!.version })
+          warn(`analytics.providers.${kind}.blockedEvents does nothing on Campaign Cart SDK ${versionRef!.version}: ${SDK_05_ANALYTICS_VERSION} reads only each provider's enabled flag. Pin ${SDK_05_BLOCKED_EVENTS_READ_AGAIN_VERSION} or later, which reads it again (deprecated, dl_* names), or pin ${SDK_05_DESTINATION_BLOCKED_EVENTS_VERSION} or later and move the list to nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents, which takes tracking event names such as upsell_completed.`, `${base}/blockedEvents`, 'blocked-events-ignored-sdk-05', { kind, sdkVersion: versionRef!.version })
         }
         if (sdk05 && enabled && kind === 'custom') {
           warn(`analytics.providers.custom does nothing on Campaign Cart SDK ${versionRef!.version}: ${SDK_05_ANALYTICS_VERSION} dropped the custom provider. Send events to the endpoint from a listener, next.analytics.on('*', (event) => fetch(url, { method: 'POST', keepalive: true, body: JSON.stringify(event) })).`, base, 'custom-provider-ignored-sdk-05', { kind, sdkVersion: versionRef!.version })

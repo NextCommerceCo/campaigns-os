@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { AnalyticsContractShape } from "../campaign-spec/dist/rules/analytics-contract-shape.js";
-import { REMOVED_IN_05, checkoutFieldSelector, checkoutFieldSelectors, isSdk05 } from "./campaign-cart-05.mjs";
+import { REMOVED_IN_05, checkoutFieldSelector, checkoutFieldSelectors, isSdk05, stripJsComments } from "./campaign-cart-05.mjs";
 import { collectPageIdentity, evaluateCampaignIdentity } from "./campaign-identity.mjs";
 import { inspectCheckoutFields, loadCheckoutFieldContract } from "./campaign-ecosystem.mjs";
 import { doctorBuiltOutput } from "./doctor/inspect.mjs";
@@ -115,6 +115,15 @@ test("REMOVED_IN_SDK_05: every removed 0.4 feature warns once on a 0.5 pin, and 
 test("REMOVED_IN_SDK_05: a script inside <template> never runs, so its removed calls do not warn", () => {
   const inert = scanPageMarkup(page(LOADER_05, "<template><script>next.fomo(); window.nextConfig = { googleMaps: {} };</script></template>"));
   assert.deepEqual(inert.findings.filter((item) => item.code_name === "REMOVED_IN_SDK_05"), []);
+});
+
+test("REMOVED_IN_SDK_05: a removed name in a script comment does not warn; the same name in code or a string does", () => {
+  const comments = "// SDK 0.5 removed nextConfig.googleMaps: a Google key set there is ignored.\n/* next.fomo() and next.on('upsell:accepted', fn) are gone */\nwindow.nextConfig = { apiKey: 'pk_x', url: 'https://example.test/a//b' };";
+  const quiet = scanPageMarkup({ ...page(LOADER_05, "<p>hi</p>"), scripts: () => [{ src: "config.js", file: "config.js", content: comments }] });
+  assert.deepEqual(quiet.findings.filter((item) => item.code_name === "REMOVED_IN_SDK_05"), []);
+  const inline = scanPageMarkup(page(LOADER_05, "<script>// googleMaps: {}\npush({ event: 'dl_package_swapped' });</script>"));
+  assert.deepEqual(inline.findings.filter((item) => item.code_name === "REMOVED_IN_SDK_05").map((item) => item.detail.feature), ["package_swapped_data_layer"]);
+  assert.equal(stripJsComments("a // b\nc /* d\ne */ f 'g // h'"), "a     \nc     \n     f 'g // h'");
 });
 
 test("REMOVED_IN_SDK_05: a removed call in a local script the page loads is found, and the scripts are read only on a 0.5 pin", () => {
@@ -254,8 +263,10 @@ test("AnalyticsContractShape warns that blockedEvents does nothing on 0.5.0 only
   const checks = (version, blocked) => violations(version, blocked).map((violation) => violation.data.check).sort();
   assert.deepEqual(checks("0.5.0"), ["blocked-events-ignored-sdk-05", "custom-provider-ignored-sdk-05"]);
   const ignored = violations("0.5.0").find((violation) => violation.data.check === "blocked-events-ignored-sdk-05");
-  assert.match(ignored.message, /next\.analytics\.on\('\*', fn\)/);
-  assert.doesNotMatch(ignored.message, /Filter events per destination/);
+  // 0.5.2 filters per destination by tracking event name; the advice names both ways out.
+  assert.match(ignored.message, /Pin 0\.5\.1 or later/);
+  assert.match(ignored.message, /destinations\.<gtm\|ga4\|meta\|rudderstack>\.blockedEvents/);
+  assert.doesNotMatch(ignored.message, /own tag|only turns a destination on or off/);
   // 0.5.1 reads blockedEvents again (deprecated); custom stays unsupported.
   assert.deepEqual(checks("0.5.1"), ["custom-provider-ignored-sdk-05"]);
   assert.deepEqual(checks("0.6.0"), ["custom-provider-ignored-sdk-05"]);

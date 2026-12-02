@@ -93,7 +93,7 @@ import { parse } from "parse5";
 // both sides read the other's bindings only inside functions, so the cycle
 // is safe at load.
 import { readLoaderPin } from "./cart-placeholders.mjs";
-import { REMOVED_IN_05, SDK_05, SDK_05_API_FIELD_NAMES, isSdk05, isSdk05Attribute } from "./campaign-cart-05.mjs";
+import { REMOVED_IN_05, SDK_05, SDK_05_API_FIELD_NAMES, isSdk05, isSdk05Attribute, stripJsComments } from "./campaign-cart-05.mjs";
 import {
   SDK_ATTRIBUTE_INDEX_VERSION,
   checkoutFieldNameSince,
@@ -445,8 +445,8 @@ export function scanPageMarkup({ page_id, file = null, content = "", sdk_version
   if (sdk05) {
     const pageScripts = typeof scripts === "function" ? scripts() : scripts;
     const sources = [
-      ...inlineScripts.map((text) => ({ where: `an inline script on ${where}`, text })),
-      ...(Array.isArray(pageScripts) ? pageScripts : []).map((script) => ({ where: script.file || script.src, text: String(script?.content || "") })),
+      ...inlineScripts.map((text) => ({ where: `an inline script on ${where}`, text: stripJsComments(text) })),
+      ...(Array.isArray(pageScripts) ? pageScripts : []).map((script) => ({ where: script.file || script.src, text: stripJsComments(script?.content || "") })),
     ];
     for (const feature of REMOVED_IN_05) {
       if (feature.kind !== "script" || removed.has(feature.id)) continue;
