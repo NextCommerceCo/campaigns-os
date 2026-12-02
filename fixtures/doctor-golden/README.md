@@ -28,6 +28,13 @@ Regenerations since, each a separately reviewed behavior change:
   (`sdk_pin_unverified`, pin 0.5.2) where it read `pass` on 0.4.43, because
   the placeholder lists are verified for 0.4.38 through 0.4.43 only; nothing
   else changed beyond `base_sha`.
+- Cart placeholder lists verified for Campaign Cart SDK 0.5.1 and 0.5.2 (a
+  separate 0.5 set, picked by the page's loader pin): every certified page's
+  `cart_placeholders` row reads `pass` again (pin 0.5.2), so its
+  `state_fingerprint` moved, and the eight certified cases gained the ready
+  line "Cart placeholder check on N built page(s): N page(s) pass"; every
+  other case, the 0.4-pinned cart-placeholder fixtures included, changed only
+  its `base_sha`.
 
 ## Rules for refactor changes
 

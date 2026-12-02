@@ -1,5 +1,5 @@
 {
-  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
+  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
   "case": "certified-shop-single-step",
   "entry": "built",
   "description": "certified family shop-single-step rendered fixture, read in place with --family shop-single-step",
@@ -31,7 +31,8 @@
       "SDK markup: 3 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 7 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with shop-single-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/shop-single-step/config.js."
+      "Family scripts compared with shop-single-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/shop-single-step/config.js.",
+      "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
       "mode": "built_site",
@@ -223,14 +224,14 @@
           "id": "cart_placeholders:_site/shop-single-step/checkout/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:1278853d496e4863a1fb71e067183f75f5828eedfe26dfcdefacc445e7bff545",
+          "state_fingerprint": "sha256:38471ec318d31ddd3c2148194a2b2676684ac5a420c1f0be6a4bbf6a9e05e0cd",
           "observation": {
             "page": "_site/shop-single-step/checkout/index.html",
             "sdk_pin": "0.5.2",
@@ -245,11 +246,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -259,14 +258,14 @@
           "id": "cart_placeholders:_site/shop-single-step/landing/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:11bec79b2f7da30367ab73ac4d53b760656384a2c0d707bf76964781f38600ec",
+          "state_fingerprint": "sha256:b42b8ab248d0030d8db31ab73b5b9ddd008a582840c0114e6dcdeee3d46d8a79",
           "observation": {
             "page": "_site/shop-single-step/landing/index.html",
             "sdk_pin": "0.5.2",
@@ -281,11 +280,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -295,14 +292,14 @@
           "id": "cart_placeholders:_site/shop-single-step/presell/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:93cca3565c388088e35c0015022533698dd49506415be1e85d1ba4a47d6e4e4d",
+          "state_fingerprint": "sha256:c237d15af088e7959eddab7d758ce665ebc95d948577b029e002f19ab3eb85af",
           "observation": {
             "page": "_site/shop-single-step/presell/index.html",
             "sdk_pin": "0.5.2",
@@ -317,11 +314,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -331,14 +326,14 @@
           "id": "cart_placeholders:_site/shop-single-step/receipt/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:cffc15dedb7fdef6096d6c6b219d31ff94030d437cbf97c001051183a716f40c",
+          "state_fingerprint": "sha256:daaa52fcc967d917449923607fe7261bd8498254cafc3ecd9adbe54e154b22b8",
           "observation": {
             "page": "_site/shop-single-step/receipt/index.html",
             "sdk_pin": "0.5.2",
@@ -353,11 +348,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -367,14 +360,14 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-bundle-stepper/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a7131fd6c2605abf3af61b739d2415b46585cef38cd0261a5b46ea56a50fbe59",
+          "state_fingerprint": "sha256:4da1002a6fe1274eac349f75b70a65d9037b9effd93eaaf8fb8a1848a35ca65c",
           "observation": {
             "page": "_site/shop-single-step/upsell-bundle-stepper/index.html",
             "sdk_pin": "0.5.2",
@@ -389,11 +382,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -403,14 +394,14 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-bundle-tier-cards/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:8d4e7e529507b3e4f63a9d092072a0c27d57957d2efb725b450d407a039d4808",
+          "state_fingerprint": "sha256:c67e8ecd7e8d7523f91a7367e3f120f6ba377bba4849d895f8854bf89f0c2b9c",
           "observation": {
             "page": "_site/shop-single-step/upsell-bundle-tier-cards/index.html",
             "sdk_pin": "0.5.2",
@@ -425,11 +416,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -439,14 +428,14 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-bundle-tier-pills/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:ceb2855ac38be3b76b75cea31515a955737b2eb6a49aa904279b2730f6323727",
+          "state_fingerprint": "sha256:956cf186d75c20c1a85d810033b05c1fa8264d6eb741a5258ff1597364825741",
           "observation": {
             "page": "_site/shop-single-step/upsell-bundle-tier-pills/index.html",
             "sdk_pin": "0.5.2",
@@ -461,11 +450,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -475,14 +462,14 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-single/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:4204c5d95cc8ee6b3936e069248aa4eba46ae8b7446e5d1a36ffd5a4ef92a5f8",
+          "state_fingerprint": "sha256:5fcf85589fe3c6e5d671aefeb40e12abe7cf7eb33043979f3af8bb2f5f3cff3f",
           "observation": {
             "page": "_site/shop-single-step/upsell-single/index.html",
             "sdk_pin": "0.5.2",
@@ -497,11 +484,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -511,14 +496,14 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-vsl/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:30329936c192b2f7bde410eb177aa7207631ef8541b40f0de775e818a045d5fd",
+          "state_fingerprint": "sha256:78c3f7bf6878cd61fcd9f6337eebd6cc8c054b1413c1618afac2aa051e5dcb9e",
           "observation": {
             "page": "_site/shop-single-step/upsell-vsl/index.html",
             "sdk_pin": "0.5.2",
@@ -533,11 +518,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"

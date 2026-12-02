@@ -1,5 +1,5 @@
 {
-  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
+  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
   "case": "certified-demeter",
   "entry": "built",
   "description": "certified family demeter rendered fixture, read in place with --family demeter",
@@ -31,7 +31,8 @@
       "SDK markup: 3 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 8 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with demeter at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 7 candidate family script(s), 7 identical, 0 diverged; generated configuration not compared: _site/demeter/config.js."
+      "Family scripts compared with demeter at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 7 candidate family script(s), 7 identical, 0 diverged; generated configuration not compared: _site/demeter/config.js.",
+      "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
       "mode": "built_site",
@@ -223,14 +224,14 @@
           "id": "cart_placeholders:_site/demeter/checkout/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:48f748923116d6b326704ba02c02bbe958eaa118ceabe50c146d3906ab4466b8",
+          "state_fingerprint": "sha256:084126c1eaff4818afb27a0f39526439a505f08c00f497c1981127ff3d75a206",
           "observation": {
             "page": "_site/demeter/checkout/index.html",
             "sdk_pin": "0.5.2",
@@ -245,11 +246,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -259,14 +258,14 @@
           "id": "cart_placeholders:_site/demeter/landing/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:e20ccd62153d5c97c7e4d6cf7f884ae4e7c9f700c2ef23ee8c908266fa955c2d",
+          "state_fingerprint": "sha256:7fb52f75779521538bce83ed8c07c7a8bc5bad82d02804bc1b8e23cef2c1c4e2",
           "observation": {
             "page": "_site/demeter/landing/index.html",
             "sdk_pin": "0.5.2",
@@ -281,11 +280,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -295,14 +292,14 @@
           "id": "cart_placeholders:_site/demeter/presell/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:45c0246e2027fe5624aaaabee23b9b54243632227545b9b7ced4571842a58b25",
+          "state_fingerprint": "sha256:c8f09a40ca5001603b448b1a98b28094f4b76a28cf1bc5a43f77440173e1f1da",
           "observation": {
             "page": "_site/demeter/presell/index.html",
             "sdk_pin": "0.5.2",
@@ -317,11 +314,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -331,14 +326,14 @@
           "id": "cart_placeholders:_site/demeter/receipt/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:c4661f7c87ac284fc33092a3216092aff943564a479969ef0aa076df4f7f3718",
+          "state_fingerprint": "sha256:47891f46eb1c91efc4e543b1b8a52641a086791659250998c0124a74be0b45dd",
           "observation": {
             "page": "_site/demeter/receipt/index.html",
             "sdk_pin": "0.5.2",
@@ -353,11 +348,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -367,14 +360,14 @@
           "id": "cart_placeholders:_site/demeter/upsell-bundle-stepper/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:0a042307d2616cea64d5b6e559857f52b9f24a26f0f9387baa1980325683985b",
+          "state_fingerprint": "sha256:b6bbeb6beb677a7072b6069824652059daa6d0f79f519a376b7624be628099dc",
           "observation": {
             "page": "_site/demeter/upsell-bundle-stepper/index.html",
             "sdk_pin": "0.5.2",
@@ -389,11 +382,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -403,14 +394,14 @@
           "id": "cart_placeholders:_site/demeter/upsell-bundle-tier-cards/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:39a640cf8ee220a09da6e5c6c5e9cac893e91f6c9f885fd05b5e938bfd6c38d6",
+          "state_fingerprint": "sha256:ff926b8d18d3cd281d66541811b5c70ab441ef32fcc4850b8b2fe10516bbd372",
           "observation": {
             "page": "_site/demeter/upsell-bundle-tier-cards/index.html",
             "sdk_pin": "0.5.2",
@@ -425,11 +416,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -439,14 +428,14 @@
           "id": "cart_placeholders:_site/demeter/upsell-bundle-tier-pills/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:6f6abafd67f18519924bd1c6675adb84d2b8e70c0df2e1b72ac27e1a7d2c2c54",
+          "state_fingerprint": "sha256:9f817acf96426e1d1abd1c23d243742ebc0adb9db92befbc4d0effc521d348de",
           "observation": {
             "page": "_site/demeter/upsell-bundle-tier-pills/index.html",
             "sdk_pin": "0.5.2",
@@ -461,11 +450,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -475,14 +462,14 @@
           "id": "cart_placeholders:_site/demeter/upsell-single/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:7285a8e23899f5d1902b75ee014399bc6d43c1abcd563368dde38f7998f7f92b",
+          "state_fingerprint": "sha256:8072db26311e351dcb856788decc25f7df0de26ac626d819e65ddb1da377ae88",
           "observation": {
             "page": "_site/demeter/upsell-single/index.html",
             "sdk_pin": "0.5.2",
@@ -497,11 +484,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -511,14 +496,14 @@
           "id": "cart_placeholders:_site/demeter/upsell-vsl/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/demeter/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:241f45fb24edfbd22a224fe2da5995fa7ed4d69c679114b7f45d75b6975ef854",
+          "state_fingerprint": "sha256:5098374712ad290deb6ffc7f3548f50055383e86375fd0b6199c7edbb983f290",
           "observation": {
             "page": "_site/demeter/upsell-vsl/index.html",
             "sdk_pin": "0.5.2",
@@ -533,11 +518,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
