@@ -1,5 +1,5 @@
 {
-  "base_sha": "6da4f7ca707eef2baf41018dfe125286187afc38",
+  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
   "case": "certified-shop-single-step",
   "entry": "built",
   "description": "certified family shop-single-step rendered fixture, read in place with --family shop-single-step",
@@ -31,8 +31,7 @@
       "SDK markup: 3 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 7 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with shop-single-step at NextCommerceCo/campaign-cart-starter-templates@10237b6 (SDK 0.4.43) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/shop-single-step/config.js.",
-      "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
+      "Family scripts compared with shop-single-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/shop-single-step/config.js."
     ],
     "derived": {
       "mode": "built_site",
@@ -224,31 +223,33 @@
           "id": "cart_placeholders:_site/shop-single-step/checkout/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a514de29b3be80827fa635f5c4f00a5d307252546c2e44151a9222522ec99d0c",
+          "state_fingerprint": "sha256:1278853d496e4863a1fb71e067183f75f5828eedfe26dfcdefacc445e7bff545",
           "observation": {
             "page": "_site/shop-single-step/checkout/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 58985,
+            "bytes": 58984,
             "candidates": 46
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -258,31 +259,33 @@
           "id": "cart_placeholders:_site/shop-single-step/landing/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:d7bc3d3805d184741f42d210690b9038c289ece2d783fe43838e2746343bf6e7",
+          "state_fingerprint": "sha256:11bec79b2f7da30367ab73ac4d53b760656384a2c0d707bf76964781f38600ec",
           "observation": {
             "page": "_site/shop-single-step/landing/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 154949,
+            "bytes": 154948,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -292,31 +295,33 @@
           "id": "cart_placeholders:_site/shop-single-step/presell/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:c187fdec0aa0c6b518c5f97a828c57258dbc8dd4400618e32af2d2a96128dc1a",
+          "state_fingerprint": "sha256:93cca3565c388088e35c0015022533698dd49506415be1e85d1ba4a47d6e4e4d",
           "observation": {
             "page": "_site/shop-single-step/presell/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 21949,
+            "bytes": 21948,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -326,31 +331,33 @@
           "id": "cart_placeholders:_site/shop-single-step/receipt/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b04bc244f5612a5a6b47a78fadbc95ba59133029b756b07eb810f2d86cc3c00d",
+          "state_fingerprint": "sha256:cffc15dedb7fdef6096d6c6b219d31ff94030d437cbf97c001051183a716f40c",
           "observation": {
             "page": "_site/shop-single-step/receipt/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 31482,
+            "bytes": 31481,
             "candidates": 8
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -360,31 +367,33 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-bundle-stepper/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b2e8e483e390cbda324d7f583911373093125056e54d1868221c607209546adc",
+          "state_fingerprint": "sha256:a7131fd6c2605abf3af61b739d2415b46585cef38cd0261a5b46ea56a50fbe59",
           "observation": {
             "page": "_site/shop-single-step/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 29552,
+            "bytes": 29551,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -394,31 +403,33 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-bundle-tier-cards/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:af9c23b51125fc8e486a3590a655ae90c483a43c3ff03c8af7f821b9ee0854aa",
+          "state_fingerprint": "sha256:8d4e7e529507b3e4f63a9d092072a0c27d57957d2efb725b450d407a039d4808",
           "observation": {
             "page": "_site/shop-single-step/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 31505,
+            "bytes": 31504,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -428,31 +439,33 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-bundle-tier-pills/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:6c65060ca2c9d871a88cb3b4388b0917a08faed2e24a518b6ad1ccd207ba49ba",
+          "state_fingerprint": "sha256:ceb2855ac38be3b76b75cea31515a955737b2eb6a49aa904279b2730f6323727",
           "observation": {
             "page": "_site/shop-single-step/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 30994,
+            "bytes": 30993,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -462,31 +475,33 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-single/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:407292a3c09d47fd81c7c056679f5b35fd8fdb2bc5d82113d3e48755e5d6c7e3",
+          "state_fingerprint": "sha256:4204c5d95cc8ee6b3936e069248aa4eba46ae8b7446e5d1a36ffd5a4ef92a5f8",
           "observation": {
             "page": "_site/shop-single-step/upsell-single/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 27414,
+            "bytes": 27413,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -496,31 +511,33 @@
           "id": "cart_placeholders:_site/shop-single-step/upsell-vsl/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "pass",
-          "reason_code": null,
+          "result": "unexercised",
+          "reason_code": "sdk_pin_unverified",
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-single-step/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:3bc460e02e5a1fa4a31db86807c2f5ecfa0fa5078753c59950e78bd9eb6d06b7",
+          "state_fingerprint": "sha256:30329936c192b2f7bde410eb177aa7207631ef8541b40f0de775e818a045d5fd",
           "observation": {
             "page": "_site/shop-single-step/upsell-vsl/index.html",
-            "sdk_pin": "0.4.43",
+            "sdk_pin": "0.5.2",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 37028,
+            "bytes": 37027,
             "candidates": 0
           },
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 1,
+            "observed": 0,
             "expected": 1,
-            "limits": []
+            "limits": [
+              "sdk_pin_unverified"
+            ]
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -3002,9 +3019,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "10237b6259259ff479c48d633ab6a331a654c9b9",
-          "sdk_version": "0.4.43",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@10237b6 (SDK 0.4.43)"
+          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
+          "sdk_version": "0.5.2",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
         },
         "status": "compared",
         "reason": null,

@@ -9,6 +9,11 @@ Notable supported-surface changes are recorded here.
 - The vendored starter contracts follow the certified starter templates to Campaign Cart SDK 0.5.2 (`campaign-cart-starter-templates` `bc97a08`): `contracts/commerce-surface-catalog.json` records each family's 0.5.2 verification and the `sdk-0.5.2-usd-2026-12-01` Template Reference, and `contracts/family-script-reference.v0.json`, `fixtures/certified-families/` and the catalog's CampaignSpec fixtures are refreshed from the same commit. `contracts/campaign-cart-sdk-support-policy.v0.json` records 0.5.2 as `latest_known_release`, so template freshness reports 0.5.2 as the current SDK.
 - Campaign Cart SDK 0.5.2 adds `nextConfig.analytics.destinations.<gtm|ga4|meta|rudderstack>.blockedEvents`, by tracking event name. The `blocked-events-ignored-sdk-05` warning on a 0.5.0 pin, `docs/build-packet.md` and the `next-campaigns-sdk-bump` skill point there instead of saying `destinations` only turns a destination on or off.
 - The `next-campaigns-sdk-bump` skill's Crossing to 0.5 section adds the rules found pinning the starter templates to 0.5.2: tier coupons in `data-next-bundle-vouchers` must be a JSON array, every page of a funnel must resolve the same funnel name, `next.swapCart()` drops the card's coupons, `page_location` on `dl_upsell_purchase` is the next page, the coupon helpers changed shape, and an older starter `meta.adapter.js` is replaced. Its storage note is checked to 0.5.2, and a 0.5.2 row joins the known-changes table (#823).
+- On a page pinned to 0.5.2, the cart placeholder check reads each certified starter page as `unexercised` (`sdk_pin_unverified`), as it already did for any 0.5 pin: its placeholder lists are verified for SDK 0.4.38 through 0.4.43 only.
+
+### Fixed
+
+- `built_output.sdk_markup.removed_in_sdk_05` reads script code only, so a removed name in a JS comment no longer warns. The 0.5.2 starter `config.js` notes in a comment that 0.5 removed `nextConfig.googleMaps`, and every certified page warned on it.
 
 ## [1.72.0+agent.1] - 2026-11-26
 
