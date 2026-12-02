@@ -377,3 +377,97 @@ export const SDK_TEMPLATE_PLACEHOLDERS = Object.freeze({
 // order-item-list.enhancer.ts). A page whose loader pins another version
 // cannot pass the placeholder check.
 export const SDK_TEMPLATE_PLACEHOLDERS_VERIFIED_PINS = Object.freeze(["0.4.38", "0.4.39", "0.4.40", "0.4.41", "0.4.42", "0.4.43"]);
+
+// The Campaign Cart 0.5 template placeholders, verified separately: 0.5
+// rewrote the renderers, so the 0.4 lists above do not describe it. Generated
+// from NextCommerceCo/campaign-cart at v0.5.2 (line numbers are at that tag);
+// docs/architecture/parity-0.4.md lists what 0.5 removed. Only four bindings
+// fill tokens into page markup, each into a template it clones or an item
+// list whose innerHTML it replaces:
+//
+//   src/bindings/cart-summary.ts:31-63 (the [data-next-cart-summary]
+//     <template>: the bare vars of src/engine/cart/summary-tokens.ts:6-36,
+//     {item.*} and its {line.*} alias of :45-83 in [data-summary-lines], and
+//     {property.key} / {property.value} at :52-55), :18-25 ({discount.*},
+//     src/engine/display/tokens.ts:6-13, in a [data-next-discounts]
+//     <template>)
+//   src/bindings/bundle-selector.ts:115 ({discount.*} in a card's
+//     [data-next-discounts] <template>)
+//   src/bindings/slots.ts:18-29,31-65,158,182-190,286-289 ({slot.*} and
+//     {item.*} in the slot template a [data-next-bundle-selector] names by
+//     data-next-bundle-slot-template-id or carries in
+//     data-next-bundle-slot-template)
+//   src/order/receipt.ts:9-15,17-42,45 ({item.*} in the row template of
+//     [data-next-order-items], picked as in 0.4.x: data-item-template-id,
+//     else data-item-template-selector, else data-item-template, else the
+//     list's own innerHTML)
+//
+// What 0.4.x substituted in live markup, 0.5 does not: quantity controls and
+// remove-item buttons only listen for clicks (src/bindings/cart-controls.ts:
+// 8-29), and data-next-quantity-text, data-next-cart-items, the package
+// selector, bundle templates and toggle templates are removed (parity-0.4.md:
+// 132-133,138,182-183,199,222-223,351). So {quantity}, {step}, {qty...}, {package.*},
+// {bundle.*} and {toggle.*} are not 0.5 placeholders, and nothing but a
+// <template> and the order item list owns a token. Every token fill in 0.5
+// reads /\{([\w.]+)\}/ (src/dom/dom.ts:38), so a namespace takes any key.
+//
+// Regenerate whole when a new 0.5 release is verified; never edit by hand:
+//
+//   tag=v0.5.2
+//   git -C ../campaign-cart show "${tag}:src/engine/cart/summary-tokens.ts" \
+//     | sed -n '/^export function cartTokens/,/^}/p' | grep -oE '^    [A-Za-z]+:' | tr -d ' :'
+//   git -C ../campaign-cart grep -h -oE "['\`][a-z]+\.(\$\{k\}|[A-Za-z]+)['\`]\]?:?" "$tag" -- \
+//       src/engine/cart/summary-tokens.ts src/engine/display/tokens.ts \
+//       src/bindings/cart-summary.ts src/bindings/slots.ts src/order/receipt.ts \
+//     | sed -E "s/^['\`]//; s/\..*//" | sort -u
+//   git -C ../campaign-cart grep -n -E 'fill\(|fillTokens\(|fillTemplate\(|stamp\(|eachTokenText\(' "$tag" -- \
+//       'src/**/*.ts' ':!src/debug/**' ':!src/dom/**'
+//
+// The first prints the cart-summary vars, the second the namespaces; the
+// third must still list only the four bindings above (the other hits fill
+// error texts and select options, not page markup).
+export const SDK_TEMPLATE_PLACEHOLDERS_05 = Object.freeze({
+  cart_summary_vars: Object.freeze([
+    "subtotal",
+    "total",
+    "totalBeforeShipping",
+    "shipping",
+    "shippingName",
+    "shippingCode",
+    "shippingOriginal",
+    "totalDiscount",
+    "discounts",
+    "totalDiscountPercentage",
+    "currency",
+    "isCalculating",
+    "isEmpty",
+    "itemCount",
+    "totalQuantity",
+    "isFreeShipping",
+    "hasShippingDiscount",
+    "hasDiscounts",
+  ]),
+  namespaces: Object.freeze(["discount", "item", "line", "property", "slot"]),
+  live_tokens: Object.freeze([]),
+  quantity_control: null,
+  remove_item: null,
+  quantity_text: null,
+  item_list_containers: Object.freeze(["data-next-order-items"]),
+  item_template_selector: "data-item-template-selector",
+  item_template: "data-item-template",
+});
+
+// The 0.5 releases the list above was verified against: the recipe prints the
+// same lists at v0.5.1 and v0.5.2, and summary-tokens.ts, tokens.ts,
+// cart-summary.ts, receipt.ts, templates.ts, dom.ts, cart-controls.ts and
+// bundle-selector.ts have the same blob ids at both tags (slots.ts changed only
+// how slot properties sync). v0.5.0 has no {totalBeforeShipping}
+// (summary-tokens.ts daca3072), so a 0.5.0 page reads unexercised.
+export const SDK_TEMPLATE_PLACEHOLDERS_05_VERIFIED_PINS = Object.freeze(["0.5.1", "0.5.2"]);
+
+// The placeholder set verified for an SDK pin, or null when none is.
+export function sdkTemplatePlaceholdersFor(pin) {
+  if (SDK_TEMPLATE_PLACEHOLDERS_VERIFIED_PINS.includes(pin)) return SDK_TEMPLATE_PLACEHOLDERS;
+  if (SDK_TEMPLATE_PLACEHOLDERS_05_VERIFIED_PINS.includes(pin)) return SDK_TEMPLATE_PLACEHOLDERS_05;
+  return null;
+}

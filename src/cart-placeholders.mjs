@@ -41,7 +41,7 @@ import { createHash } from "node:crypto";
 
 import { MAX_ELEMENT_DEPTH, TooDeep, parseBounded } from "./html-scan.mjs";
 import { aggregateQcResults, buildQcResult } from "./qc-results.mjs";
-import { SDK_TEMPLATE_PLACEHOLDERS, SDK_TEMPLATE_PLACEHOLDERS_VERIFIED_PINS } from "./sdk-attribute-index.mjs";
+import { SDK_TEMPLATE_PLACEHOLDERS, sdkTemplatePlaceholdersFor } from "./sdk-attribute-index.mjs";
 import { TEMPLATE_CONTAINER_ATTRIBUTES, TEMPLATE_ID_ATTRIBUTES } from "./sdk-markup.mjs";
 
 export const CART_PLACEHOLDERS = "built_output.cart_placeholders";
@@ -70,11 +70,13 @@ export const CART_PLACEHOLDERS_REASONS = Object.freeze({
 });
 const R = CART_PLACEHOLDERS_REASONS;
 
-// The token grammar:
-//   known    a bare cart-summary var or live token ({subtotal}, {quantity},
-//            {step}), a {qty} form ({qty}, {qty*2}, {qty+1}, {qty-1}), or
-//            {<namespace>.<field>[.<field>...]} at any depth in one of the
-//            seven namespaces (every namespaced renderer takes any key path)
+// The token grammar, per verified placeholder set (src/sdk-attribute-index.mjs:
+// the 0.4 set or the 0.5 set, picked by the page's loader pin):
+//   known    a bare cart-summary var or live token ({subtotal}, and on 0.4
+//            {quantity}, {step}), on 0.4 a {qty} form ({qty}, {qty*2},
+//            {qty+1}, {qty-1}), or {<namespace>.<field>[.<field>...]} at any
+//            depth in one of the set's namespaces (every namespaced renderer
+//            takes any key path)
 //   unknown  {name} or {name.field} that is not known
 // Any other brace string is not a candidate. A field is any run of
 // characters other than a brace or the `.` separator, whitespace included:
@@ -86,16 +88,49 @@ const R = CART_PLACEHOLDERS_REASONS;
 // inner pair of an exactly balanced `{{...}}` (one `{` before, one `}` after,
 // and no further brace next to either) is not, being left to sdk_markup's
 // double-brace check.
-const QTY_FORMS = SDK_TEMPLATE_PLACEHOLDERS.quantity_text.qty_forms;
+// A page with no pin or an unverified one is read with the 0.4 set; it never
+// passes, whatever it finds.
 const FIELD = "[^{}.]+";
-const CANDIDATE = new RegExp(`\\{([A-Za-z_][A-Za-z0-9_]*(?:\\.${FIELD})*|${QTY_FORMS})\\}`, "g");
 const NAMESPACED = new RegExp(`^([A-Za-z_][A-Za-z0-9_]*)(?:\\.${FIELD})+$`);
 const UNKNOWN_SHAPE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)?$/;
-const QTY = new RegExp(`^(?:${QTY_FORMS})$`);
 
-const KNOWN_BARE = new Set([...SDK_TEMPLATE_PLACEHOLDERS.cart_summary_vars, ...SDK_TEMPLATE_PLACEHOLDERS.live_tokens]);
-const KNOWN_NAMESPACES = new Set(SDK_TEMPLATE_PLACEHOLDERS.namespaces);
-const VERIFIED_PINS = new Set(SDK_TEMPLATE_PLACEHOLDERS_VERIFIED_PINS);
+// The ownership attributes. An element owns only when its attribute value is
+// exactly one of `values` (case and whitespace included: INCREASE or
+// " increase " owns nothing); with no `values` the SDK selects the attribute
+// by presence ([data-next-remove-item]), so any value owns. The row template
+// an item list reads is resolved separately (indexLiveDocument). An owner the
+// set does not have (null in the 0.5 set) owns nothing.
+const owns = (attrs, ownership) => ownership != null && attrs.has(ownership.attribute) && (ownership.values == null || ownership.values.includes(attrs.get(ownership.attribute)));
+
+function grammarOf(set) {
+  const qtyForms = set.quantity_text?.qty_forms ?? null;
+  const qty = qtyForms ? new RegExp(`^(?:${qtyForms})$`) : null;
+  const bare = new Set([...set.cart_summary_vars, ...set.live_tokens]);
+  const namespaces = new Set(set.namespaces);
+  const itemLists = set.item_list_containers.map((attribute) => ({ attribute }));
+  const isKnown = (value) => {
+    if (bare.has(value) || (qty != null && qty.test(value))) return true;
+    const namespaced = value.match(NAMESPACED);
+    return Boolean(namespaced) && namespaces.has(namespaced[1]);
+  };
+  return {
+    set,
+    candidate: new RegExp(`\\{([A-Za-z_][A-Za-z0-9_]*(?:\\.${FIELD})*${qtyForms ? `|${qtyForms}` : ""})\\}`, "g"),
+    isQty: (value) => qty != null && qty.test(value),
+    isKnown,
+    isCandidate: (value) => isKnown(value) || UNKNOWN_SHAPE.test(value),
+    ownsItemList: (attrs) => itemLists.some((ownership) => owns(attrs, ownership)),
+  };
+}
+
+const DEFAULT_GRAMMAR = grammarOf(SDK_TEMPLATE_PLACEHOLDERS);
+const GRAMMARS = new Map([[SDK_TEMPLATE_PLACEHOLDERS, DEFAULT_GRAMMAR]]);
+const grammarFor = (pin) => {
+  const set = sdkTemplatePlaceholdersFor(pin);
+  if (!set) return DEFAULT_GRAMMAR;
+  if (!GRAMMARS.has(set)) GRAMMARS.set(set, grammarOf(set));
+  return GRAMMARS.get(set);
+};
 
 // Attributes whose values render or are announced as text. `value` counts
 // only on a button-like input.
@@ -104,16 +139,7 @@ const BUTTON_INPUT_TYPES = new Set(["button", "submit", "reset"]);
 // Never painted, never scanned.
 const UNSCANNED_ELEMENTS = new Set(["script", "style"]);
 
-// The ownership attributes. An element owns only when its attribute value is
-// exactly one of `values` (case and whitespace included: INCREASE or
-// " increase " owns nothing); with no `values` the SDK selects the attribute
-// by presence ([data-next-remove-item]), so any value owns. The row template
-// an item list reads is resolved separately (indexLiveDocument).
-const P = SDK_TEMPLATE_PLACEHOLDERS;
 const ITEM_TEMPLATE_ID = "data-item-template-id";
-const ITEM_LISTS = P.item_list_containers.map((attribute) => ({ attribute }));
-const owns = (attrs, { attribute, values }) => attrs.has(attribute) && (values == null || values.includes(attrs.get(attribute)));
-const ownsItemList = (attrs) => ITEM_LISTS.some((ownership) => owns(attrs, ownership));
 
 // The loader is read only from a <script> a browser runs as a classic or
 // module script (HTML "prepare the script element"): an HTML-namespace
@@ -158,14 +184,11 @@ const LOADER_SCOPES = new Set(["@nextcommerce"]);
 const LOADER_PROTOCOLS = new Set(["http:", "https:"]);
 const EXACT_VERSION = /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
 
-export function isKnownCartPlaceholder(name) {
-  const value = String(name ?? "");
-  if (KNOWN_BARE.has(value) || QTY.test(value)) return true;
-  const namespaced = value.match(NAMESPACED);
-  return Boolean(namespaced) && KNOWN_NAMESPACES.has(namespaced[1]);
+// Whether `name` is a known placeholder for the SDK `pin` (the 0.4 set when
+// the pin has no verified set).
+export function isKnownCartPlaceholder(name, pin = null) {
+  return grammarFor(pin).isKnown(String(name ?? ""));
 }
-
-const isCandidate = (name) => isKnownCartPlaceholder(name) || UNKNOWN_SHAPE.test(name);
 
 // Whether the brace pair at `index` is the inner pair of an exactly balanced
 // `{{...}}`: one `{` right before it, one `}` right after it, and no other
@@ -377,7 +400,7 @@ function idOfSelector(selector) {
 // non-empty data-item-template-id names it by id and the selector is never
 // read; otherwise a non-empty data-item-template-selector names it.
 // Template content is not live DOM.
-function indexLiveDocument(document) {
+function indexLiveDocument(document, grammar) {
   const ids = new Map();
   const templateIds = new Map();
   const rowTemplates = [];
@@ -388,9 +411,9 @@ function indexLiveDocument(document) {
     for (const [name, value] of attrs) {
       if (TEMPLATE_ID_ATTRIBUTES.test(name) && value && !templateIds.has(value)) templateIds.set(value, name);
     }
-    if (!ownsItemList(attrs)) continue;
+    if (!grammar.ownsItemList(attrs)) continue;
     if (attrs.get(ITEM_TEMPLATE_ID)) rowTemplates.push({ id: attrs.get(ITEM_TEMPLATE_ID) });
-    else if (attrs.get(P.item_template_selector)) rowTemplates.push({ selector: attrs.get(P.item_template_selector) });
+    else if (attrs.get(grammar.set.item_template_selector)) rowTemplates.push({ selector: attrs.get(grammar.set.item_template_selector) });
   }
   const owned = new Set();
   let unresolved = false;
@@ -425,12 +448,13 @@ class CandidateCapReached extends Error {}
 // Scans one parsed page, handing every candidate in a rendered location to
 // `onCandidate` in document order, marked owned or not. Iterative, so page
 // depth never reaches the call stack.
-function scanPage(document, { rowTemplates, idTemplates }, onCandidate) {
+function scanPage(document, { rowTemplates, idTemplates }, grammar, onCandidate) {
+  const P = grammar.set;
   const emit = (text, where, line, ctx, elementPath) => {
-    for (const match of text.matchAll(CANDIDATE)) {
+    for (const match of text.matchAll(grammar.candidate)) {
       const name = match[1];
-      if (!isCandidate(name) || isDoubleBraced(text, match.index, match[0].length)) continue;
-      const owned = ctx.template || ctx.itemList || ctx.allowed.has(name) || (ctx.quantityText && QTY.test(name));
+      if (!grammar.isCandidate(name) || isDoubleBraced(text, match.index, match[0].length)) continue;
+      const owned = ctx.template || ctx.itemList || ctx.allowed.has(name) || (ctx.quantityText && grammar.isQty(name));
       const prefix = text.slice(0, match.index);
       const lineOf = line == null ? null : line + (where === "text" ? prefix.split("\n").length - 1 : 0);
       onCandidate({ text: match[0], name, owned, where, line: lineOf, element_path: elementPath, sdk_owner: ctx.owner });
@@ -448,7 +472,7 @@ function scanPage(document, { rowTemplates, idTemplates }, onCandidate) {
     if (tag === "template") self.template = true;
     if (rowTemplates.has(node)) self.itemList = true;
     const inner = { ...self };
-    if (ownsItemList(attrs)) inner.itemList = true;
+    if (grammar.ownsItemList(attrs)) inner.itemList = true;
     if (owns(attrs, P.quantity_text)) inner.quantityText = true;
     const allowed = [];
     if (owns(attrs, P.quantity_control)) allowed.push(...P.quantity_control.tokens);
@@ -560,7 +584,8 @@ function observeReadablePage(page) {
   // A backstop for nesting the parser reached by moving nodes.
   if (elementDepth(document) > MAX_ELEMENT_DEPTH) return { pin: null, outcome: R.PAGE_UNREADABLE, bytes };
   const pin = readLoaderPin(document);
-  const index = indexLiveDocument(document);
+  const grammar = grammarFor(pin);
+  const index = indexLiveDocument(document, grammar);
   const groups = new Map();
   const caps = [];
   const unowned = [];
@@ -568,7 +593,7 @@ function observeReadablePage(page) {
   // Past the candidate cap the walk stops; what it examined is kept. A page
   // the walk cannot hold (an engine bound) is not read.
   try {
-    scanPage(document, index, (candidate) => {
+    scanPage(document, index, grammar, (candidate) => {
       if (candidates === CART_PLACEHOLDERS_LIMITS.candidates) throw new CandidateCapReached();
       candidates += 1;
       if (!candidate.owned) unowned.push(candidate);
@@ -580,7 +605,7 @@ function observeReadablePage(page) {
   }
 
   for (const candidate of unowned) {
-    const known = isKnownCartPlaceholder(candidate.name);
+    const known = grammar.isKnown(candidate.name);
     const key = known ? candidate.text : cartPlaceholderShapeKey(candidate.text);
     if (!groups.has(key)) {
       if (groups.size >= CART_PLACEHOLDERS_LIMITS.results) {
@@ -690,7 +715,7 @@ export function evaluateCartPlaceholders({ subject = null, pages = [], measuredA
       results.push(pageRow(file, "unexercised", caps[0], pin, extra, [...caps]));
     } else if (!groups.length) {
       if (pin == null) results.push(pageRow(file, "unexercised", R.SDK_PIN_UNKNOWN, pin, extra));
-      else if (!VERIFIED_PINS.has(pin)) results.push(pageRow(file, "unexercised", R.SDK_PIN_UNVERIFIED, pin, extra));
+      else if (!sdkTemplatePlaceholdersFor(pin)) results.push(pageRow(file, "unexercised", R.SDK_PIN_UNVERIFIED, pin, extra));
       else results.push(pageRow(file, "pass", null, pin, extra));
     }
   });
