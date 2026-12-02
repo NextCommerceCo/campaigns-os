@@ -1,5 +1,5 @@
 {
-  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
+  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
   "case": "capped-cart-candidates",
   "entry": "built",
   "description": "capped: a page with exactly 2,000 cart candidates (no cap) and one with 2,001 (candidate_cap_reached, the earlier live token retained)",

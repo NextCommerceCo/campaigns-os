@@ -7009,6 +7009,27 @@
         }
       ],
       "entry_sha256": "773bb51fb100b637ba51f08baf38a460109766841402a809314f60e8bd47242f"
+    },
+    {
+      "id": "RL-0391",
+      "sequence": 375,
+      "date": "2026-12-02",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.0+agent.3",
+      "changelog_sha256": "23ae061d12b022ee2c1e0125829bdfc9a099eec0199b2ef72e05997f36726244",
+      "agent_impact": "On a built page pinned to Campaign Cart SDK 0.5.1 or 0.5.2, doctor's built_output.cart_placeholders check now passes or warns instead of reading unexercised (sdk_pin_unverified): it reads the page with a 0.5 placeholder set verified from the v0.5.2 renderers. On those pins {totalBeforeShipping} and {slot.*} are known; {quantity}, {step}, {qty}, {package.*}, {bundle.*}, {toggle.*} and tokens in a data-next-cart-items row are no longer owned, so a raw one in live markup is a warning (known 0.5 token) or a review (unknown_brace). A 0.5.0 pin still reads unexercised. The certified starter pages, pinned to 0.5.2, pass. No check id, severity or reason code changes.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "The cart placeholder check section names both verified lists (0.4.38 through 0.4.43, and 0.5.1 and 0.5.2), says each page is read with the list its loader pin names, and lists what a 0.5 pin no longer owns or knows and the 0.5 tokens it adds."
+        }
+      ],
+      "entry_sha256": "dfc1d0f64d584e0d522490a36dcb6bb47b60759435af6566e79750b3d776cfe1"
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
+  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
   "case": "role-spec-declared-upsell-generic-route",
   "entry": "packet",
   "description": "conflicting role: the spec declares the upsell page at special-offer/, a route that infers nothing, with no meta and an unscoped selector (blocked by the declaration)",

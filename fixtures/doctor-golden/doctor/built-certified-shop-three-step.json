@@ -1,5 +1,5 @@
 {
-  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
+  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
   "case": "certified-shop-three-step",
   "entry": "built",
   "description": "certified family shop-three-step rendered fixture, read in place with --family shop-three-step",
@@ -109,7 +109,8 @@
       "SDK markup: 3 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-skeleton",
       "SDK markup checks passed on 11 built page(s)",
       "All 9 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with shop-three-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 8 candidate family script(s), 8 identical, 0 diverged; generated configuration not compared: _site/shop-three-step/config.js."
+      "Family scripts compared with shop-three-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 8 candidate family script(s), 8 identical, 0 diverged; generated configuration not compared: _site/shop-three-step/config.js.",
+      "Cart placeholder check on 11 built page(s): 11 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
       "mode": "built_site",
@@ -313,14 +314,14 @@
           "id": "cart_placeholders:_site/shop-three-step/billing/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/billing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a82ab3952dc2726f6697b15b562716c781abb2db0e177c29eaef167f7b4d5a9a",
+          "state_fingerprint": "sha256:deebd4d906f3b132625bc8a8b8f9536f9f1176c6d3f0a5aec01d79c83e446831",
           "observation": {
             "page": "_site/shop-three-step/billing/index.html",
             "sdk_pin": "0.5.2",
@@ -335,11 +336,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -349,14 +348,14 @@
           "id": "cart_placeholders:_site/shop-three-step/information/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/information/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:7775d989dd974b457570be85a72b013ed5d9d0b98552fa4ee97f9f42c1e74c07",
+          "state_fingerprint": "sha256:5a29fc08c1fef25db151b898ffb99644bf6e9e057132e214edc71078a15d6737",
           "observation": {
             "page": "_site/shop-three-step/information/index.html",
             "sdk_pin": "0.5.2",
@@ -371,11 +370,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -385,14 +382,14 @@
           "id": "cart_placeholders:_site/shop-three-step/landing/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:60f5bba910a50c0bd8d8e0826c7120c3f34326f7b1e3d729815c400632936301",
+          "state_fingerprint": "sha256:b34bf3d899cca5f23f76d13941b6f8367ab2ccf793df3b7db28b8b3d72401341",
           "observation": {
             "page": "_site/shop-three-step/landing/index.html",
             "sdk_pin": "0.5.2",
@@ -407,11 +404,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -421,14 +416,14 @@
           "id": "cart_placeholders:_site/shop-three-step/presell/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:dd3014f43a8dab1c71698302c016d4772dcc3c84583abc331f4af861997bdaab",
+          "state_fingerprint": "sha256:3cd4cb78fe12c2133960eb5b41dff4774241b3c188e0201a8dc3ef7964771909",
           "observation": {
             "page": "_site/shop-three-step/presell/index.html",
             "sdk_pin": "0.5.2",
@@ -443,11 +438,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -457,14 +450,14 @@
           "id": "cart_placeholders:_site/shop-three-step/receipt/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:ca3c0676ac253acfbeb67a3524e6ee864e785907058b5f01d3601797b3510c34",
+          "state_fingerprint": "sha256:91b81a582a4a9c81b2dbc58152d49eb6228073ea6f2a5eebf7827d1c536a63c7",
           "observation": {
             "page": "_site/shop-three-step/receipt/index.html",
             "sdk_pin": "0.5.2",
@@ -479,11 +472,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -493,14 +484,14 @@
           "id": "cart_placeholders:_site/shop-three-step/shipping/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/shipping/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b8865ce2b87b5889b83878c3ade1254a5abf1b3e614a534f641bd45ca24d3fc7",
+          "state_fingerprint": "sha256:605a3c9e404e01b959090f9fc7bfecd68e820bca6599ad4228ffaac3f6a55945",
           "observation": {
             "page": "_site/shop-three-step/shipping/index.html",
             "sdk_pin": "0.5.2",
@@ -515,11 +506,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -529,14 +518,14 @@
           "id": "cart_placeholders:_site/shop-three-step/upsell-bundle-stepper/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:3bea44cb19bbfa5853dbe2a41e3c4a3713bffe9c425c8aa5aea3210ad726aae1",
+          "state_fingerprint": "sha256:0014ffeb8c9093e86ffe21b81bdeff9f001d17e9978a5d588f9f20f97c8a6d52",
           "observation": {
             "page": "_site/shop-three-step/upsell-bundle-stepper/index.html",
             "sdk_pin": "0.5.2",
@@ -551,11 +540,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -565,14 +552,14 @@
           "id": "cart_placeholders:_site/shop-three-step/upsell-bundle-tier-cards/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:8007f8e37ae126297994bf58cd6bb1f31e8ad1011f946824efe3b06360fb1e1c",
+          "state_fingerprint": "sha256:a37f78ca87b6c77a0ccc910d1db5b1ff54e93ec8e7705c75d4d733c9d4272415",
           "observation": {
             "page": "_site/shop-three-step/upsell-bundle-tier-cards/index.html",
             "sdk_pin": "0.5.2",
@@ -587,11 +574,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -601,14 +586,14 @@
           "id": "cart_placeholders:_site/shop-three-step/upsell-bundle-tier-pills/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a0f2eb1a552dcb2c45be5948bbc3bef3f93112707f227c0a342f6231eb38b98f",
+          "state_fingerprint": "sha256:aa1eb2bd844b67f15ff2498552745687beb2387a32973b1b474b16def074348a",
           "observation": {
             "page": "_site/shop-three-step/upsell-bundle-tier-pills/index.html",
             "sdk_pin": "0.5.2",
@@ -623,11 +608,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -637,14 +620,14 @@
           "id": "cart_placeholders:_site/shop-three-step/upsell-single/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:017e8a2b5fdd2fb5ce40094ed9b7972a1d37bf79f69e97772535cdf8c77a04e7",
+          "state_fingerprint": "sha256:7f7785ecdd3119b77cfffc50f9909c9aa8d86bdb587a868b299668a9246fb2fe",
           "observation": {
             "page": "_site/shop-three-step/upsell-single/index.html",
             "sdk_pin": "0.5.2",
@@ -659,11 +642,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -673,14 +654,14 @@
           "id": "cart_placeholders:_site/shop-three-step/upsell-vsl/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/shop-three-step/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:84e0395bb661da234681caca2b110fd9641215e179b1237f560c8c30dc284068",
+          "state_fingerprint": "sha256:cdc75db32200db442a1c214046d7a60002767bbd797ad9e6afe4983e0adc64eb",
           "observation": {
             "page": "_site/shop-three-step/upsell-vsl/index.html",
             "sdk_pin": "0.5.2",
@@ -695,11 +676,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"

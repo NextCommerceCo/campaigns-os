@@ -1,5 +1,5 @@
 {
-  "base_sha": "9b9076c971853ed55e52a123a1b1191381513f22",
+  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
   "case": "certified-olympus-mv-single-step",
   "entry": "built",
   "description": "certified family olympus-mv-single-step rendered fixture, read in place with --family olympus-mv-single-step",
@@ -31,7 +31,8 @@
       "SDK markup: 5 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-bind, data-next-catalog-component, data-next-content, data-next-modal-close, data-next-skeleton",
       "SDK markup checks passed on 11 built page(s)",
       "All 11 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with olympus-mv-single-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 10 candidate family script(s), 10 identical, 0 diverged; generated configuration not compared: _site/olympus-mv-single-step/config.js."
+      "Family scripts compared with olympus-mv-single-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 10 candidate family script(s), 10 identical, 0 diverged; generated configuration not compared: _site/olympus-mv-single-step/config.js.",
+      "Cart placeholder check on 11 built page(s): 11 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
       "mode": "built_site",
@@ -247,14 +248,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/checkout/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b71d85af40f5ef185437043909d7545ca62589366cc9e7ed51cd6de4ebf38eb9",
+          "state_fingerprint": "sha256:aacf4b5e5a38300bde3612d34f4f674e4f4e1c09c93d6cfa6a4a39e74f6d1c6a",
           "observation": {
             "page": "_site/olympus-mv-single-step/checkout/index.html",
             "sdk_pin": "0.5.2",
@@ -269,11 +270,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -283,14 +282,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/landing/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:5abcec75ca8af5024c2086eeea377e0a8dba457ef3bf15b6227da461bf978d3b",
+          "state_fingerprint": "sha256:47aa2c194480698b8907b16f459704ae385cd9c8810531ad9cbb2329317b818b",
           "observation": {
             "page": "_site/olympus-mv-single-step/landing/index.html",
             "sdk_pin": "0.5.2",
@@ -305,11 +304,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -319,14 +316,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/presell/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:94f90e9c03c8e451519deac273edbb4f13a386f36060ffaf042d3e6e11390a7d",
+          "state_fingerprint": "sha256:b033e0ae2338dfb6120df120a1a58b895a9091e3a046f940f5831c495c7def6e",
           "observation": {
             "page": "_site/olympus-mv-single-step/presell/index.html",
             "sdk_pin": "0.5.2",
@@ -341,11 +338,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -355,14 +350,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/receipt/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:e141fff2896b6728bc85fc057b9b8df81c2d0eff21b19f8b2a45f8e36a587c6c",
+          "state_fingerprint": "sha256:5ca77449231f12fe48f7f776b3da872d4d8822db8fbab31f35b7acabfd9833c6",
           "observation": {
             "page": "_site/olympus-mv-single-step/receipt/index.html",
             "sdk_pin": "0.5.2",
@@ -377,11 +372,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -391,14 +384,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/upsell-bundle-stepper/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:9eabf4c2b60ada736a23f67442d6ca663769af3083eadddadcf657a97ce3df77",
+          "state_fingerprint": "sha256:d1abcf7c1f45f141f95a8f29e206e9e21ef0d0642e983421003599ccad1a97f1",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-bundle-stepper/index.html",
             "sdk_pin": "0.5.2",
@@ -413,11 +406,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -427,14 +418,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/upsell-bundle-tier-cards/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:0f3ec9a8bfe25ddc67d31a43f8d3f1dd8a00ee5f4bf014c6dfdfc4bcca2deb9d",
+          "state_fingerprint": "sha256:4ca9e8cb32beb13e619615e016d057cc4a63de23b64d9aaf809bad1e316381af",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-cards/index.html",
             "sdk_pin": "0.5.2",
@@ -449,11 +440,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -463,14 +452,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/upsell-bundle-tier-pills/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:e5c590feecd7cc87646e66bd1c11a2c87d5f72b47d115388aadd41300dda9253",
+          "state_fingerprint": "sha256:2d793b001d79ef9503c5739d351eb8c955314f7d84e778eb96c22d613637a242",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-pills/index.html",
             "sdk_pin": "0.5.2",
@@ -485,11 +474,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -499,14 +486,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/upsell-mv/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/upsell-mv/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:3d0f5a36eafec0920ddef26290323333d77a20ee80647efa918ee28d7db5daf9",
+          "state_fingerprint": "sha256:210be9072adcbfec7156da01679b060d97dfa23b0618235ecf2ff3f4c5b0d424",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-mv/index.html",
             "sdk_pin": "0.5.2",
@@ -521,11 +508,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -535,14 +520,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/upsell-single/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:0e52bb5fc2741e3845ea3277f338293eacf596aadac2a2f2d10b9cb00922c1e7",
+          "state_fingerprint": "sha256:1ea9ff32848ee37dcf32a165ce002fa7b6efed5afd83e1626e4fbf883c73eadb",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-single/index.html",
             "sdk_pin": "0.5.2",
@@ -557,11 +542,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -571,14 +554,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/upsell-vsl/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:afb59781d8b82c91def8561d2424895a4f30ce2a6a1836ef30c339a369606161",
+          "state_fingerprint": "sha256:e89487b2d25140f15973e6629e82d035f55e4a68bb1a041ec14e1d7d5e8cb601",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-vsl/index.html",
             "sdk_pin": "0.5.2",
@@ -593,11 +576,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"
@@ -607,14 +588,14 @@
           "id": "cart_placeholders:_site/olympus-mv-single-step/variant-picker/index.html:page",
           "check": "cart_placeholders",
           "leg": "doctor",
-          "result": "unexercised",
-          "reason_code": "sdk_pin_unverified",
+          "result": "pass",
+          "reason_code": null,
           "subject": {
             "check": "cart_placeholders",
             "page": "_site/olympus-mv-single-step/variant-picker/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:0cc557815d50ef57693ffaaee5a4fc6a8bf31d4aea7537d45545757b4a501dd0",
+          "state_fingerprint": "sha256:fd1d289dbd00f1ceb4b8d276720fe0010a8d8c0ee55a541208761b3ae74355c1",
           "observation": {
             "page": "_site/olympus-mv-single-step/variant-picker/index.html",
             "sdk_pin": "0.5.2",
@@ -629,11 +610,9 @@
           "members": [],
           "accept_eligible": false,
           "coverage": {
-            "observed": 0,
+            "observed": 1,
             "expected": 1,
-            "limits": [
-              "sdk_pin_unverified"
-            ]
+            "limits": []
           },
           "measured_at": "2026-01-01T00:00:00.000Z",
           "producer": "campaigns-os doctor"

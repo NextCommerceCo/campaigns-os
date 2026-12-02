@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.0+agent.3] - 2026-12-02
+
+### Changed
+
+- The raw cart placeholder check (`built_output.cart_placeholders`) passes on pages pinned to Campaign Cart SDK 0.5.1 or 0.5.2. A separately verified 0.5 placeholder set, generated from the campaign-cart v0.5.2 renderers, sits beside the 0.4 one in `src/sdk-attribute-index.mjs`, and each page is read with the set its loader pin names. On 0.5 the known tokens are the cart-summary vars (now with `{totalBeforeShipping}`, without the shipping-discount vars) and `{item.*}`, `{line.*}`, `{discount.*}`, `{property.*}` and `{slot.*}`; only a `<template>` and the `data-next-order-items` row template own them. `{quantity}`, `{step}`, `{qty}` and its `{qty*2}`/`{qty+1}`/`{qty-1}` forms, `{package.*}`, `{bundle.*}`, `{toggle.*}` and a `data-next-cart-items` row are not substituted by 0.5, so on a 0.5 pin they read as unowned. A 0.5.0 pin still reads `unexercised` (`sdk_pin_unverified`). Every certified starter page, pinned to 0.5.2, reads `pass` again (#825).
+
 ## [1.72.0+agent.2] - 2026-12-02
 
 ### Changed
