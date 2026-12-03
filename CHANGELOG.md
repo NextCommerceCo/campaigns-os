@@ -2,6 +2,26 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.1] - 2026-12-03
+
+This release brings the toolkit up to Campaign Cart SDK 0.5.2, which the certified starter templates now pin, and publishes the sections on `main` since 1.72.0 (`1.72.0+agent.1` to `agent.4`, `agent.6` to `agent.8`). 1.72.0 was never published to npm, so this is also the first published package with the `arjuna-pod` private family and installed-package contract reads described under 1.72.0. Additive: no command or flag changes. Doctor and the raw cart placeholder check read a page with the rules of the SDK its loader pins, so a 0.5.2 starter page passes and 0.5 markup on a 0.4 pin is blocked; `spec derive` removes a page whose file was deleted after the recorded build; local proof compares the loader's campaign between the proven and production builds. To take it, pin `@nextcommerce/campaigns-os@1.72.1` and refresh the installed skills to `1.72.1+skills.1`.
+
+### Added
+
+- Doctor blocks Campaign Cart SDK 0.5 markup on a page pinned below 0.5.0 and names the 0.4.x spelling where there is one (`1.72.0+agent.7`, #820).
+
+### Changed
+
+- The vendored starter contracts, certified-family fixtures and SDK support policy follow the starter templates to Campaign Cart SDK 0.5.2; 0.5.2's `destinations.<x>.blockedEvents` is documented, and the `next-campaigns-sdk-bump` skill's Crossing to 0.5 rules gain what pinning the starters to 0.5.2 found (`1.72.0+agent.2`, #823, #824).
+- The raw cart placeholder check reads a 0.5.1 or 0.5.2 page with a verified 0.5 placeholder set, so every certified starter page reads `pass` again; 0.4-only placeholders read as unowned on a 0.5 pin (`1.72.0+agent.3`, #825).
+
+### Fixed
+
+- `providers.<x>.blockedEvents` warnings follow 0.5.1, which reads it again, and the docs cover 0.5.1's Meta `PageView` (`1.72.0+agent.1`, #822).
+- Saved commerce-signature comparisons hold across SVG and MathML formatting with the security-patched HTML parser (`1.72.0+agent.4`, #828).
+- Local proof fails with `loader_campaign_mismatch` when the proven and production builds load different campaigns (`1.72.0+agent.6`, #819).
+- After handoff, `spec derive` removes a page the recorded build wrote whose file is gone, and `after-edit --yes` no longer labels its written `spec_derive` step "DRY RUN" (`1.72.0+agent.8`, F-244, #831).
+
 ## [1.72.0+agent.8] - 2026-12-03
 
 ### Fixed
