@@ -1080,7 +1080,7 @@ Blockers (not waivable — the markup provably does not do what it says):
   neither gives an exact released version, the name blocks, and the message
   names the 0.4.x name (`fname`, `address1`, `postal`, …), which every version
   maps. 0.5's own `data-next-field` attribute is not checked here: it also
-  names variant pickers, line properties and action arguments. Each finding carries `sdk_version` and `sdk_version_source`
+  names variant pickers, line properties and action arguments. Below 0.5.0 it is `SDK_05_MARKUP_ON_04_PIN`. Each finding carries `sdk_version` and `sdk_version_source`
   (`loader` or `campaigns_json`) in its detail.
 - `MISSING_SELECTOR_ID_MATCH` — an `add-to-cart` button whose
   `data-next-selector-id` names no selector on the page (an element that is a
@@ -1092,6 +1092,21 @@ Blockers (not waivable — the markup provably does not do what it says):
   container, not inside it, goes nowhere and the shopper cannot decline.
   Checked on every page type, not only upsell and downsell pages. Move the
   element inside its `data-next-upsell` container.
+- `SDK_05_MARKUP_ON_04_PIN` — on a page whose SDK version (same version rule
+  as above) is an exact release below 0.5.0, a `data-next-*` name only 0.5
+  reads (one in `SDK_05_DATA_NEXT_ATTRIBUTES` in `src/campaign-cart-05.mjs`
+  that the 0.4.x index does not list: `data-next-field`, `data-next-query`,
+  `data-next-option`, `data-next-items`, `data-next-go`, …) or the 0.5
+  `data-next-action="acceptUpsell"` / `"skipUpsell"`. The pinned SDK never
+  reads it, so a `data-next-field` input never reaches the order and an
+  `acceptUpsell` button never accepts. One finding per name per page (per
+  value for `data-next-field`, `data-next-each` and the two actions), naming
+  the 0.4.x spelling where there is one (`data-next-field="first_name"` →
+  `data-next-checkout-field="fname"`, `acceptUpsell` →
+  `data-next-upsell-action="add"` inside the `data-next-upsell` container);
+  otherwise the repair is to pin 0.5.x. Not raised when neither the loader nor
+  `sdk_version` gives an exact released version (no pin, a range, `@latest`),
+  since such a page may run 0.5.
 
 Warnings (advisory):
 
