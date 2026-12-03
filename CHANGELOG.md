@@ -2,7 +2,7 @@
 
 Notable supported-surface changes are recorded here.
 
-## [1.72.0+agent.5] - 2026-12-03
+## [1.72.0+agent.8] - 2026-12-03
 
 ### Fixed
 
