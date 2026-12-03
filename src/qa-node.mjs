@@ -111,6 +111,7 @@ import {
   mapConcurrent,
   createPageSourceLoader,
   planCommercialParity,
+  renderedTierRowsByPage,
   runCommercialParity,
   unavailableCommercialCapture,
   unavailableCommercialReport,
@@ -2631,7 +2632,8 @@ async function runResolvedQa(args, resolvedInputs, { runSessionActive = false, l
   const contractAssertion = templateBrandContractAssertion(resolved);
   if (contractAssertion) assertions.push(contractAssertion);
   // Under --currency the expected totals are calculated in the run currency.
-  const commercialPlanning = planCommercialParity(specForQaScope(resolved.rawSpec || resolved.spec, [...(resolved.excludedPages || []), ...(resolved.pageScope?.excluded || [])]), { currency });
+  const commercialSpec = specForQaScope(resolved.rawSpec || resolved.spec, [...(resolved.excludedPages || []), ...(resolved.pageScope?.excluded || [])]);
+  const commercialPlanning = planCommercialParity(commercialSpec, { currency });
   const sourceLoader = createPageSourceLoader({ authCookie: args["auth-cookie"] });
   const commercialIds = new Set(commercialPlanning.pages
     .filter((page) => page?.id !== undefined && page?.id !== null)
@@ -2745,6 +2747,10 @@ async function runResolvedQa(args, resolvedInputs, { runSessionActive = false, l
   }));
   if (vendorBeacons) assertions.push(vendorBeaconAssertion(vendorBeacons));
   const remainingAssertionBudget = Math.max(0, QA_VERDICT_ASSERTION_LIMIT - assertions.length);
+  // An upsell's tier cards can offer quantities the spec does not declare; the
+  // rendered tiers add a calculated row for each, so their prices are compared.
+  const tierRowsByPage = renderedTierRowsByPage(renderedPackagePrices, commercialPlanning.pages);
+  const pricedPlanning = tierRowsByPage.size ? planCommercialParity(commercialSpec, { currency, tierRowsByPage }) : commercialPlanning;
   let commercialResult;
   try {
     commercialResult = await runCommercialParity({
@@ -2760,7 +2766,7 @@ async function runResolvedQa(args, resolvedInputs, { runSessionActive = false, l
             ? { rendered_bundle_prices: rendered.filter((claim) => claim.binding.startsWith("bundle.")) } : {}),
         };
       }),
-      planning: commercialPlanning,
+      planning: pricedPlanning,
       maxAssertions: remainingAssertionBudget,
       currency,
       testOrders,

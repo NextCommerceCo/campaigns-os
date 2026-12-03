@@ -85,6 +85,22 @@ browserTest("the read waits for a slow fill, so a placeholder still on screen at
   `, { timeoutMs: 5000 }), [{ binding: "package.price", package_id: 3, filled: true, text: "$49.99" }]);
 });
 
+browserTest("on a 0.5 page, which marks no node, a price reads as filled once the SDK sets data-next-ready on <html>", async () => {
+  const page05 = (ready) => `
+    <div data-next-package-id="3"><span data-next-display="package.price" data-next-format="currency">$49.99</span></div>
+    <div data-next-bundle-selector data-next-selector-id="upsell-bundle">
+      <div data-next-bundle-card data-next-selected="true" data-next-bundle-id="upsell-bundle-2x" data-next-bundle-items='[{"packageId":3,"quantity":2}]'></div>
+    </div>
+    <span data-next-display="bundle.upsell-bundle.price" data-next-format="currency">$59.98</span>
+    ${ready ? `<script>setTimeout(() => document.documentElement.setAttribute("data-next-ready", ""), 300);</script>` : ""}`;
+  assert.deepEqual(await readFrom(page05(true), { timeoutMs: 5000 }), [
+    { binding: "package.price", package_id: 3, filled: true, text: "$49.99" },
+    { binding: "bundle.upsell-bundle.price", package_id: 3, quantity: 2, filled: true, text: "$59.98" },
+  ]);
+  // Before the SDK is ready the same nodes are placeholders.
+  assert.deepEqual((await readFrom(page05(false), { timeoutMs: 200 })).map((claim) => claim.filled), [false, false]);
+});
+
 browserTest("scope follows the SDK, and repeated prices are one claim", async () => {
   const claims = await readFrom(`
     <div data-next-package-id="3">
@@ -246,6 +262,16 @@ browserTest("qa run --browser compares each rendered tier price of a tiered upse
   assert.equal(verdict.commercial.compared_price_claims, 4);
   assert.equal(verdict.commercial.unresolved_price_claims, 0);
   assert.equal(verdict.commercial.finding_count, 0);
+});
+
+browserTest("qa run --browser prices the tiers an upsell's cards offer when the spec declares only 1x", async () => {
+  const { verdict } = await qaRunOver(TIERED_UPSELL(fillTiers(TIER_TOTALS.map((total) => `$${total}`))), {
+    packages: [{ ref_id: "3", qty: 1 }],
+    line: tierLine,
+  });
+  assert.equal(verdict.commercial.status, "pass", JSON.stringify(verdict.commercial.unresolved_claims));
+  assert.equal(verdict.commercial.unresolved_price_claims, 0);
+  assert.ok(verdict.commercial.compared_price_claims >= 3);
 });
 
 browserTest("qa run --browser names the tier whose rendered price is not what calculate charges", async () => {

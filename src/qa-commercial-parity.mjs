@@ -389,7 +389,25 @@ export async function mapConcurrent(values, limit, operation) {
 
 // `currency` is the run's currency (`qa run --currency`): every calculate
 // request asks for it instead of the Map's campaign currency.
-export function planCommercialParity(spec, { maxScenarios = COMMERCIAL_QA_LIMITS.max_scenarios, currency = null } = {}) {
+// The tiers each upsell or downsell page renders, read from its rendered
+// bundle prices: (package, quantity) for every single-package tier card.
+export function renderedTierRowsByPage(renderedPrices, pages) {
+  const out = new Map();
+  for (const page of array(pages)) {
+    if (!["upsell", "downsell"].includes(page?.type)) continue;
+    const claims = renderedPrices instanceof Map ? renderedPrices.get(String(page.id)) : null;
+    const tiers = [];
+    for (const claim of array(claims)) {
+      if (!String(claim?.binding || "").startsWith("bundle.")) continue;
+      if (claim.package_id === null || claim.quantity === null || claim.package_id === undefined || claim.quantity === undefined) continue;
+      if (!tiers.some((tier) => tier.package_id === claim.package_id && tier.quantity === claim.quantity)) tiers.push({ package_id: claim.package_id, quantity: claim.quantity });
+    }
+    if (tiers.length) out.set(String(page.id), tiers);
+  }
+  return out;
+}
+
+export function planCommercialParity(spec, { maxScenarios = COMMERCIAL_QA_LIMITS.max_scenarios, currency = null, tierRowsByPage = null } = {}) {
   const limit = positiveLimit(maxScenarios, COMMERCIAL_QA_LIMITS.max_scenarios);
   const pages = commercialSpecPages(spec, { maxPages: limit + 1 });
   const plan = [];
@@ -401,7 +419,8 @@ export function planCommercialParity(spec, { maxScenarios = COMMERCIAL_QA_LIMITS
       break;
     }
     try {
-      plan.push(...planScenarios(page, spec, { maxScenarios: remaining, currency }));
+      const tierRows = tierRowsByPage instanceof Map ? tierRowsByPage.get(String(page.id)) : undefined;
+      plan.push(...planScenarios(page, spec, { maxScenarios: remaining, currency, ...(tierRows ? { tierRows } : {}) }));
     } catch (error) {
       if (!(error instanceof CommercialJourneyLimitError)) throw error;
       overflow = true;

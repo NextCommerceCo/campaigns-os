@@ -3253,8 +3253,12 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
 }
 
 // Runs in the page. Every visible package.price node as the shopper reads it. The
-// SDK adds `display-visible` when it writes a node, and nothing else does, so a
-// node without it still holds the template's placeholder, whatever that says.
+// 0.4 SDK adds `display-visible` when it writes a node, and nothing else does, so
+// a node without it still holds the template's placeholder, whatever that says.
+// The 0.5 SDK marks no node: it renders every display in one pass and then sets
+// `data-next-ready` on <html> (0.4 never sets it), so on a 0.5 page a node is
+// written once that attribute is there. A node 0.5 could not resolve keeps text
+// that is not money, which stays unresolved rather than compared.
 // Same package scope as the SDK: the id in the path, then the nearest package id.
 // A price the page multiplies by a live quantity is not a unit price: it keeps no
 // text, so it stays unresolved instead of being compared.
@@ -3274,7 +3278,7 @@ function collectRenderedPackagePrices() {
         if (packageId === null && /^[1-9]\d*$/.test(value)) packageId = Number(value);
       }
     }
-    const filled = element.classList.contains("display-visible");
+    const filled = element.classList.contains("display-visible") || document.documentElement.hasAttribute("data-next-ready");
     const multiplied = element.hasAttribute("data-next-multiply-quantity");
     const text = filled && !multiplied ? element.textContent.replace(/\s+/g, " ").trim() : null;
     claims.set(`${binding}|${packageId}|${filled}|${text}`, { binding, package_id: packageId, filled, text });
@@ -3304,7 +3308,7 @@ function collectRenderedPackagePrices() {
     // a label for the claim, so the dots become dashes: the tier is still
     // compared (or counted unresolved) and never drops out of coverage.
     const binding = remote ? remote[0] : `bundle.${(card?.getAttribute("data-next-bundle-id") || "unknown").replace(/\./g, "-")}.price`;
-    const filled = local || element.classList.contains("display-visible");
+    const filled = local || element.classList.contains("display-visible") || document.documentElement.hasAttribute("data-next-ready");
     const text = filled && !element.hasAttribute("data-next-multiply-quantity")
       ? element.textContent.replace(/\s+/g, " ").trim() : null;
     claims.set(`${binding}|${packageId}|${quantity}|${filled}|${text}`, { binding, package_id: packageId, quantity, filled, text });

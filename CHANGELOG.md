@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.1+agent.1] - 2026-12-03
+
+### Fixed
+
+- QA's price check compares prices on Campaign Cart SDK 0.5 pages, where 1.72.1 left every certified 0.5.2 funnel's commercial parity `incomplete`: a `package.price` or selected-tier `bundle.<id>.price` display reads as written once 0.5 sets `data-next-ready` on `<html>` (0.5 never adds `display-visible`), and an upsell's tier cards that offer quantities the CampaignSpec does not declare (a starter 1x/2x/3x upsell on a spec that lists 1x) are priced as extra calculate rows with the page's vouchers, so each tier is compared instead of reading `no_single_exact_row`.
+
 ## [1.72.1] - 2026-12-03
 
 This release brings the toolkit up to Campaign Cart SDK 0.5.2, which the certified starter templates now pin, and publishes the sections on `main` since 1.72.0 (`1.72.0+agent.1` to `agent.4`, `agent.6` to `agent.8`). 1.72.0 was never published to npm, so this is also the first published package with the `arjuna-pod` private family and installed-package contract reads described under 1.72.0. Additive: no command or flag changes. Doctor and the raw cart placeholder check read a page with the rules of the SDK its loader pins, so a 0.5.2 starter page passes and 0.5 markup on a 0.4 pin is blocked; `spec derive` removes a page whose file was deleted after the recorded build; local proof compares the loader's campaign between the proven and production builds. To take it, pin `@nextcommerce/campaigns-os@1.72.1` and refresh the installed skills to `1.72.1+skills.1`.

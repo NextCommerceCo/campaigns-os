@@ -287,6 +287,18 @@ export function planScenarios(page, mapDoc = {}, options = {}) {
     ? requestedLimit
     : Number.POSITIVE_INFINITY;
   if (rows.length > maxScenarios) throw new CommercialJourneyLimitError("scenarios", maxScenarios);
+  // Quantities an upsell's tier cards offer that the spec's rows do not (a
+  // starter 1x/2x/3x upsell on a spec that declares 1x). Each is priced as one
+  // more row, with the page's carried vouchers, so a tier's rendered price has
+  // a calculated total to compare with. They never join the representative.
+  const tierRows = (page?.type === "upsell" || page?.type === "downsell") ? array(options.tierRows)
+    .filter((tier) => positiveInteger(tier?.package_id) !== null && positiveInteger(tier?.quantity) !== null)
+    .filter((tier) => !rows.some((row) => String(row?.ref_id) === String(tier.package_id)
+      && Number(present(row?.qty) ? row.qty : 1) === Number(tier.quantity)))
+    .map((tier) => {
+      const named = rows.find((row) => String(row?.ref_id) === String(tier.package_id));
+      return { ...(named?.name ? { name: named.name } : {}), ref_id: Number(tier.package_id), qty: Number(tier.quantity), tier_from_page: true };
+    }) : [];
 
   // Descriptor ids are namespaced by page id; two id-less pages would collide
   // and silently consume each other's responses in a shared plan. Refuse to
@@ -335,7 +347,13 @@ export function planScenarios(page, mapDoc = {}, options = {}) {
     line: lineForRow(row),
     authored: authoredLine(row),
   }));
-  const mainRows = pageIsUpsell ? parsedRows : parsedRows.filter(({ row }) => !isBumpRow(row));
+  const mainRows = pageIsUpsell ? parsedRows.slice() : parsedRows.filter(({ row }) => !isBumpRow(row));
+  parsedRows.push(...tierRows.map((row, offset) => ({
+    row,
+    rowIndex: rows.length + offset,
+    line: lineForRow(row),
+    authored: authoredLine(row),
+  })));
   const bumpRows = pageIsUpsell ? [] : parsedRows.filter(({ row }) => isBumpRow(row));
   const representativeLines = mainRows.map(({ line }) => line).filter(Boolean);
   const shipping = selectedShipping(page);
