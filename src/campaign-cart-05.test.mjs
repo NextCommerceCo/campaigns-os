@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { AnalyticsContractShape } from "../campaign-spec/dist/rules/analytics-contract-shape.js";
-import { REMOVED_IN_05, checkoutFieldSelector, checkoutFieldSelectors, isSdk05, stripJsComments } from "./campaign-cart-05.mjs";
+import { REMOVED_IN_05, SDK_05_ONLY_ATTRIBUTES, SDK_05_ONLY_SDK_04_SPELLINGS, checkoutFieldSelector, checkoutFieldSelectors, isSdk05, stripJsComments } from "./campaign-cart-05.mjs";
 import { collectPageIdentity, evaluateCampaignIdentity } from "./campaign-identity.mjs";
 import { inspectCheckoutFields, loadCheckoutFieldContract } from "./campaign-ecosystem.mjs";
 import { doctorBuiltOutput } from "./doctor/inspect.mjs";
@@ -150,6 +150,56 @@ test("doctor --built warns REMOVED_IN_SDK_05 for a googleMaps key in the campaig
   assert.equal(removed.length, 1);
   assert.match(removed[0].message, /nextConfig\.googleMaps \(in \.\/_site\/example-campaign\/config\.js\)/);
 }));
+
+// --- SDK_05_MARKUP_ON_04_PIN ----------------------------------------------------
+
+const MARKUP_05 = `
+<form data-next-checkout><input data-next-field="first_name"><input data-next-field="email"><input data-next-field="card.expiry">
+<div data-next-address="billing"><input data-next-field="postcode"></div><span data-next-query="cart.total"></span></form>
+<div data-next-upsell="offer"><button data-next-action="acceptUpsell">Yes</button><a data-next-action="skipUpsell">No</a><button data-next-action="add-to-cart">Add</button></div>
+<div data-next-option="three" data-next-items="1x3" data-next-promotion="spring"></div>`;
+
+test("SDK_05_MARKUP_ON_04_PIN: 0.5-only markup blocks on a 0.4.x pin, naming each name and its 0.4.x spelling", () => {
+  const scan = scanPageMarkup(page(LOADER_04, MARKUP_05));
+  const found = scan.findings.filter((item) => item.code_name === "SDK_05_MARKUP_ON_04_PIN");
+  assert.ok(found.every((item) => item.severity === "error" && item.code === `${SDK_MARKUP}.sdk_05_markup_on_04_pin`));
+  assert.deepEqual(found.map((item) => [item.detail.markup, item.detail.sdk_04_spelling]), [
+    ['data-next-field="first_name"', 'data-next-checkout-field="fname"'],
+    ['data-next-field="email"', 'data-next-checkout-field="email"'],
+    ['data-next-field="card.expiry"', 'data-next-checkout-field="exp-month" and data-next-checkout-field="exp-year"'],
+    ['data-next-field="postcode"', 'data-next-checkout-field="billing-postal"'],
+    ["data-next-query", "data-next-display (with the 0.4.x path names)"],
+    ['data-next-action="acceptUpsell"', 'data-next-upsell-action="add" inside the data-next-upsell container'],
+    ['data-next-action="skipUpsell"', 'data-next-upsell-action="skip" inside the data-next-upsell container'],
+    ["data-next-option", "data-next-bundle-card with data-next-bundle-id, or data-next-toggle-card"],
+    ["data-next-items", "data-next-bundle-items (a JSON array of packageId and quantity)"],
+    ["data-next-promotion", null],
+  ]);
+  const accept = found.find((item) => item.detail.markup === 'data-next-action="acceptUpsell"');
+  assert.match(accept.message, /data-next-action="acceptUpsell" \(<button> on p\.html\) is Campaign Cart SDK 0\.5 markup, and p\.html runs SDK 0\.4\.43 \(its loader pin\), which never reads it/);
+  assert.match(accept.message, /Pin the SDK to 0\.5\.x, or use the 0\.4\.x spelling: data-next-upsell-action="add"/);
+  assert.match(found.at(-1).message, /Pin the SDK to 0\.5\.x; 0\.4\.x has no spelling for it\.$/);
+  // The campaigns.json pin stands in for a page with no exact loader pin.
+  const campaign = scanPageMarkup({ ...page("", '<input data-next-field="line1">'), sdk_version: "0.4.42" }).findings;
+  assert.deepEqual(campaign.map((item) => [item.code_name, item.detail.sdk_04_spelling, item.detail.sdk_version_source]), [["SDK_05_MARKUP_ON_04_PIN", 'data-next-checkout-field="address1"', "campaigns_json"]]);
+});
+
+test("SDK_05_MARKUP_ON_04_PIN: never raised on a 0.5 pin or a page with no exact released pin, nor for names 0.4.x reads", () => {
+  const on04Pin = (scan) => scan.findings.filter((item) => item.code_name === "SDK_05_MARKUP_ON_04_PIN");
+  assert.deepEqual(on04Pin(scanPageMarkup(page(LOADER_05, MARKUP_05))), []);
+  for (const sdk_version of [null, "^0.4.43", "latest", "0.5.0-beta.1"]) {
+    assert.deepEqual(on04Pin(scanPageMarkup({ ...page("", MARKUP_05), sdk_version })), [], String(sdk_version));
+  }
+  // data-next-action, data-next-checkout and data-next-cart-summary are names both index; only the 0.5 action values are flagged.
+  const shared = '<form data-next-checkout="form"><input data-next-checkout-field="fname"></form><div data-next-cart-summary></div><button data-next-action="add-to-cart" data-next-package-id="1">Add</button>';
+  assert.deepEqual(codeNames(scanPageMarkup(page(LOADER_04, shared))), []);
+});
+
+test("every 0.5-only data-next-* name has a recorded 0.4.x spelling entry (null where 0.4.x has none)", () => {
+  assert.deepEqual(SDK_05_ONLY_ATTRIBUTES.filter((name) => !Object.hasOwn(SDK_05_ONLY_SDK_04_SPELLINGS, name)), []);
+  assert.deepEqual(Object.keys(SDK_05_ONLY_SDK_04_SPELLINGS).filter((name) => !SDK_05_ONLY_ATTRIBUTES.includes(name)), []);
+  assert.ok(SDK_05_ONLY_ATTRIBUTES.includes("data-next-field") && !SDK_05_ONLY_ATTRIBUTES.includes("data-next-action"));
+});
 
 // --- Campaign identity and QA binding: data-campaign ----------------------------
 
