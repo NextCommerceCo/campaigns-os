@@ -6,7 +6,7 @@ Notable supported-surface changes are recorded here.
 
 ### Fixed
 
-- QA commercial parity reads each rendered price in the currency it prints, so a funnel built for one of the campaign's listed non-base currencies can prove parity: in a run in that currency its prices are compared, decimal comma included ("68,99 €"), where before every claim stayed unresolved as `static_source_not_in_run_currency`; in a run in any other currency they stay unresolved as `claim_currency_not_run_currency` instead of `text_not_money`, and are never compared as the run currency's. The commercial report counts these claims under `unresolved_money_claims`, by kind and reason, in place of `unresolved_money_claims_reason`.
+- QA commercial parity reads each rendered price in the currency it prints, decimal comma included, so a funnel built for one of the campaign's listed non-base currencies proves parity in a run in that currency and stays unresolved, never mismatched, in any other (#PR).
 
 ## [1.72.1+agent.1] - 2026-12-03
 
