@@ -106,7 +106,7 @@ function resolveDependencyPackage(fromDir, name) {
   return null;
 }
 
-test("the installed HTML parser is the one the v1 literals were captured with", () => {
+test("the installed parser and decoder are the pins verified against saved v1 records", () => {
   const parse5 = findPackageJson(fileURLToPath(import.meta.resolve("parse5")), "parse5");
   assert.ok(parse5, "setup: parse5's package.json resolves");
   const entities = resolveDependencyPackage(parse5.dir, "entities");
@@ -114,8 +114,8 @@ test("the installed HTML parser is the one the v1 literals were captured with", 
   const why = "commerce-signature/v1 hashes parse5's tree and entities' decoding; a parser upgrade can move recorded v1 hashes "
     + "(reading as commerce_markup_changed on a copy-only edit), so it must be reviewed against these vectors before this pin moves. "
     + "The published package pins and bundles both dependencies so consumer resolution preserves saved v1 records; bundling adds package bytes, and parser upgrades require a reviewed compatibility decision";
-  assert.equal(parse5.pkg.version, "8.0.1", `parse5 ${parse5.pkg.version} is installed: ${why}`);
-  assert.equal(entities.version, "8.1.0", `entities ${entities.version} is installed: ${why}`);
+  assert.equal(parse5.pkg.version, "8.1.1", `parse5 ${parse5.pkg.version} is installed: ${why}`);
+  assert.equal(entities.version, "9.0.0", `entities ${entities.version} is installed: ${why}`);
 });
 
 test("pageCommerceFacts v1: literal facts and hashes for each commerce-bearing surface", () => {
@@ -655,18 +655,27 @@ test("classifyDrift v1: every branch against a literal recorded baseline", () =>
 test("v1 preserves foreign-element reconstruction against a saved record", () => withTempDir((dir) => {
   const html = '<svg><desc><b data-next-package-id="1">Old copy</desc><p>More copy';
   const signature = "sha256:b7ef29d46fe19ce25b41a5f3082a244a30e342a62f4233823ce3753b6b9233e5";
+  const mathVariants = ["mi", "mn", "mo", "ms", "mtext", "annotation-xml"].map(tag => {
+    const encoding = tag === "annotation-xml" ? ' encoding="text/html"' : "";
+    return html.replace("<svg><desc>", `<math><${tag}${encoding}>`).replace("</desc>", `</${tag}>`);
+  });
   assertVector("foreign element reconstruction", {
-    html: [html, html.replace("Old copy", "New copy")],
+    html: [html, html.replace("Old copy", "New copy"), html.replaceAll("desc>", "title>"), ...mathVariants],
     facts: "b[data-next-package-id]=1\nb[data-next-package-id]=1",
     signature,
   });
   mkdirSync(join(dir, "_data"));
   writeFileSync(join(dir, "_data/campaigns.json"), JSON.stringify(CONFIG));
   const built = join(dir, "landing.html");
-  writeFileSync(built, html.replace("Old copy", "New copy"));
+  const edited = html.replace("Old copy", "New copy");
+  writeFileSync(built, edited);
   const baseline = { commerce_signature: { algorithm: "commerce-signature/v1", campaign_config: PAGES_SIGNATURE.campaign_config, pages: { "landing.html": signature } } };
   const changed = { status: "known", extra: [], missing: [], changed_pages: [{ built_path: "landing.html", page_id: "landing", page_type: "product" }], unmapped_files: [] };
   assert.equal(classifyDrift({ changes: changed, baseline, targetRepo: dir, publicRouteSlug: SLUG, outputRoot: dir }).kind, "page_only");
+  writeFileSync(built, edited.replace("<p>", '<p data-next-shipping-id="4">'));
+  assert.deepEqual(classifyDrift({ changes: changed, baseline, targetRepo: dir, publicRouteSlug: SLUG, outputRoot: dir }), {
+    kind: "commerce_affecting", reasons: [{ code: "commerce_markup_changed", path: "landing.html" }],
+  });
   writeFileSync(built, html.replace('package-id="1"', 'package-id="2"'));
   assert.equal(classifyDrift({ changes: changed, baseline, targetRepo: dir, publicRouteSlug: SLUG, outputRoot: dir }).kind, "commerce_affecting");
 }));

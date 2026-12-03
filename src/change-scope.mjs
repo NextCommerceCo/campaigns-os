@@ -24,7 +24,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
 
-import { parse } from "parse5";
+import { html as parse5Html, InsertionMode, parse, Parser } from "parse5";
 
 import { builtAssetReferences } from "./built-script-syntax.mjs";
 import { inferPageType, pageIdForRoute, routeForFile } from "./built-site-scope.mjs";
@@ -77,6 +77,56 @@ function textOf(node) {
   return (children || []).map((child) => (child.nodeName === "#text" ? child.value || "" : "")).join("");
 }
 
+// parse5 8.1 stopped matching foreign elements in HTML's "any other end
+// tag" step. V1 hashes counted the HTML formatting elements reconstructed
+// after these integration points closed. Reproduce those closes for the
+// signature only, with 8.1.1's tokenizer and indexed stack. Other consumers
+// use the unmodified parser.
+const V1_INTEGRATION_NAMESPACES = new Map([
+  ["desc", parse5Html.NS.SVG],
+  ["title", parse5Html.NS.SVG],
+  ["annotation-xml", parse5Html.NS.MATHML],
+  ["mi", parse5Html.NS.MATHML],
+  ["mn", parse5Html.NS.MATHML],
+  ["mo", parse5Html.NS.MATHML],
+  ["ms", parse5Html.NS.MATHML],
+  ["mtext", parse5Html.NS.MATHML],
+]);
+
+class V1CommerceParser extends Parser {
+  closedIntegrationPoint = false;
+
+  _endTagOutsideForeignContent(token) {
+    const { tagName, tagID } = token;
+    const namespace = V1_INTEGRATION_NAMESPACES.get(tagName);
+    if (namespace && this.insertionMode === InsertionMode.IN_BODY) {
+      const stack = this.openElements;
+      const foreign = stack.indexOfTopmostByName(namespace, tagName);
+      if (foreign > 0 && foreign > stack.indexOfTopmostByName(parse5Html.NS.HTML, tagName)
+        && !stack.hasSpecialElementAbove(foreign)) {
+        stack.generateImpliedEndTagsWithExclusion(tagID);
+        if (stack.stackTop >= foreign) stack.shortenToLength(foreign);
+        this.closedIntegrationPoint = true;
+        return;
+      }
+    }
+    super._endTagOutsideForeignContent(token);
+  }
+}
+
+// The projection can restore repeated bindings, but may never hide a fact
+// present in the standard parse or introduce a different binding.
+function preservesCurrentFacts(current, legacy) {
+  const seen = new Set();
+  let index = 0;
+  for (const fact of legacy) {
+    if (fact === current[index]) index++;
+    else if (!seen.has(fact)) return false;
+    seen.add(fact);
+  }
+  return index === current.length;
+}
+
 // The commerce-bearing facts of one built page, in document order: every
 // SDK attribute and inline event handler, every next-* meta tag, every
 // script (src, or the inline body), every link target and form action. Copy,
@@ -85,14 +135,34 @@ function textOf(node) {
 // `document`, when a function, returns the parse5 tree of `html` (the
 // doctor's shared inputs parse once for every consumer).
 export function pageCommerceFacts(html, document = null) {
+  const source = String(html);
+  const current = commerceFactsOf(typeof document === "function" ? document() : parse(source));
+  let facts = current.facts;
+  if (current.hasForeignHtmlChildren) {
+    const parser = new V1CommerceParser();
+    parser.tokenizer.write(source, true);
+    if (parser.closedIntegrationPoint) {
+      const legacy = commerceFactsOf(parser.document);
+      if (!preservesCurrentFacts(facts, legacy.facts)) throw new Error("Cannot preserve the saved commerce signature for this foreign markup");
+      facts = legacy.facts;
+    }
+  }
+  return { signature: sha256(facts.join("\n")), page_type: current.page_type, checkout: current.checkout };
+}
+
+function commerceFactsOf(document) {
   const facts = [];
   let pageType = null;
   let checkout = false;
+  let hasForeignHtmlChildren = false;
   const walk = (node) => {
     const children = node.content ? node.content.childNodes : node.childNodes;
     for (const child of children || []) {
       if (child.nodeName && !child.nodeName.startsWith("#")) {
         const tag = child.nodeName.toLowerCase();
+        if (!hasForeignHtmlChildren && V1_INTEGRATION_NAMESPACES.get(tag) === child.namespaceURI) {
+          hasForeignHtmlChildren = child.childNodes?.some(node => node.namespaceURI === parse5Html.NS.HTML) ?? false;
+        }
         const attrs = new Map((child.attrs || []).map((attr) => [attr.name.toLowerCase(), attr.value]));
         for (const [name, value] of attrs) {
           if (COMMERCE_ATTRIBUTE.test(name)) facts.push(`${tag}[${name}]=${value}`);
@@ -110,8 +180,8 @@ export function pageCommerceFacts(html, document = null) {
       walk(child);
     }
   };
-  walk(typeof document === "function" ? document() : parse(String(html)));
-  return { signature: sha256(facts.join("\n")), page_type: pageType, checkout };
+  walk(document);
+  return { facts, page_type: pageType, checkout, hasForeignHtmlChildren };
 }
 
 // The campaign's own Page Kit config entry, hashed; a missing or unreadable

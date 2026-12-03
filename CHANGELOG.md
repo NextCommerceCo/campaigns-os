@@ -8,6 +8,12 @@ Notable supported-surface changes are recorded here.
 
 - After handoff, `spec derive` removes a page the recorded build wrote whose page file is gone, instead of keeping it with a `page_file_not_found` warning, and `after-edit --yes` no longer labels the `spec_derive` step it wrote "DRY RUN" (F-244, #831).
 
+## [1.72.0+agent.4] - 2026-12-03
+
+### Fixed
+
+- Preserve saved commerce-signature/v1 comparisons across SVG and MathML formatting reconstruction with the security-patched HTML parser.
+
 ## [1.72.0+agent.3] - 2026-12-02
 
 ### Changed
