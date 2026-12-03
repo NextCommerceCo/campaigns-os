@@ -8,6 +8,12 @@ Notable supported-surface changes are recorded here.
 
 - After handoff, `spec derive` removes a page the recorded build wrote whose page file is gone, instead of keeping it with a `page_file_not_found` warning, and `after-edit --yes` no longer labels the `spec_derive` step it wrote "DRY RUN" (F-244, #831).
 
+## [1.72.0+agent.6] - 2026-12-03
+
+### Fixed
+
+- Local proof's production parity compares the Campaign Cart loader's `data-campaign` between the proven and production builds, and fails with `loader_campaign_mismatch` when they differ or only one build carries it (#819).
+
 ## [1.72.0+agent.4] - 2026-12-03
 
 ### Fixed

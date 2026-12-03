@@ -170,7 +170,7 @@ test("doctor under local-serve warns until the completed build is recorded as a 
 // 2. Production parity
 // ---------------------------------------------------------------------------
 
-const LOADER = (version) => `<script src="https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v${version}/dist/loader.js" type="module"></script>`;
+const LOADER = (version, campaign) => `<script src="https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v${version}/dist/loader.js"${campaign === undefined ? "" : ` data-campaign="${campaign}"`} type="module"></script>`;
 const GATED_BLOCK = [
   "<script>",
   "  (function(w,d,s,l,i){j.src='https://www.googletagmanager.com/gtm.js?id='+i;})(window,document,'script','dataLayer','GTM-TEST');",
@@ -178,13 +178,13 @@ const GATED_BLOCK = [
   "<script>(function(){var n=\"//j.northbeam.io/ota-sp/client.js\";var a=document.createElement(\"script\");a.src=n;document.head.appendChild(a);})()</script>",
 ];
 
-function page({ version = "0.4.18", gated = false, extra = "" } = {}) {
+function page({ version = "0.4.18", gated = false, extra = "", campaign } = {}) {
   return [
     "<!DOCTYPE html>",
     "<html><head>",
     '<meta name="next-api-key" content="pk_test">',
     '<script src="/demo/config.js"></script>',
-    LOADER(version),
+    LOADER(version, campaign),
     ...(gated ? GATED_BLOCK : []),
     '<link href="/demo/css/next-core.css" rel="stylesheet">',
     "</head><body>",
@@ -234,6 +234,27 @@ test("production parity fails, naming the page, when the production render pins 
   assert.equal(result.first_difference.route, "/demo/checkout/");
   assert.match(result.first_difference.detail, /campaign-cart@v0\.4\.18\/dist\/loader\.js\) and the production render \(.*campaign-cart@v0\.4\.19\/dist\/loader\.js\)/);
   assert.match(result.summary, /^sdk_pin_mismatch at \/demo\/checkout\//);
+});
+
+test("production parity fails when the production loader names a different data-campaign, or names one only in one build", (t) => {
+  const dev = { "": page({ version: "0.5.2", campaign: "pk_proven" }), checkout: page({ version: "0.5.2", campaign: "pk_proven" }) };
+  const same = rendered(t, { proven: dev, development: dev, production: { "": page({ version: "0.5.2", campaign: "pk_proven", gated: true }), checkout: page({ version: "0.5.2", campaign: "pk_proven", gated: true }) } });
+  const parity = compareRenderedOutputs({ provenRoot: same.proven, developmentRoot: same.development, productionRoot: same.production, slug: "demo", expectedSdkVersion: "0.5.2" });
+  assert.equal(parity.status, "pass", JSON.stringify(parity));
+
+  const other = rendered(t, { proven: dev, development: dev, production: { "": page({ version: "0.5.2", campaign: "pk_proven" }), checkout: page({ version: "0.5.2", campaign: "pk_other" }) } });
+  const differs = compareRenderedOutputs({ provenRoot: other.proven, developmentRoot: other.development, productionRoot: other.production, slug: "demo" });
+  assert.equal(differs.status, "fail");
+  assert.equal(differs.first_difference.kind, "loader_campaign_mismatch");
+  assert.equal(differs.first_difference.route, "/demo/checkout/");
+  assert.equal(differs.first_difference.detail, "the Campaign Cart loader's data-campaign differs between the proven output and the production render.");
+
+  const dropped = rendered(t, { proven: dev, development: dev, production: { "": page({ version: "0.5.2" }), checkout: page({ version: "0.5.2" }) } });
+  assert.equal(compareRenderedOutputs({ provenRoot: dropped.proven, developmentRoot: dropped.development, productionRoot: dropped.production, slug: "demo" }).first_difference.kind, "loader_campaign_mismatch");
+
+  const plain = { "": page({ version: "0.5.2" }), checkout: page({ version: "0.5.2" }) };
+  const added = rendered(t, { proven: plain, development: plain, production: dev });
+  assert.equal(compareRenderedOutputs({ provenRoot: added.proven, developmentRoot: added.development, productionRoot: added.production, slug: "demo" }).first_difference.kind, "loader_campaign_mismatch");
 });
 
 test("production parity fails on a pin that moved after the proof, on a production build served as the proof, and on a page-set difference", (t) => {
@@ -393,9 +414,14 @@ test("the rendered pin reader finds the Campaign Cart loader and the next-api-ke
   assert.deepEqual(renderedPagePin(page()), {
     sdk_loader_src: "https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v0.4.18/dist/loader.js",
     sdk_version: "0.4.18",
+    loader_campaign: null,
     api_key_meta: "pk_test",
   });
-  assert.deepEqual(renderedPagePin('<script src="/demo/js/lazy-loader.js"></script>'), { sdk_loader_src: null, sdk_version: null, api_key_meta: null });
+  assert.equal(renderedPagePin(page({ version: "0.5.2", campaign: "pk_live" })).loader_campaign, "pk_live");
+  assert.equal(renderedPagePin(page({ version: "0.5.2", campaign: "" })).loader_campaign, "");
+  assert.equal(renderedPagePin('<script data-campaign="pk_other"></script>' + page()).loader_campaign, null, "only the loader's own data-campaign is read");
+  assert.equal(renderedPagePin('<script data-campaign-id="x" src="https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v0.5.2/dist/loader.js"></script>').loader_campaign, null);
+  assert.deepEqual(renderedPagePin('<script src="/demo/js/lazy-loader.js"></script>'), { sdk_loader_src: null, sdk_version: null, loader_campaign: null, api_key_meta: null });
 });
 
 test("page-kit parity refuses a packet whose deploy target is not local-serve and rejects unknown flags", async (t) => {
