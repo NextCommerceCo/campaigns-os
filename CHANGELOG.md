@@ -8,6 +8,12 @@ Notable supported-surface changes are recorded here.
 
 - QA commercial parity reads each rendered price in the currency it prints, decimal comma included, so a funnel built for one of the campaign's listed non-base currencies proves parity in a run in that currency and stays unresolved, never mismatched, in any other (#835).
 
+## [1.72.1+agent.2] - 2026-12-04
+
+### Fixed
+
+- QA's order-total check reads a total printed with a decimal comma: "63,98 €" was read as 98 and blocked every test order on a euro funnel with `browser-order-total-parity`. When both marks appear the last is the decimal, and a lone mark before three digits ("1.139 €", "$1,139", "KWD 1.234") matches the order total under either reading, thousands or a three-decimal amount.
+
 ## [1.72.1+agent.1] - 2026-12-03
 
 ### Fixed

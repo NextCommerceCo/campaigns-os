@@ -6758,14 +6758,43 @@ async function checkoutDisplayEvidence(browserPage) {
 }
 
 function parseDisplayedMoney(text) {
+  return displayedMoneyReadings(text)[0] ?? null;
+}
+
+// Every amount the text can mean, the likelier first. Take the last number in
+// the string: totals render as "USD $139.00" or "$139.00" and the currency
+// code must not be read as a value. A lone mark before exactly three digits
+// ("1.234") is thousands in a two-decimal currency and the decimal in a
+// three-decimal one (KWD, BHD), so it has both readings.
+function displayedMoneyReadings(text) {
   const raw = String(text || "").replace(/[\s ]/g, "");
-  if (!raw) return null;
-  // Take the last number in the string: totals render as "USD $139.00" or
-  // "$139.00" and the currency code must not be read as a value.
-  const matches = raw.match(/\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g);
-  if (!matches) return null;
-  const value = Number(matches[matches.length - 1].replace(/,/g, ""));
-  return Number.isFinite(value) ? value : null;
+  if (!raw) return [];
+  const matches = raw.match(/\d[\d.,]*/g);
+  if (!matches) return [];
+  const token = matches[matches.length - 1].replace(/[.,]+$/, "");
+  const readings = [Number(normalizeDisplayedAmount(token))];
+  if (/^\d{1,3}[.,]\d{3}$/.test(token)) readings.push(Number(token.replace(",", ".")));
+  return readings.filter(Number.isFinite);
+}
+
+// Locales differ on which mark is the decimal: "1,139.00" and "1.139,00" are
+// the same amount. When both marks appear, the last one is the decimal. A lone
+// mark followed by exactly three digits groups thousands ("$1,139", "1.139 €");
+// followed by one or two digits it is the decimal ("63,98 €"). A mark repeated
+// with nothing else ("1.234.567") only groups.
+function normalizeDisplayedAmount(token) {
+  const lastDot = token.lastIndexOf(".");
+  const lastComma = token.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    const decimal = lastDot > lastComma ? "." : ",";
+    const grouping = decimal === "." ? "," : ".";
+    return token.split(grouping).join("").replace(decimal, ".");
+  }
+  const mark = lastDot >= 0 ? "." : lastComma >= 0 ? "," : null;
+  if (!mark) return token;
+  const parts = token.split(mark);
+  if (parts.length > 2) return parts.join("");
+  return parts[1].length === 3 ? parts.join("") : parts.join(".");
 }
 
 // The summary is machine-comparable only when EVERY rendered row exposes its
@@ -7092,7 +7121,7 @@ function assessOrderTotalParity({ display, preUpsellTotal }) {
   if (display.collector_error) {
     return { comparable: false, reason: `checkout display evidence could not be read: ${display.collector_error}` };
   }
-  const displayedTotal = parseDisplayedMoney(display.total_text);
+  let displayedTotal = parseDisplayedMoney(display.total_text);
   if (displayedTotal == null) {
     return {
       comparable: false,
@@ -7110,6 +7139,10 @@ function assessOrderTotalParity({ display, preUpsellTotal }) {
   if (!Number.isFinite(orderTotal)) {
     return { comparable: false, reason: "persisted order carried no readable pre-upsell total" };
   }
+  // An ambiguous "1.234" matches when either of its readings is the order total.
+  const matching = displayedMoneyReadings(display.total_text)
+    .find((value) => Math.abs(round2(orderTotal - value)) <= 0.01);
+  if (matching !== undefined) displayedTotal = matching;
   const delta = round2(orderTotal - displayedTotal);
   return {
     comparable: true,
