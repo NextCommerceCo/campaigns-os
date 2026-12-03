@@ -1104,6 +1104,9 @@ async function runPageBrowserChecks(context, page, args, options = {}, policyLin
     const timeoutMs = numberArg(args["browser-timeout"], DEFAULT_BROWSER_TIMEOUT_MS);
     const response = await browserPage.goto(page.url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
     observation.navigation_ms = elapsedMilliseconds(observationStarted);
+    // The document the browser received: on an SDK 0.5 page it is the baseline
+    // that tells a written price from the template's authored fallback.
+    const sourceHtml = response ? await response.text().catch(() => null) : null;
     const settleStarted = performance.now();
     await browserPage.waitForLoadState("networkidle", { timeout: DEFAULT_SETTLE_TIMEOUT_MS }).catch(() => {});
     observation.settle_ms = elapsedMilliseconds(settleStarted);
@@ -1168,7 +1171,7 @@ async function runPageBrowserChecks(context, page, args, options = {}, policyLin
     // Commercial parity compares these with calculated prices once the browser
     // pass is over; a page never read here stays unresolved there.
     if (options.renderedPackagePrices && !options.renderedPackagePrices.has(String(page.page_id))) {
-      const rendered = await readRenderedPackagePrices(browserPage);
+      const rendered = await readRenderedPackagePrices(browserPage, { sourceHtml });
       if (rendered) options.renderedPackagePrices.set(String(page.page_id), rendered);
     }
     observation.inspection_ms = elapsedMilliseconds(inspectionStarted);
@@ -3266,15 +3269,18 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
 // text, so it stays unresolved instead of being compared.
 function collectRenderedPackagePrices(source = null) {
   const textOf = (element) => element.textContent.replace(/\s+/g, " ").trim();
-  const packageDisplays = (root, live) => {
+  // Every package.price display in document order, each with its key and its
+  // position among the displays of that key, visible or not, so a live display
+  // and the source display at the same position can be paired.
+  const packageDisplays = (root) => {
     const out = [];
+    const seen = new Map();
     for (const element of root.querySelectorAll('[data-next-display^="package."]')) {
       const binding = (element.getAttribute("data-next-display") || "").trim();
       const match = /^package\.(?:([1-9]\d*)\.)?price$/.exec(binding);
       if (!match) continue;
       const format = (element.getAttribute("data-next-format") || "currency").trim().toLowerCase();
       if (format !== "currency" || element.closest("del, s, strike")) continue;
-      if (live && !element.checkVisibility({ checkVisibilityCSS: true })) continue;
       let packageId = match[1] ? Number(match[1]) : null;
       for (let current = element; packageId === null && current; current = current.parentElement) {
         for (const attribute of ["data-next-package-id", "data-next-package", "data-package-id"]) {
@@ -3282,7 +3288,10 @@ function collectRenderedPackagePrices(source = null) {
           if (packageId === null && /^[1-9]\d*$/.test(value)) packageId = Number(value);
         }
       }
-      out.push({ element, binding, packageId, key: `${binding}|${packageId}` });
+      const key = `${binding}|${packageId}`;
+      const index = seen.get(key) || 0;
+      seen.set(key, index + 1);
+      out.push({ element, binding, packageId, key, index });
     }
     return out;
   };
@@ -3290,26 +3299,39 @@ function collectRenderedPackagePrices(source = null) {
     const remote = /^bundle\.([^.]+)\.price$/.exec((element.getAttribute("data-next-display") || "").trim());
     return remote ? remote[0] : null;
   };
-  // What the source HTML shows at each display, before any SDK writes it.
+  const remoteBundleDisplays = (root) => {
+    const out = [];
+    const seen = new Map();
+    for (const element of root.querySelectorAll('[data-next-display^="bundle."]')) {
+      const key = remoteBundleKey(element);
+      if (!key) continue;
+      const index = seen.get(key) || 0;
+      seen.set(key, index + 1);
+      out.push({ element, key, index });
+    }
+    return out;
+  };
+  // What the source HTML shows at each display (by key and position), before
+  // any SDK writes it.
   let authored = null;
   const sdk05 = document.documentElement.hasAttribute("data-next-ready");
   if (sdk05 && typeof source === "string" && source) {
     authored = new Map();
     const doc = new DOMParser().parseFromString(source, "text/html");
-    const note = (key, text) => { if (!authored.has(key)) authored.set(key, new Set()); authored.get(key).add(text); };
-    for (const { element, key } of packageDisplays(doc, false)) note(key, textOf(element));
-    for (const element of doc.querySelectorAll('[data-next-display^="bundle."]')) {
-      const key = remoteBundleKey(element);
-      if (key) note(key, textOf(element));
+    for (const { element, key, index } of [...packageDisplays(doc), ...remoteBundleDisplays(doc)]) {
+      authored.set(`${key}#${index}`, textOf(element));
     }
   }
-  // Written by the SDK: 0.4's marker, or on 0.5 a text the source did not author
-  // there (a display the source never had was inserted by the SDK itself).
-  const written = (element, key) => element.classList.contains("display-visible")
-    || Boolean(authored && (!authored.has(key) || !authored.get(key).has(textOf(element))));
+  // Written by the SDK: 0.4's marker, or on 0.5 a text other than the one the
+  // source authored at that same display (a display the source never had was
+  // inserted by the SDK itself).
+  const written = (element, key, index) => element.classList.contains("display-visible")
+    || Boolean(authored && (!authored.has(`${key}#${index}`) || authored.get(`${key}#${index}`) !== textOf(element)));
+  const remoteIndex = new Map(remoteBundleDisplays(document).map(({ element, index }) => [element, index]));
   const claims = new Map();
-  for (const { element, binding, packageId, key } of packageDisplays(document, true)) {
-    const filled = written(element, key);
+  for (const { element, binding, packageId, key, index } of packageDisplays(document)) {
+    if (!element.checkVisibility({ checkVisibilityCSS: true })) continue;
+    const filled = written(element, key, index);
     const multiplied = element.hasAttribute("data-next-multiply-quantity");
     const text = filled && !multiplied ? textOf(element) : null;
     claims.set(`${binding}|${packageId}|${filled}|${text}`, { binding, package_id: packageId, filled, text });
@@ -3340,7 +3362,7 @@ function collectRenderedPackagePrices(source = null) {
     // a label for the claim, so the dots become dashes: the tier is still
     // compared (or counted unresolved) and never drops out of coverage.
     const binding = remote ? remote[0] : `bundle.${(card?.getAttribute("data-next-bundle-id") || "unknown").replace(/\./g, "-")}.price`;
-    const filled = local || written(element, remoteKey);
+    const filled = local || written(element, remoteKey, remoteIndex.get(element));
     const text = filled && !element.hasAttribute("data-next-multiply-quantity")
       ? textOf(element) : null;
     claims.set(`${binding}|${packageId}|${quantity}|${filled}|${text}`, { binding, package_id: packageId, quantity, filled, text });
@@ -3348,22 +3370,10 @@ function collectRenderedPackagePrices(source = null) {
   return [...claims.values()];
 }
 
-// The page's source HTML, for telling an SDK 0.5 write from an authored
-// fallback. Fetched as the browser context would (cookies included); null when
-// the page has no http(s) URL or the fetch fails.
-async function pageSourceHtml(browserPage) {
-  const url = browserPage.url();
-  if (!/^https?:/i.test(url)) return null;
-  try {
-    const response = await browserPage.context().request.get(url, { timeout: 10000 });
-    return response.ok() ? await response.text() : null;
-  } catch {
-    return null;
-  }
-}
-
-async function readRenderedPackagePrices(browserPage, { timeoutMs = DEFAULT_SETTLE_TIMEOUT_MS, sourceHtml } = {}) {
-  const source = sourceHtml === undefined ? await pageSourceHtml(browserPage) : sourceHtml;
+// `sourceHtml` is the navigation response's body (the document the browser
+// received). Without it nothing on an SDK 0.5 page reads as written.
+async function readRenderedPackagePrices(browserPage, { timeoutMs = DEFAULT_SETTLE_TIMEOUT_MS, sourceHtml = null } = {}) {
+  const source = typeof sourceHtml === "string" ? sourceHtml : null;
   await browserPage.waitForFunction(
     ({ fn, src }) => new Function(`return (${fn})`)()(src).every((claim) => claim.filled),
     { fn: collectRenderedPackagePrices.toString(), src: source },

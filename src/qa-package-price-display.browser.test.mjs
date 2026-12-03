@@ -107,6 +107,22 @@ browserTest("on a 0.5 page a price the SDK wrote reads as filled, and the read w
   ]);
 });
 
+browserTest("on a 0.5 page each display is compared with the text authored at that display, not with every text its binding was authored with", async () => {
+  // The certified starters author one binding twice with different fallbacks.
+  const source = `
+    <div data-next-bundle-selector data-next-selector-id="upsell-bundle">
+      <div data-next-bundle-card data-next-selected="true" data-next-bundle-id="upsell-bundle-1x" data-next-bundle-items='[{"packageId":3,"quantity":1}]'></div>
+    </div>
+    <h2><span data-next-display="bundle.upsell-bundle.price" data-next-format="currency">$0.00</span></h2>
+    <a><span data-next-display="bundle.upsell-bundle.price" data-next-format="currency">$24.95</span></a>`;
+  const claims = await readFrom(`${source}<script>setTimeout(() => {
+    document.querySelector("h2 span").textContent = "$24.95";
+    document.documentElement.setAttribute("data-next-ready", "");
+  }, 300);</script>`, { timeoutMs: 800, sourceHtml: source });
+  assert.deepEqual(claims.map((claim) => [claim.filled, claim.text]), [[true, "$24.95"], [false, null]],
+    "the header was written; the button still shows its own fallback");
+});
+
 browserTest("on a 0.5 page a node still showing its authored fallback is a placeholder, even a money-shaped one", async () => {
   assert.deepEqual((await readFrom(sdk05(false), { timeoutMs: 800, sourceHtml: SOURCE_05 })).map((claim) => [claim.binding, claim.filled, claim.text]), [
     ["package.price", false, null],
