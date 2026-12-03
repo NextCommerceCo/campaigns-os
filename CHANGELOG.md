@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.0+agent.4] - 2026-12-03
+
+### Fixed
+
+- Restore the parser and decoder pins used by saved commerce-signature/v1 records to keep copy-only edits from being classified as commerce changes.
+
 ## [1.72.0+agent.3] - 2026-12-02
 
 ### Changed

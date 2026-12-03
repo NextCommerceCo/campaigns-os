@@ -7030,6 +7030,33 @@
         }
       ],
       "entry_sha256": "dfc1d0f64d584e0d522490a36dcb6bb47b60759435af6566e79750b3d776cfe1"
+    },
+    {
+      "id": "RL-0392",
+      "sequence": 376,
+      "date": "2026-12-03",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.0+agent.4",
+      "changelog_sha256": "741e9b464c9cb99bfecffde97fc8842118d625aaabd9799c1c761d2bac7c29df",
+      "agent_impact": "Saved commerce-signature/v1 records can be checked against the original parser behavior without regenerating them.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "package_export",
+          "path": "package.json",
+          "surface_entry": null,
+          "summary": "Restores the exact parse5 8.0.1 manifest pin paired with entities 8.1.0."
+        },
+        {
+          "class": "generated_runtime",
+          "path": "package-lock.json",
+          "surface_entry": null,
+          "summary": "Locks fresh installs and the npm bundle to parse5 8.0.1 and entities 8.1.0."
+        }
+      ],
+      "entry_sha256": "f1cd898c6b54a2751cc93e3831ff37c3bfb67b2ae687d7e593d7d93191fc7adc"
     }
   ]
 }
