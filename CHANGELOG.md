@@ -7,6 +7,11 @@ Notable supported-surface changes are recorded here.
 ### Fixed
 
 - QA's order-total check reads a total printed with a decimal comma: "63,98 €" was read as 98 and blocked every test order on a euro funnel with `browser-order-total-parity`. When both marks appear the last is the decimal, and a lone mark before three digits groups thousands ("1.139 €", "$1,139").
+## [1.72.1+agent.1] - 2026-12-03
+
+### Fixed
+
+- QA's price check compares prices on Campaign Cart SDK 0.5 pages, where 1.72.1 left every certified 0.5.2 funnel's commercial parity `incomplete`: a `package.price` or selected-tier `bundle.<id>.price` display reads as written once 0.5 sets `data-next-ready` on `<html>` (0.5 never adds `display-visible`), and an upsell's tier cards that offer quantities the CampaignSpec does not declare (a starter 1x/2x/3x upsell on a spec that lists 1x) are priced as extra calculate rows with the page's vouchers, so each tier is compared instead of reading `no_single_exact_row`.
 
 ## [1.72.1] - 2026-12-03
 
