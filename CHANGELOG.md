@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.0+agent.4] - 2026-12-03
+
+### Fixed
+
+- Preserve saved commerce-signature/v1 comparisons across SVG and MathML formatting reconstruction with the security-patched HTML parser.
+
 ## [1.72.0+agent.3] - 2026-12-02
 
 ### Changed

@@ -7030,6 +7030,39 @@
         }
       ],
       "entry_sha256": "dfc1d0f64d584e0d522490a36dcb6bb47b60759435af6566e79750b3d776cfe1"
+    },
+    {
+      "id": "RL-0393",
+      "sequence": 376,
+      "date": "2026-12-03",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.0+agent.4",
+      "changelog_sha256": "b62e4fa27681c7ed7361f355e794d709b3fac1a3ba5ffeb851a6fd0cf6d984f0",
+      "agent_impact": "Existing v1 signatures preserve repeated SVG and MathML formatting bindings with the patched parser. A compatibility read that would conceal a current commerce fact leaves the signature unavailable, so full QA and Polish remain owed.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "Documents the saved v1 compatibility read and the conditions that leave a signature unavailable."
+        },
+        {
+          "class": "generated_runtime",
+          "path": "package-lock.json",
+          "surface_entry": null,
+          "summary": "Uses one bundled entities 9.0.0 resolution for parse5 8.1.1 and the package."
+        },
+        {
+          "class": "package_export",
+          "path": "package.json",
+          "surface_entry": null,
+          "summary": "Pins entities 9.0.0 to match the bundled parse5 8.1.1 decoder."
+        }
+      ],
+      "entry_sha256": "cfdf494fd2fbc04be28b602ee5602ac422a474cca8752ebeb17f89c2d340619c"
     }
   ]
 }

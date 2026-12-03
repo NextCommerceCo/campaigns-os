@@ -130,7 +130,7 @@ try {
   // Saved commerce-signature/v1 records must survive installing the tarball
   // without this repository's lockfile. Run the extracted implementation with
   // its bundled parser and decoder; unrelated dependencies come from the checkout.
-  for (const [name, version] of [["parse5", "8.0.1"], ["entities", "8.1.0"]]) {
+  for (const [name, version] of [["parse5", "8.1.1"], ["entities", "9.0.0"]]) {
     if (pkg.dependencies[name] !== version) fail(`${name} must be exactly pinned for v1 signatures`);
     if (!pkg.bundledDependencies?.includes(name)) fail(`${name} must be bundled for consumer installs`);
     const bundledManifest = join(pkgRoot, "node_modules", name, "package.json");
