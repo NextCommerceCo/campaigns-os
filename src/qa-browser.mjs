@@ -6683,10 +6683,31 @@ function parseDisplayedMoney(text) {
   if (!raw) return null;
   // Take the last number in the string: totals render as "USD $139.00" or
   // "$139.00" and the currency code must not be read as a value.
-  const matches = raw.match(/\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g);
+  const matches = raw.match(/\d[\d.,]*/g);
   if (!matches) return null;
-  const value = Number(matches[matches.length - 1].replace(/,/g, ""));
+  const token = matches[matches.length - 1].replace(/[.,]+$/, "");
+  const value = Number(normalizeDisplayedAmount(token));
   return Number.isFinite(value) ? value : null;
+}
+
+// Locales differ on which mark is the decimal: "1,139.00" and "1.139,00" are
+// the same amount. When both marks appear, the last one is the decimal. A lone
+// mark followed by exactly three digits groups thousands ("$1,139", "1.139 €");
+// followed by one or two digits it is the decimal ("63,98 €"). A mark repeated
+// with nothing else ("1.234.567") only groups.
+function normalizeDisplayedAmount(token) {
+  const lastDot = token.lastIndexOf(".");
+  const lastComma = token.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    const decimal = lastDot > lastComma ? "." : ",";
+    const grouping = decimal === "." ? "," : ".";
+    return token.split(grouping).join("").replace(decimal, ".");
+  }
+  const mark = lastDot >= 0 ? "." : lastComma >= 0 ? "," : null;
+  if (!mark) return token;
+  const parts = token.split(mark);
+  if (parts.length > 2) return parts.join("");
+  return parts[1].length === 3 ? parts.join("") : parts.join(".");
 }
 
 // The summary is machine-comparable only when EVERY rendered row exposes its

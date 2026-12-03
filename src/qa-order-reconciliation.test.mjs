@@ -506,6 +506,19 @@ test("displayed money parsing reads the amount, not the currency code beside it"
   assert.equal(parseDisplayedMoney("Free"), null);
 });
 
+test("displayed money parsing reads a decimal comma as the decimal", () => {
+  const { parseDisplayedMoney } = __qaBrowserTestHooks;
+  assert.equal(parseDisplayedMoney("63,98 €"), 63.98);
+  assert.equal(parseDisplayedMoney("98,00 €"), 98);
+  assert.equal(parseDisplayedMoney("EUR 1.234,56"), 1234.56);
+  assert.equal(parseDisplayedMoney("1.139 €"), 1139);
+  assert.equal(parseDisplayedMoney("$1,139"), 1139);
+  assert.equal(parseDisplayedMoney("¥1,234,567"), 1234567);
+  assert.equal(parseDisplayedMoney("1.234.567 ₫"), 1234567);
+  assert.equal(parseDisplayedMoney("$63.9"), 63.9);
+  assert.equal(parseDisplayedMoney("Total: 63,98 €."), 63.98);
+});
+
 test("selected bundle cards widen only the charged-but-not-displayed direction", () => {
   const { displayedPackageIds } = __qaBrowserTestHooks;
   const resolved = displayedPackageIds({
