@@ -85,6 +85,64 @@ browserTest("the read waits for a slow fill, so a placeholder still on screen at
   `, { timeoutMs: 5000 }), [{ binding: "package.price", package_id: 3, filled: true, text: "$49.99" }]);
 });
 
+// SDK 0.5 marks no node: it sets data-next-ready on <html> after its first
+// render. A node reads as written only when its text is not what the source
+// authored there, so a money-shaped fallback ($9.99) is never compared.
+const SOURCE_05 = `
+    <div data-next-package-id="3"><span data-next-display="package.price" data-next-format="currency">$9.99</span></div>
+    <div data-next-bundle-selector data-next-selector-id="upsell-bundle">
+      <div data-next-bundle-card data-next-selected="true" data-next-bundle-id="upsell-bundle-2x" data-next-bundle-items='[{"packageId":3,"quantity":2}]'></div>
+    </div>
+    <span data-next-display="bundle.upsell-bundle.price" data-next-format="currency">&mdash;</span>`;
+const sdk05 = (writes) => `${SOURCE_05}<script>setTimeout(() => {
+    ${writes ? `document.querySelector('[data-next-display="package.price"]').textContent = "$49.99";
+    document.querySelector('[data-next-display="bundle.upsell-bundle.price"]').textContent = "$59.98";` : ""}
+    document.documentElement.setAttribute("data-next-ready", "");
+  }, 300);</script>`;
+
+browserTest("on a 0.5 page a price the SDK wrote reads as filled, and the read waits for it", async () => {
+  assert.deepEqual(await readFrom(sdk05(true), { timeoutMs: 5000, sourceHtml: SOURCE_05 }), [
+    { binding: "package.price", package_id: 3, filled: true, text: "$49.99" },
+    { binding: "bundle.upsell-bundle.price", package_id: 3, quantity: 2, filled: true, text: "$59.98" },
+  ]);
+});
+
+browserTest("on a 0.5 page each display is compared with the text authored at that display, not with every text its binding was authored with", async () => {
+  // The certified starters author one binding twice with different fallbacks.
+  const source = `
+    <div data-next-bundle-selector data-next-selector-id="upsell-bundle">
+      <div data-next-bundle-card data-next-selected="true" data-next-bundle-id="upsell-bundle-1x" data-next-bundle-items='[{"packageId":3,"quantity":1}]'></div>
+    </div>
+    <h2><span data-next-display="bundle.upsell-bundle.price" data-next-format="currency">$0.00</span></h2>
+    <a><span data-next-display="bundle.upsell-bundle.price" data-next-format="currency">$24.95</span></a>`;
+  const claims = await readFrom(`${source}<script>setTimeout(() => {
+    document.querySelector("h2 span").textContent = "$24.95";
+    document.documentElement.setAttribute("data-next-ready", "");
+  }, 300);</script>`, { timeoutMs: 800, sourceHtml: source });
+  assert.deepEqual(claims.map((claim) => [claim.filled, claim.text]), [[true, "$24.95"]],
+    "the header was written, and the button showing that same value holds the same write, though its source authored it");
+  // A binding none of whose displays visibly changed stays unwritten: an
+  // unchanged write cannot be told from a skipped node.
+  const unchanged = await readFrom(`${source}<script>setTimeout(() => document.documentElement.setAttribute("data-next-ready", ""), 300);</script>`,
+    { timeoutMs: 800, sourceHtml: source });
+  assert.deepEqual(unchanged.map((claim) => claim.filled), [false]);
+  // A display of the binding showing a different text than the write is not covered by it.
+  const split = await readFrom(`${source}<script>setTimeout(() => {
+    document.querySelector("h2 span").textContent = "$19.99";
+    document.documentElement.setAttribute("data-next-ready", "");
+  }, 300);</script>`, { timeoutMs: 800, sourceHtml: source });
+  assert.deepEqual(split.map((claim) => [claim.filled, claim.text]), [[true, "$19.99"], [false, null]]);
+});
+
+browserTest("on a 0.5 page a node still showing its authored fallback is a placeholder, even a money-shaped one", async () => {
+  assert.deepEqual((await readFrom(sdk05(false), { timeoutMs: 800, sourceHtml: SOURCE_05 })).map((claim) => [claim.binding, claim.filled, claim.text]), [
+    ["package.price", false, null],
+    ["bundle.upsell-bundle.price", false, null],
+  ]);
+  // With no source to compare, nothing on a 0.5 page reads as written.
+  assert.deepEqual((await readFrom(sdk05(true), { timeoutMs: 800, sourceHtml: null })).map((claim) => claim.filled), [false, false]);
+});
+
 browserTest("scope follows the SDK, and repeated prices are one claim", async () => {
   const claims = await readFrom(`
     <div data-next-package-id="3">
@@ -246,6 +304,34 @@ browserTest("qa run --browser compares each rendered tier price of a tiered upse
   assert.equal(verdict.commercial.compared_price_claims, 4);
   assert.equal(verdict.commercial.unresolved_price_claims, 0);
   assert.equal(verdict.commercial.finding_count, 0);
+});
+
+browserTest("qa run --browser prices the tiers an upsell's cards offer when the spec declares only 1x", async () => {
+  const { verdict } = await qaRunOver(TIERED_UPSELL(fillTiers(TIER_TOTALS.map((total) => `$${total}`))), {
+    packages: [{ ref_id: "3", qty: 1 }],
+    line: tierLine,
+  });
+  assert.equal(verdict.commercial.status, "pass", JSON.stringify(verdict.commercial.unresolved_claims));
+  assert.equal(verdict.commercial.unresolved_price_claims, 0);
+  assert.ok(verdict.commercial.compared_price_claims >= 3);
+});
+
+browserTest("tiers priced from the page do not unsettle the package's own unit price when their unit prices differ", async () => {
+  // Volume pricing: 2x and 3x cost less per unit than 1x.
+  const unit = (quantity) => (quantity === 1 ? "29.99" : "24.99");
+  const volumeLine = (entry) => {
+    const total = (Number(unit(entry.quantity)) * entry.quantity).toFixed(2);
+    return { original_unit_price: unit(entry.quantity), unit_price: unit(entry.quantity), subtotal: total, original_package_price: total, total_discount: "0.00", total };
+  };
+  const html = TIERED_UPSELL(fillTiers(["$29.99", "$49.98", "$74.97"])).replace(
+    "<a data-next-upsell-action",
+    `<div data-next-package-id="3"><span data-next-display="package.price" data-next-format="currency">$9.99</span></div>
+  <script>setTimeout(() => { const node = document.querySelector('[data-next-display="package.price"]'); node.textContent = "$29.99"; node.classList.add("display-visible"); }, 300);</script>
+  <a data-next-upsell-action`,
+  );
+  const { verdict } = await qaRunOver(html, { packages: [{ ref_id: "3", qty: 1 }], line: volumeLine });
+  assert.equal(verdict.commercial.status, "pass", JSON.stringify(verdict.commercial.unresolved_claims));
+  assert.deepEqual(verdict.commercial.package_price_claims, { extracted: 1, compared: 1, unresolved: {} });
 });
 
 browserTest("qa run --browser names the tier whose rendered price is not what calculate charges", async () => {
