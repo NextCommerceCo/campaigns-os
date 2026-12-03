@@ -639,8 +639,11 @@ position:
   diff row carries `op: "insert"`.
 - A page whose file the packet's projection named
   (`source_html.pages[].page_kit.target_path`) and the tree no longer has is
-  **removed** (`op: "remove"`). A page the build never wrote stays, reported as
-  `page_file_not_found`.
+  **removed** (`op: "remove"`). So is a page with no projection (a template
+  stock page) whose built page a recorded rebuild removed, or which the
+  recorded build wrote (`stages.assembly.commerce_signature.pages`) and no page
+  file binds now: its file was deleted after that build. A page the build never
+  wrote stays, reported as `page_file_not_found`.
 - Routing is read from the page files' frontmatter links, the keys
   prepare-build projects: `next_url` (an upsell's `on_accept`, a checkout's
   `success_url`, or its `next_page` when it forwards through that, a landing

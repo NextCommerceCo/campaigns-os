@@ -7111,6 +7111,33 @@
         }
       ],
       "entry_sha256": "993ed0275265e7b954092e1d6eda7df32b9b9e66931f70f3395ec6f67c703c8a"
+    },
+    {
+      "id": "RL-0394",
+      "sequence": 379,
+      "date": "2026-12-03",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.0+agent.8",
+      "changelog_sha256": "8dacde822ad86e1f82a846e44c11d3bffc4b382c6f57456615a9c7468ca728ca",
+      "agent_impact": "On a handed-off campaign, spec derive now removes a spec page with no page-kit projection (a template stock page) when the recorded build wrote its built page (stages.assembly.commerce_signature.pages) and no page file binds it now, as it already did after a recorded rebuild removed it. That page's page_url is no longer reported as page_file_not_found, so do not delete the page from the CampaignSpec by hand: run spec derive, then record spec. after-edit --yes reports the spec_derive step it wrote with the written run's lines only (Changes written), not the dry-run preview's DRY RUN lines.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "Deriving the spec from the repo: a page with no projection is also removed when a recorded rebuild removed its built page, or when the recorded build wrote it and no page file binds it now."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/cli.mjs",
+          "surface_entry": null,
+          "summary": "spec derive passes the recorded build's commerce_signature pages to the page-scope planner, which removes a page among them that no page file binds after handoff."
+        }
+      ],
+      "entry_sha256": "7e56c203ddd77410417f16600e11edee3285f08dff3212a266590f352cf34b4c"
     }
   ]
 }

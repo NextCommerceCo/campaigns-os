@@ -194,7 +194,9 @@ export async function afterEditCommand(args, { specFetch, specDerive, specDerive
       }
       const derived = await specDerive(deriveArgs, { fetchImpl });
       if (derived.written) remember([derived.spec_path]);
-      deriveDetail += `\n${specDeriveTextLines(derived).join("\n")}`;
+      // The written run's own lines replace the dry-run preview's, so a step
+      // that wrote the spec is never labelled DRY RUN (F-244).
+      deriveDetail = specDeriveTextLines(derived).join("\n");
       if (!derived.ok) return stop("spec_derive", deriveDetail, deriveNext);
       if (derived.next?.startsWith(`${cmd("record")} spec `)) {
         deriveCommand = `${cmd("record")} spec ${packetFlag}`;
