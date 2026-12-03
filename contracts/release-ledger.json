@@ -7038,7 +7038,7 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.0+agent.5",
-      "changelog_sha256": "3162712bd64b8b9c650dd80e41c95698617231b27d8ca1c4ae3432da91582775",
+      "changelog_sha256": "e755c72f6c36385ec578b79ac236b8fe606e8db161bc1b285e483cb34838b84c",
       "agent_impact": "On a handed-off campaign, spec derive now removes a spec page with no page-kit projection (a template stock page) when the recorded build wrote its built page (stages.assembly.commerce_signature.pages) and no page file binds it now, as it already did after a recorded rebuild removed it. That page's page_url is no longer reported as page_file_not_found, so do not delete the page from the CampaignSpec by hand: run spec derive, then record spec. after-edit --yes reports the spec_derive step it wrote with the written run's lines only (Changes written), not the dry-run preview's DRY RUN lines.",
       "compatibility": "compatible",
       "migration": "none",
@@ -7056,7 +7056,7 @@
           "summary": "spec derive passes the recorded build's commerce_signature pages to the page-scope planner, which removes a page among them that no page file binds after handoff."
         }
       ],
-      "entry_sha256": "e2a063b2f7e4353890a8c0eed3af0ee4b56d3d5a48293b3ae55ef29b075e7ef5"
+      "entry_sha256": "5f681a944c4d0d1a15eef1762640916641dd1bbab1610d57c206e296c996dd76"
     }
   ]
 }
