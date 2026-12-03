@@ -3255,38 +3255,70 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
 // Runs in the page. Every visible package.price node as the shopper reads it. The
 // 0.4 SDK adds `display-visible` when it writes a node, and nothing else does, so
 // a node without it still holds the template's placeholder, whatever that says.
-// The 0.5 SDK marks no node: it renders every display in one pass and then sets
-// `data-next-ready` on <html> (0.4 never sets it), so on a 0.5 page a node is
-// written once that attribute is there. A node 0.5 could not resolve keeps text
-// that is not money, which stays unresolved rather than compared.
+// The 0.5 SDK marks no node (it sets `data-next-ready` on <html> once its first
+// render is done, which 0.4 never does). On a 0.5 page a node counts as written
+// only when its text is not what the page's source HTML (`source`) authored at
+// that display: a node still showing its authored fallback, however plausible
+// (`$9.99`), stays a placeholder. With no source to compare, a 0.5 node is never
+// read as written.
 // Same package scope as the SDK: the id in the path, then the nearest package id.
 // A price the page multiplies by a live quantity is not a unit price: it keeps no
 // text, so it stays unresolved instead of being compared.
-function collectRenderedPackagePrices() {
-  const claims = new Map();
-  for (const element of document.querySelectorAll('[data-next-display^="package."]')) {
-    const binding = (element.getAttribute("data-next-display") || "").trim();
-    const match = /^package\.(?:([1-9]\d*)\.)?price$/.exec(binding);
-    if (!match) continue;
-    const format = (element.getAttribute("data-next-format") || "currency").trim().toLowerCase();
-    if (format !== "currency" || element.closest("del, s, strike")) continue;
-    if (!element.checkVisibility({ checkVisibilityCSS: true })) continue;
-    let packageId = match[1] ? Number(match[1]) : null;
-    for (let current = element; packageId === null && current; current = current.parentElement) {
-      for (const attribute of ["data-next-package-id", "data-next-package", "data-package-id"]) {
-        const value = (current.getAttribute(attribute) || "").trim();
-        if (packageId === null && /^[1-9]\d*$/.test(value)) packageId = Number(value);
+function collectRenderedPackagePrices(source = null) {
+  const textOf = (element) => element.textContent.replace(/\s+/g, " ").trim();
+  const packageDisplays = (root, live) => {
+    const out = [];
+    for (const element of root.querySelectorAll('[data-next-display^="package."]')) {
+      const binding = (element.getAttribute("data-next-display") || "").trim();
+      const match = /^package\.(?:([1-9]\d*)\.)?price$/.exec(binding);
+      if (!match) continue;
+      const format = (element.getAttribute("data-next-format") || "currency").trim().toLowerCase();
+      if (format !== "currency" || element.closest("del, s, strike")) continue;
+      if (live && !element.checkVisibility({ checkVisibilityCSS: true })) continue;
+      let packageId = match[1] ? Number(match[1]) : null;
+      for (let current = element; packageId === null && current; current = current.parentElement) {
+        for (const attribute of ["data-next-package-id", "data-next-package", "data-package-id"]) {
+          const value = (current.getAttribute(attribute) || "").trim();
+          if (packageId === null && /^[1-9]\d*$/.test(value)) packageId = Number(value);
+        }
       }
+      out.push({ element, binding, packageId, key: `${binding}|${packageId}` });
     }
-    const filled = element.classList.contains("display-visible") || document.documentElement.hasAttribute("data-next-ready");
+    return out;
+  };
+  const remoteBundleKey = (element) => {
+    const remote = /^bundle\.([^.]+)\.price$/.exec((element.getAttribute("data-next-display") || "").trim());
+    return remote ? remote[0] : null;
+  };
+  // What the source HTML shows at each display, before any SDK writes it.
+  let authored = null;
+  const sdk05 = document.documentElement.hasAttribute("data-next-ready");
+  if (sdk05 && typeof source === "string" && source) {
+    authored = new Map();
+    const doc = new DOMParser().parseFromString(source, "text/html");
+    const note = (key, text) => { if (!authored.has(key)) authored.set(key, new Set()); authored.get(key).add(text); };
+    for (const { element, key } of packageDisplays(doc, false)) note(key, textOf(element));
+    for (const element of doc.querySelectorAll('[data-next-display^="bundle."]')) {
+      const key = remoteBundleKey(element);
+      if (key) note(key, textOf(element));
+    }
+  }
+  // Written by the SDK: 0.4's marker, or on 0.5 a text the source did not author
+  // there (a display the source never had was inserted by the SDK itself).
+  const written = (element, key) => element.classList.contains("display-visible")
+    || Boolean(authored && (!authored.has(key) || !authored.get(key).has(textOf(element))));
+  const claims = new Map();
+  for (const { element, binding, packageId, key } of packageDisplays(document, true)) {
+    const filled = written(element, key);
     const multiplied = element.hasAttribute("data-next-multiply-quantity");
-    const text = filled && !multiplied ? element.textContent.replace(/\s+/g, " ").trim() : null;
+    const text = filled && !multiplied ? textOf(element) : null;
     claims.set(`${binding}|${packageId}|${filled}|${text}`, { binding, package_id: packageId, filled, text });
   }
   // Bundle displays identify a tier by its card, or by the selected card in
   // a remote selector. Keep single-package tiers tied to their exact quantity.
   for (const element of document.querySelectorAll('[data-next-display^="bundle."], [data-next-bundle-display="price"]')) {
-    const remote = /^bundle\.([^.]+)\.price$/.exec((element.getAttribute("data-next-display") || "").trim());
+    const remoteKey = remoteBundleKey(element);
+    const remote = remoteKey ? /^bundle\.([^.]+)\.price$/.exec(remoteKey) : null;
     const local = element.getAttribute("data-next-bundle-display") === "price";
     if ((!remote && !local) || element.closest("del, s, strike")) continue;
     if ((element.getAttribute("data-next-format") || "currency").trim().toLowerCase() !== "currency") continue;
@@ -3308,21 +3340,36 @@ function collectRenderedPackagePrices() {
     // a label for the claim, so the dots become dashes: the tier is still
     // compared (or counted unresolved) and never drops out of coverage.
     const binding = remote ? remote[0] : `bundle.${(card?.getAttribute("data-next-bundle-id") || "unknown").replace(/\./g, "-")}.price`;
-    const filled = local || element.classList.contains("display-visible") || document.documentElement.hasAttribute("data-next-ready");
+    const filled = local || written(element, remoteKey);
     const text = filled && !element.hasAttribute("data-next-multiply-quantity")
-      ? element.textContent.replace(/\s+/g, " ").trim() : null;
+      ? textOf(element) : null;
     claims.set(`${binding}|${packageId}|${quantity}|${filled}|${text}`, { binding, package_id: packageId, quantity, filled, text });
   }
   return [...claims.values()];
 }
 
-async function readRenderedPackagePrices(browserPage, { timeoutMs = DEFAULT_SETTLE_TIMEOUT_MS } = {}) {
+// The page's source HTML, for telling an SDK 0.5 write from an authored
+// fallback. Fetched as the browser context would (cookies included); null when
+// the page has no http(s) URL or the fetch fails.
+async function pageSourceHtml(browserPage) {
+  const url = browserPage.url();
+  if (!/^https?:/i.test(url)) return null;
+  try {
+    const response = await browserPage.context().request.get(url, { timeout: 10000 });
+    return response.ok() ? await response.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readRenderedPackagePrices(browserPage, { timeoutMs = DEFAULT_SETTLE_TIMEOUT_MS, sourceHtml } = {}) {
+  const source = sourceHtml === undefined ? await pageSourceHtml(browserPage) : sourceHtml;
   await browserPage.waitForFunction(
-    `(${collectRenderedPackagePrices.toString()})().every((claim) => claim.filled)`,
-    null,
+    ({ fn, src }) => new Function(`return (${fn})`)()(src).every((claim) => claim.filled),
+    { fn: collectRenderedPackagePrices.toString(), src: source },
     { timeout: timeoutMs },
   ).catch(() => {});
-  return browserPage.evaluate(collectRenderedPackagePrices).catch(() => null);
+  return browserPage.evaluate(collectRenderedPackagePrices, source).catch(() => null);
 }
 
 // The SDK renders a bundle or upsell price through data-next-bundle-display as

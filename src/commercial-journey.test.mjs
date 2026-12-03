@@ -178,7 +178,7 @@ test("an upsell's rendered tier quantities the spec does not declare are priced 
   assert.ok(rows.every((descriptor) => JSON.stringify(descriptor.body).includes("FIRE")), "each tier carries the upsell's voucher");
   assert.deepEqual(plan.filter((descriptor) => descriptor.context.role.startsWith("representative")).map((descriptor) => descriptor.body.lines), [[{ package_id: 3, quantity: 1 }], [{ package_id: 3, quantity: 1 }]], "tiers never join the representative");
   const journey = normalizeJourney(plan, plan.map((descriptor) => ({ ...calculateEnvelope(descriptor), id: descriptor.id })), spec, {});
-  assert.deepEqual(journey.pages[0].rows.map((row) => [row.package_id, row.quantity]), [[3, 1], [3, 2], [3, 3]]);
+  assert.deepEqual(journey.pages[0].rows.map((row) => [row.package_id, row.quantity, row.tier_from_page === true]), [[3, 1, false], [3, 2, true], [3, 3, true]], "rows priced only for a rendered tier are marked");
   // A checkout page ignores rendered tiers: its tiers are the spec's rows.
   const checkout = { ...page, id: "checkout", type: "checkout", offers: [] };
   assert.equal(planScenarios(checkout, spec, { tierRows }).filter((descriptor) => descriptor.context.role === "row").length, 1);

@@ -246,6 +246,7 @@ function descriptor(page, mapDoc, role, lines, options = {}) {
       funnel_id: funnel?.id ?? null,
       role,
       row_index: options.row_index,
+      ...(options.tier_from_page ? { tier_from_page: true } : {}),
       bump_index: options.bump_index,
       surface: options.surface,
       offer_code: options.offer_code,
@@ -400,10 +401,11 @@ export function planScenarios(page, mapDoc = {}, options = {}) {
     }));
   });
 
-  parsedRows.forEach(({ line, authored, rowIndex }) => {
+  parsedRows.forEach(({ row, line, authored, rowIndex }) => {
     const reason = shipping.reason || (!line ? UNRESOLVED_INVALID_PACKAGE : null);
     add(describe("row", line ? [line] : [], {
       row_index: rowIndex,
+      tier_from_page: row?.tier_from_page === true,
       id_suffix: rowIndex,
       vouchers: pageIsUpsell ? carriedVouchers : [],
       reason,
@@ -1015,9 +1017,13 @@ function pageRows(scenarios) {
     Number(a.descriptor.context.row_index) - Number(b.descriptor.context.row_index),
   );
   const source = details.length ? details : [representativeForPage(scenarios, {}).scenario];
+  // A row priced only because an upsell's tier card offers its quantity
+  // (tier_from_page) is marked, so per-package helpers that expect one row per
+  // package (unit price, rebill) read the spec's own rows only.
   return source.flatMap((scenario) => array(scenario?.rows).map((row, offset) => ({
     ...row,
     row_index: scenario?.descriptor?.context?.row_index ?? offset,
+    ...(scenario?.descriptor?.context?.tier_from_page ? { tier_from_page: true } : {}),
   })));
 }
 
