@@ -801,7 +801,7 @@ function renderedMoney(text) {
 // say which one a generic package.price means.
 function exactPackageUnitPrice(page, packageId) {
   const prices = new Set(array(page?.rows)
-    .filter((row) => String(row?.package_id) === String(packageId))
+    .filter((row) => row?.tier_from_page !== true && String(row?.package_id) === String(packageId))
     .map((row) => (row?.state === PricingState.Exact ? exactMoneyFact(row?.unit_price)?.value : null)));
   return prices.size === 1 ? [...prices][0] ?? null : null;
 }
@@ -891,7 +891,7 @@ function recurrenceComparisonClaims(capture, page) {
   let unresolved = 0;
   array(capture?.recurrence_claims).forEach((claim) => {
     const packageId = positiveInteger(claim?.package_id);
-    const matchingRows = array(page?.rows).filter((row) => String(row?.package_id) === String(packageId));
+    const matchingRows = array(page?.rows).filter((row) => row?.tier_from_page !== true && String(row?.package_id) === String(packageId));
     const truths = [];
     const seen = new Set();
     matchingRows.map(exactRecurrence).filter(Boolean).forEach((truth) => {

@@ -246,6 +246,7 @@ function descriptor(page, mapDoc, role, lines, options = {}) {
       funnel_id: funnel?.id ?? null,
       role,
       row_index: options.row_index,
+      ...(options.tier_from_page ? { tier_from_page: true } : {}),
       bump_index: options.bump_index,
       surface: options.surface,
       offer_code: options.offer_code,
@@ -287,6 +288,18 @@ export function planScenarios(page, mapDoc = {}, options = {}) {
     ? requestedLimit
     : Number.POSITIVE_INFINITY;
   if (rows.length > maxScenarios) throw new CommercialJourneyLimitError("scenarios", maxScenarios);
+  // Quantities an upsell's tier cards offer that the spec's rows do not (a
+  // starter 1x/2x/3x upsell on a spec that declares 1x). Each is priced as one
+  // more row, with the page's carried vouchers, so a tier's rendered price has
+  // a calculated total to compare with. They never join the representative.
+  const tierRows = (page?.type === "upsell" || page?.type === "downsell") ? array(options.tierRows)
+    .filter((tier) => positiveInteger(tier?.package_id) !== null && positiveInteger(tier?.quantity) !== null)
+    .filter((tier) => !rows.some((row) => String(row?.ref_id) === String(tier.package_id)
+      && Number(present(row?.qty) ? row.qty : 1) === Number(tier.quantity)))
+    .map((tier) => {
+      const named = rows.find((row) => String(row?.ref_id) === String(tier.package_id));
+      return { ...(named?.name ? { name: named.name } : {}), ref_id: Number(tier.package_id), qty: Number(tier.quantity), tier_from_page: true };
+    }) : [];
 
   // Descriptor ids are namespaced by page id; two id-less pages would collide
   // and silently consume each other's responses in a shared plan. Refuse to
@@ -335,7 +348,13 @@ export function planScenarios(page, mapDoc = {}, options = {}) {
     line: lineForRow(row),
     authored: authoredLine(row),
   }));
-  const mainRows = pageIsUpsell ? parsedRows : parsedRows.filter(({ row }) => !isBumpRow(row));
+  const mainRows = pageIsUpsell ? parsedRows.slice() : parsedRows.filter(({ row }) => !isBumpRow(row));
+  parsedRows.push(...tierRows.map((row, offset) => ({
+    row,
+    rowIndex: rows.length + offset,
+    line: lineForRow(row),
+    authored: authoredLine(row),
+  })));
   const bumpRows = pageIsUpsell ? [] : parsedRows.filter(({ row }) => isBumpRow(row));
   const representativeLines = mainRows.map(({ line }) => line).filter(Boolean);
   const shipping = selectedShipping(page);
@@ -382,10 +401,11 @@ export function planScenarios(page, mapDoc = {}, options = {}) {
     }));
   });
 
-  parsedRows.forEach(({ line, authored, rowIndex }) => {
+  parsedRows.forEach(({ row, line, authored, rowIndex }) => {
     const reason = shipping.reason || (!line ? UNRESOLVED_INVALID_PACKAGE : null);
     add(describe("row", line ? [line] : [], {
       row_index: rowIndex,
+      tier_from_page: row?.tier_from_page === true,
       id_suffix: rowIndex,
       vouchers: pageIsUpsell ? carriedVouchers : [],
       reason,
@@ -997,9 +1017,13 @@ function pageRows(scenarios) {
     Number(a.descriptor.context.row_index) - Number(b.descriptor.context.row_index),
   );
   const source = details.length ? details : [representativeForPage(scenarios, {}).scenario];
+  // A row priced only because an upsell's tier card offers its quantity
+  // (tier_from_page) is marked, so per-package helpers that expect one row per
+  // package (unit price, rebill) read the spec's own rows only.
   return source.flatMap((scenario) => array(scenario?.rows).map((row, offset) => ({
     ...row,
     row_index: scenario?.descriptor?.context?.row_index ?? offset,
+    ...(scenario?.descriptor?.context?.tier_from_page ? { tier_from_page: true } : {}),
   })));
 }
 
