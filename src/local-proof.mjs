@@ -73,11 +73,14 @@ export function recordedProductionParity(report) {
 const SDK_LOADER_SRC = /campaign-cart(?:@v?([^"'/]*))?\/dist\/loader\.js/i;
 
 // The pin as the rendered page carries it: the Campaign Cart loader src (with
-// the version it pins) and the next-api-key meta when the page declares one.
+// the version it pins), the loader's data-campaign (SDK 0.5 names the campaign
+// there ahead of the meta; null when the loader has no such attribute, "" when
+// it is empty) and the next-api-key meta when the page declares one.
 export function renderedPagePin(html) {
   const text = typeof html === "string" ? html : "";
   let loaderSrc = null;
   let sdkVersion = null;
+  let loaderCampaign = null;
   for (const tag of text.matchAll(/<script\b[^>]*>/gi)) {
     const srcMatch = tag[0].match(/\bsrc\s*=\s*["']([^"']+)["']/i);
     if (!srcMatch) continue;
@@ -85,6 +88,8 @@ export function renderedPagePin(html) {
     if (!loader) continue;
     loaderSrc = srcMatch[1];
     sdkVersion = loader[1] || null;
+    const campaign = tag[0].match(/\sdata-campaign(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?(?=[\s/>])/i);
+    if (campaign) loaderCampaign = campaign[1] ?? campaign[2] ?? campaign[3] ?? "";
     break;
   }
   let apiKeyMeta = null;
@@ -95,7 +100,7 @@ export function renderedPagePin(html) {
     apiKeyMeta = content ? content[1] : "";
     break;
   }
-  return { sdk_loader_src: loaderSrc, sdk_version: sdkVersion, api_key_meta: apiKeyMeta };
+  return { sdk_loader_src: loaderSrc, sdk_version: sdkVersion, loader_campaign: loaderCampaign, api_key_meta: apiKeyMeta };
 }
 
 // Every rendered page under <root>/<slug>/, as slug-relative POSIX paths
@@ -216,11 +221,11 @@ function readPage(root, slug, pagePath) {
  * Pass: every page in the proven output is byte-identical to the fresh
  * development render (nothing changed since the proof), the page set and
  * route slugs agree across all three, and the pin (Campaign Cart loader
- * version and next-api-key meta) is the same in the proven and production
- * pages and matches `expectedSdkVersion` when one is given. The production
- * render's remaining difference from the development render is, by
- * construction, the environment gate's output; it is summarised per page,
- * never judged.
+ * version, its data-campaign and the next-api-key meta) is the same in the
+ * proven and production pages and matches `expectedSdkVersion` when one is
+ * given. The production render's remaining difference from the development
+ * render is, by construction, the environment gate's output; it is summarised
+ * per page, never judged.
  *
  * Fail: the first non-gated difference, named by route, path, kind and line.
  */
@@ -284,6 +289,9 @@ export function compareRenderedOutputs({ provenRoot, developmentRoot, production
     }
     if (provenPin.sdk_loader_src !== productionPin.sdk_loader_src) {
       return fail({ kind: "sdk_pin_mismatch", route, path: pagePath, line: null, detail: `Campaign Cart loader differs between the proven output (${provenPin.sdk_loader_src ?? "none"}) and the production render (${productionPin.sdk_loader_src ?? "none"}); the SDK pin must not be environment-gated.` });
+    }
+    if (provenPin.loader_campaign !== productionPin.loader_campaign) {
+      return fail({ kind: "loader_campaign_mismatch", route, path: pagePath, line: null, detail: "the Campaign Cart loader's data-campaign differs between the proven output and the production render." });
     }
     if (provenPin.api_key_meta !== productionPin.api_key_meta) {
       return fail({ kind: "api_key_meta_mismatch", route, path: pagePath, line: null, detail: "the next-api-key meta differs between the proven output and the production render." });

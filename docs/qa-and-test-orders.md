@@ -74,8 +74,9 @@ the toolkit runs that loop in a fixed order:
    the target except the result on the Assembly Report) and asserts, per page,
    that the served `_site/` is byte-identical to the current development
    render, that the page set and route slugs agree across all three, and that
-   the Campaign Cart loader pin and the `next-api-key` meta are the same in
-   the proven output and the production render (and match
+   the Campaign Cart loader pin, the loader's `data-campaign` (SDK 0.5) and
+   the `next-api-key` meta are the same in the proven output and the
+   production render (and match
    `_data/campaigns.json[<slug>].sdk_version` when it is readable). What
    "environment-gated" means is derived from the templates' rendered output —
    the difference between the development and production renders of the same
@@ -84,6 +85,7 @@ the toolkit runs that loop in a fixed order:
    `stages.assembly.evidence.local_proof.production_parity`; doctor reports it
    as `local_proof.production_parity` (ready line on pass; an error naming the
    first non-gated difference — `sdk_pin_mismatch`, `sdk_pin_drift`,
+   `loader_campaign_mismatch`, `api_key_meta_mismatch`,
    `sdk_loader_missing`, `proven_output_is_production`,
    `proven_output_stale`, a page-set kind — on fail; a warning while
    unrecorded or recorded for another build fingerprint). Exit 2 on fail, and
