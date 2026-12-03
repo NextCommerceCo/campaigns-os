@@ -6758,15 +6758,23 @@ async function checkoutDisplayEvidence(browserPage) {
 }
 
 function parseDisplayedMoney(text) {
+  return displayedMoneyReadings(text)[0] ?? null;
+}
+
+// Every amount the text can mean, the likelier first. Take the last number in
+// the string: totals render as "USD $139.00" or "$139.00" and the currency
+// code must not be read as a value. A lone mark before exactly three digits
+// ("1.234") is thousands in a two-decimal currency and the decimal in a
+// three-decimal one (KWD, BHD), so it has both readings.
+function displayedMoneyReadings(text) {
   const raw = String(text || "").replace(/[\s ]/g, "");
-  if (!raw) return null;
-  // Take the last number in the string: totals render as "USD $139.00" or
-  // "$139.00" and the currency code must not be read as a value.
+  if (!raw) return [];
   const matches = raw.match(/\d[\d.,]*/g);
-  if (!matches) return null;
+  if (!matches) return [];
   const token = matches[matches.length - 1].replace(/[.,]+$/, "");
-  const value = Number(normalizeDisplayedAmount(token));
-  return Number.isFinite(value) ? value : null;
+  const readings = [Number(normalizeDisplayedAmount(token))];
+  if (/^\d{1,3}[.,]\d{3}$/.test(token)) readings.push(Number(token.replace(",", ".")));
+  return readings.filter(Number.isFinite);
 }
 
 // Locales differ on which mark is the decimal: "1,139.00" and "1.139,00" are
@@ -7113,7 +7121,7 @@ function assessOrderTotalParity({ display, preUpsellTotal }) {
   if (display.collector_error) {
     return { comparable: false, reason: `checkout display evidence could not be read: ${display.collector_error}` };
   }
-  const displayedTotal = parseDisplayedMoney(display.total_text);
+  let displayedTotal = parseDisplayedMoney(display.total_text);
   if (displayedTotal == null) {
     return {
       comparable: false,
@@ -7131,6 +7139,10 @@ function assessOrderTotalParity({ display, preUpsellTotal }) {
   if (!Number.isFinite(orderTotal)) {
     return { comparable: false, reason: "persisted order carried no readable pre-upsell total" };
   }
+  // An ambiguous "1.234" matches when either of its readings is the order total.
+  const matching = displayedMoneyReadings(display.total_text)
+    .find((value) => Math.abs(round2(orderTotal - value)) <= 0.01);
+  if (matching !== undefined) displayedTotal = matching;
   const delta = round2(orderTotal - displayedTotal);
   return {
     comparable: true,

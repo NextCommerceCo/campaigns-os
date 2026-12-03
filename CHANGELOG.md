@@ -6,7 +6,7 @@ Notable supported-surface changes are recorded here.
 
 ### Fixed
 
-- QA's order-total check reads a total printed with a decimal comma: "63,98 €" was read as 98 and blocked every test order on a euro funnel with `browser-order-total-parity`. When both marks appear the last is the decimal, and a lone mark before three digits groups thousands ("1.139 €", "$1,139").
+- QA's order-total check reads a total printed with a decimal comma: "63,98 €" was read as 98 and blocked every test order on a euro funnel with `browser-order-total-parity`. When both marks appear the last is the decimal, and a lone mark before three digits ("1.139 €", "$1,139", "KWD 1.234") matches the order total under either reading, thousands or a three-decimal amount.
 ## [1.72.1+agent.1] - 2026-12-03
 
 ### Fixed
