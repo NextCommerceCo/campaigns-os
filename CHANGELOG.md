@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.0+agent.6] - 2026-12-03
+
+### Fixed
+
+- Local proof's production parity compares the Campaign Cart loader's `data-campaign` between the proven and production builds, and fails with `loader_campaign_mismatch` when they differ or only one build carries it (#819).
+
 ## [1.72.0+agent.3] - 2026-12-02
 
 ### Changed
