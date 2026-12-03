@@ -3325,8 +3325,26 @@ function collectRenderedPackagePrices(source = null) {
   // Written by the SDK: 0.4's marker, or on 0.5 a text other than the one the
   // source authored at that same display (a display the source never had was
   // inserted by the SDK itself).
-  const written = (element, key, index) => element.classList.contains("display-visible")
+  const changed = (element, key, index) => element.classList.contains("display-visible")
     || Boolean(authored && (!authored.has(`${key}#${index}`) || authored.get(`${key}#${index}`) !== textOf(element)));
+  // The SDK writes one value into every display of a binding. Once any display
+  // of a key visibly changed to a text, a display of that key showing the same
+  // text holds that write too, even where the source authored that very text
+  // (a starter that authors the real price as its fallback). A key no display
+  // of which visibly changed stays unwritten: that is a skipped node as often
+  // as an unchanged write, so it is left unresolved, never compared.
+  const writtenTexts = new Map();
+  if (authored) {
+    const note = (key, element, index) => {
+      if (!changed(element, key, index)) return;
+      if (!writtenTexts.has(key)) writtenTexts.set(key, new Set());
+      writtenTexts.get(key).add(textOf(element));
+    };
+    for (const { element, key, index } of packageDisplays(document)) note(key, element, index);
+    for (const { element, key, index } of remoteBundleDisplays(document)) note(key, element, index);
+  }
+  const written = (element, key, index) => changed(element, key, index)
+    || Boolean(writtenTexts.get(key)?.has(textOf(element)));
   const remoteIndex = new Map(remoteBundleDisplays(document).map(({ element, index }) => [element, index]));
   const claims = new Map();
   for (const { element, binding, packageId, key, index } of packageDisplays(document)) {

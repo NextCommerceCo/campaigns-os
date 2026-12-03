@@ -119,8 +119,19 @@ browserTest("on a 0.5 page each display is compared with the text authored at th
     document.querySelector("h2 span").textContent = "$24.95";
     document.documentElement.setAttribute("data-next-ready", "");
   }, 300);</script>`, { timeoutMs: 800, sourceHtml: source });
-  assert.deepEqual(claims.map((claim) => [claim.filled, claim.text]), [[true, "$24.95"], [false, null]],
-    "the header was written; the button still shows its own fallback");
+  assert.deepEqual(claims.map((claim) => [claim.filled, claim.text]), [[true, "$24.95"]],
+    "the header was written, and the button showing that same value holds the same write, though its source authored it");
+  // A binding none of whose displays visibly changed stays unwritten: an
+  // unchanged write cannot be told from a skipped node.
+  const unchanged = await readFrom(`${source}<script>setTimeout(() => document.documentElement.setAttribute("data-next-ready", ""), 300);</script>`,
+    { timeoutMs: 800, sourceHtml: source });
+  assert.deepEqual(unchanged.map((claim) => claim.filled), [false]);
+  // A display of the binding showing a different text than the write is not covered by it.
+  const split = await readFrom(`${source}<script>setTimeout(() => {
+    document.querySelector("h2 span").textContent = "$19.99";
+    document.documentElement.setAttribute("data-next-ready", "");
+  }, 300);</script>`, { timeoutMs: 800, sourceHtml: source });
+  assert.deepEqual(split.map((claim) => [claim.filled, claim.text]), [[true, "$19.99"], [false, null]]);
 });
 
 browserTest("on a 0.5 page a node still showing its authored fallback is a placeholder, even a money-shaped one", async () => {
