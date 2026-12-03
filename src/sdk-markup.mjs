@@ -37,6 +37,18 @@
 //                              action outside it is a plain link, so a "No
 //                              thanks" goes nowhere and the shopper is stuck.
 //                              Every page type, not only upsell pages.
+//   SDK_05_MARKUP_ON_04_PIN    on a page pinned to an exact SDK release below
+//                              0.5.0, a data-next-* name only 0.5 reads (in
+//                              SDK_05_DATA_NEXT_ATTRIBUTES, not in the 0.4.x
+//                              index) or the 0.5 acceptUpsell / skipUpsell
+//                              action (#820). The pinned SDK never reads it,
+//                              so a data-next-field input never reaches the
+//                              order and an acceptUpsell button never accepts.
+//                              One finding per name (per value, for
+//                              data-next-field, data-next-each and the
+//                              actions) per page, naming the 0.4.x spelling
+//                              where one exists. No pin, a range or @latest
+//                              is not judged: the page may run 0.5.
 //
 //   Warnings (advisory)
 //   DOUBLE_SELECTED            more than one data-next-selected="true" card in
@@ -93,12 +105,23 @@ import { parse } from "parse5";
 // both sides read the other's bindings only inside functions, so the cycle
 // is safe at load.
 import { readLoaderPin } from "./cart-placeholders.mjs";
-import { REMOVED_IN_05, SDK_05, SDK_05_API_FIELD_NAMES, isSdk05, isSdk05Attribute, stripJsComments } from "./campaign-cart-05.mjs";
+import {
+  REMOVED_IN_05,
+  SDK_05,
+  SDK_05_API_FIELD_NAMES,
+  SDK_05_ONLY_ACTIONS,
+  SDK_05_ONLY_ATTRIBUTES,
+  isSdk05,
+  isSdk05Attribute,
+  sdk04Spelling,
+  stripJsComments,
+} from "./campaign-cart-05.mjs";
 import {
   SDK_ATTRIBUTE_INDEX_VERSION,
   checkoutFieldNameSince,
   isIndexedSdkAttribute,
   isKnownCheckoutFieldName,
+  sdkVersionAtLeast,
 } from "./sdk-attribute-index.mjs";
 
 export const SDK_MARKUP = "built_output.sdk_markup";
@@ -110,6 +133,7 @@ export const SDK_MARKUP_CODES = Object.freeze({
   MISSING_SELECTOR_ID_MATCH: { code: `${SDK_MARKUP}.missing_selector_id_match`, severity: "error" },
   ORPHANED_UPSELL_ACTION: { code: `${SDK_MARKUP}.orphaned_upsell_action`, severity: "error" },
   RECEIPT_ORDER_ITEMS_CART_VISIBILITY: { code: `${SDK_MARKUP}.receipt_order_items_cart_visibility`, severity: "error" },
+  SDK_05_MARKUP_ON_04_PIN: { code: `${SDK_MARKUP}.sdk_05_markup_on_04_pin`, severity: "error" },
   DOUBLE_SELECTED: { code: `${SDK_MARKUP}.double_selected`, severity: "warning" },
   TEMPLATE_DOUBLE_BRACE: { code: `${SDK_MARKUP}.template_double_brace`, severity: "warning" },
   PAGE_TYPE_ATTRIBUTE: { code: `${SDK_MARKUP}.page_type_attribute`, severity: "warning" },
@@ -167,6 +191,10 @@ export const TEMPLATE_CONTAINER_ATTRIBUTES = [
 ];
 
 // Elements that ARE a selector an add-to-cart button can link to by id.
+// The 0.5-only names whose 0.4.x spelling depends on the value.
+const SDK_05_ONLY_SET = new Set(SDK_05_ONLY_ATTRIBUTES);
+const SDK_05_BY_VALUE = new Set(["data-next-field", "data-next-each"]);
+
 const SELECTOR_ATTRIBUTES = ["data-next-bundle-selector", "data-next-package-selector", "data-next-cart-selector", "data-next-upsell-selector"];
 
 function cartVisibilityCondition(entry) {
@@ -251,6 +279,9 @@ export function scanPageMarkup({ page_id, file = null, content = "", sdk_version
   const where = file || page_id;
   const sdk = resolvePageSdkVersion(document, sdk_version);
   const sdk05 = isSdk05(sdk.version);
+  // An exact released pin below 0.5.0: 0.5-only markup is dead there.
+  const pinnedBelow05 = !sdk05 && sdkVersionAtLeast(sdk.version, "0.0.0");
+  const markup05 = new Map(); // markup -> { entry, name, value, spelling }
   const findings = [];
   const unknown = new Set();
   const removed = new Map(); // REMOVED_IN_05 id -> what was seen
@@ -310,6 +341,14 @@ export function scanPageMarkup({ page_id, file = null, content = "", sdk_version
 
     for (const [name] of a) {
       if (name.startsWith("data-next-") && !isIndexedSdkAttribute(name) && !(sdk05 && isSdk05Attribute(name))) unknown.add(name);
+      if (pinnedBelow05 && SDK_05_ONLY_SET.has(name)) {
+        const value = (a.get(name) ?? "").trim();
+        const markup = SDK_05_BY_VALUE.has(name) ? `${name}="${value}"` : name;
+        if (!markup05.has(markup)) {
+          const billing = ancestors.some((anc) => (anc.attrs.get("data-next-address") ?? "").trim() === "billing");
+          markup05.set(markup, { entry, spelling: sdk04Spelling(name, value, { billing }) });
+        }
+      }
       if (TEMPLATE_ID_ATTRIBUTES.test(name) && a.get(name)) referencedTemplateIds.add(a.get(name).trim());
     }
 
@@ -360,7 +399,13 @@ export function scanPageMarkup({ page_id, file = null, content = "", sdk_version
       }
     }
 
-    const action = (a.get("data-next-action") || "").trim().toLowerCase();
+    const rawAction = (a.get("data-next-action") || "").trim();
+    if (pinnedBelow05 && Object.hasOwn(SDK_05_ONLY_ACTIONS, rawAction)) {
+      const markup = `data-next-action="${rawAction}"`;
+      if (!markup05.has(markup)) markup05.set(markup, { entry, spelling: SDK_05_ONLY_ACTIONS[rawAction] });
+    }
+
+    const action = rawAction.toLowerCase();
     if (action === "add-to-cart") {
       addToCartButtons.push({ entry, selectorId: (a.get("data-next-selector-id") || "").trim() || null });
     } else if (SELECTOR_ATTRIBUTES.some((name) => a.has(name)) && (a.get("data-next-selector-id") || "").trim()) {
@@ -440,6 +485,16 @@ export function scanPageMarkup({ page_id, file = null, content = "", sdk_version
     findings.push(finding("TEMPLATE_DOUBLE_BRACE", page_id, where,
       `SDK template ${id ? `id="${id}"` : "(no id)"} on ${where} contains "${snippet}". SDK template tokens are single-brace ({${inner}}) and conditions are no-brace; a double brace renders literally to the shopper.`,
       { template_id: id || null, snippet }));
+  }
+
+  for (const [markup, { entry, spelling }] of markup05) {
+    const pin = sdk.source === "loader" ? "its loader pin" : "the campaigns.json sdk_version";
+    const remedy = spelling
+      ? `Pin the SDK to 0.5.x, or use the 0.4.x spelling: ${spelling}.`
+      : "Pin the SDK to 0.5.x; 0.4.x has no spelling for it.";
+    findings.push(finding("SDK_05_MARKUP_ON_04_PIN", page_id, where,
+      `${markup} (${describe(entry)} on ${where}) is Campaign Cart SDK 0.5 markup, and ${where} runs SDK ${sdk.version} (${pin}), which never reads it, so it does nothing. ${remedy}`,
+      { markup, sdk_04_spelling: spelling, element: entry.tag, sdk_version: sdk.version, sdk_version_source: sdk.source }));
   }
 
   if (sdk05) {

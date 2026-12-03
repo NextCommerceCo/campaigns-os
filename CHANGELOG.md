@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.0+agent.7] - 2026-12-03
+
+### Added
+
+- Doctor blocks Campaign Cart SDK 0.5 markup on a page pinned below 0.5.0 (`built_output.sdk_markup.sdk_05_markup_on_04_pin`): a `data-next-*` name only 0.5 reads, such as `data-next-field`, or `data-next-action="acceptUpsell"` / `"skipUpsell"`, which the pinned SDK ignores. Each finding names the markup and its 0.4.x spelling where there is one, or says to pin 0.5.x (#820).
+
 ## [1.72.0+agent.6] - 2026-12-03
 
 ### Fixed

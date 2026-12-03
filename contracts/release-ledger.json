@@ -7084,6 +7084,33 @@
         }
       ],
       "entry_sha256": "80de053f3acf83157d2427a1db902773278be448f87dae1d1dc1ca6907cfb870"
+    },
+    {
+      "id": "RL-0396",
+      "sequence": 378,
+      "date": "2026-12-03",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.0+agent.7",
+      "changelog_sha256": "3abab373b9d33430c755cec7b4b51e7681853914f9e9b1e3522e795fce66eddc",
+      "agent_impact": "Doctor now blocks under built_output.sdk_markup.sdk_05_markup_on_04_pin when a built page whose SDK version (its exact loader pin, else the campaigns.json sdk_version) is a release below 0.5.0 carries a data-next-* name only SDK 0.5 reads (data-next-field, data-next-query, data-next-option, data-next-items, data-next-go and the rest of SDK_05_DATA_NEXT_ATTRIBUTES that the 0.4.x index does not list) or data-next-action=\"acceptUpsell\" / \"skipUpsell\". The finding detail carries markup, sdk_04_spelling (null where 0.4.x has none), element, sdk_version and sdk_version_source. Repair by pinning the loader to 0.5.x or rewriting the markup in the 0.4.x spelling the message names. No finding on a 0.5 pin or when the page has no exact released pin; the certified starter pages, pinned to 0.5.2, are unaffected.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "The built-output SDK markup gate lists the SDK_05_MARKUP_ON_04_PIN blocker: 0.5-only markup on a page pinned below 0.5.0, with the 0.4.x spelling to use or a 0.5.x pin."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/campaigns-os-build-flow.md",
+          "surface_entry": "docs/campaigns-os-build-flow.md",
+          "summary": "The SDK markup rule notes that 0.5-only markup blocks on a pin below 0.5.0."
+        }
+      ],
+      "entry_sha256": "993ed0275265e7b954092e1d6eda7df32b9b9e66931f70f3395ec6f67c703c8a"
     }
   ]
 }
