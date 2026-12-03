@@ -167,7 +167,7 @@ export const SDK_05_ONLY_SDK_04_SPELLINGS = Object.freeze({
   "data-next-lead": "data-prospect-config on the checkout form",
   "data-next-option": "data-next-bundle-card with data-next-bundle-id, or data-next-toggle-card",
   "data-next-options": null,
-  "data-next-payment": "data-next-payment-method and data-next-payment-form",
+  "data-next-payment": 'data-next-payment-method="<method>" and data-next-payment-form="<method>"',
   "data-next-promotion": null,
   "data-next-promotion-creative": null,
   "data-next-promotion-name": null,
@@ -201,7 +201,7 @@ const SDK_04_EACH = Object.freeze({
   "cart.lines": "data-next-cart-summary",
   "order.lines": "data-next-order-items",
   discounts: "data-next-discounts",
-  slots: "data-next-bundle-slots-for",
+  slots: 'data-next-bundle-slots-for="<bundle-selector-id>"',
 });
 
 // The 0.4.x spelling of a 0.5-only attribute with this value, or null.
@@ -215,8 +215,8 @@ export function sdk04Spelling(name, value, { billing = false } = {}) {
   if (key === "card.expiry") return 'data-next-checkout-field="exp-month" and data-next-checkout-field="exp-year"';
   if (Object.hasOwn(SDK_04_FIELD_NAMES, key)) return field(SDK_04_FIELD_NAMES[key]);
   if (isKnownCheckoutFieldName(key)) return field(key);
-  if (key === "billing_same_as_shipping") return '<input name="use_shipping_address">';
-  if (key === "code") return "data-next-coupon";
+  if (key === "billing_same_as_shipping") return '<input type="checkbox" name="use_shipping_address">';
+  if (key === "code") return 'data-next-coupon="input" (and data-next-coupon="apply" on the apply control)';
   if (key.startsWith("properties.")) return `data-next-property="${key.slice("properties.".length)}"`;
   if (key.startsWith("variants.")) return "data-next-variant-selectors";
   return null;

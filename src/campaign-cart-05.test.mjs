@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { AnalyticsContractShape } from "../campaign-spec/dist/rules/analytics-contract-shape.js";
-import { REMOVED_IN_05, SDK_05_ONLY_ATTRIBUTES, SDK_05_ONLY_SDK_04_SPELLINGS, checkoutFieldSelector, checkoutFieldSelectors, isSdk05, stripJsComments } from "./campaign-cart-05.mjs";
+import { REMOVED_IN_05, SDK_05_ONLY_ATTRIBUTES, SDK_05_ONLY_SDK_04_SPELLINGS, checkoutFieldSelector, sdk04Spelling, checkoutFieldSelectors, isSdk05, stripJsComments } from "./campaign-cart-05.mjs";
 import { collectPageIdentity, evaluateCampaignIdentity } from "./campaign-identity.mjs";
 import { inspectCheckoutFields, loadCheckoutFieldContract } from "./campaign-ecosystem.mjs";
 import { doctorBuiltOutput } from "./doctor/inspect.mjs";
@@ -325,4 +325,13 @@ test("AnalyticsContractShape warns that blockedEvents does nothing on 0.5.0 only
   assert.deepEqual(checks("0.5.1", ["dl_package_swapped"]), ["blocked-event-not-sent-sdk-05", "custom-provider-ignored-sdk-05"]);
   assert.deepEqual(checks("0.5.0", ["dl_package_swapped"]), ["blocked-events-ignored-sdk-05", "custom-provider-ignored-sdk-05"]);
   assert.deepEqual(checks("0.4.43", ["dl_package_swapped"]), []);
+});
+
+// Each 0.4 spelling a blocker names must be one the 0.4 SDK wires when copied
+// as written: the certified checkouts carry these values.
+test("sdk04Spelling names the value a wired 0.4 control needs", () => {
+  assert.equal(sdk04Spelling("data-next-field", "code"), 'data-next-coupon="input" (and data-next-coupon="apply" on the apply control)');
+  assert.equal(sdk04Spelling("data-next-field", "billing_same_as_shipping"), '<input type="checkbox" name="use_shipping_address">');
+  assert.equal(sdk04Spelling("data-next-payment"), 'data-next-payment-method="<method>" and data-next-payment-form="<method>"');
+  assert.equal(sdk04Spelling("data-next-each", "slots"), 'data-next-bundle-slots-for="<bundle-selector-id>"');
 });
