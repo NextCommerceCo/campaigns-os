@@ -535,8 +535,26 @@ test("rendered prices are read in the currency they print, decimal comma include
   assert.deepEqual(usd.findings, []);
   assert.deepEqual(usd.unresolved_money_claims, { price: { claim_currency_not_run_currency: 1 }, recurring: {} });
   assert.deepEqual(usd.unresolved_claims.map((claim) => claim.reason), ["claim_currency_not_run_currency"]);
-  // A dollar price in a EUR run is the Map currency's fallback.
-  assert.deepEqual(read("$79.99", "EUR", "68.99").unresolved_money_claims, { price: { static_source_not_in_run_currency: 1 }, recurring: {} });
+  // A rendered dollar price in a EUR run is in another currency, the Map's or not.
+  assert.deepEqual(read("$79.99", "EUR", "68.99").unresolved_money_claims, { price: { claim_currency_not_run_currency: 1 }, recurring: {} });
+  // A currency sign or symbol outside the known ones is an unknown currency,
+  // never taken for the Map's; letter symbols are read only as whole words.
+  const idr = { claimCurrency: { run: "USD", source: "USD", listed: ["USD", "IDR"] } };
+  for (const text of ["₽1.068,99", "1.068,99 ₾", "Rp 1.068.999"]) {
+    const report = createCommercialParityReport([renderedCapture([renderedClaim(text)])], { pages: [page("1068.99")] }, idr);
+    assert.equal(report.compared_price_claims, 0, text);
+    assert.deepEqual(report.findings, [], text);
+    assert.deepEqual(report.unresolved_claims.map((claim) => claim.reason), ["claim_currency_not_run_currency"], text);
+  }
+  assert.equal(createCommercialParityReport([renderedCapture([renderedClaim("Rp 1.068.999")])], { pages: [page("1068999.00")] }, { claimCurrency: { run: "IDR", source: "USD", listed: ["USD", "IDR"] } }).compared_price_claims, 1);
+  assert.equal(read("Order now 49.99", "USD", "49.99").compared_price_claims, 1, "a word holding R or kr is not a symbol");
+  // A draft Map with no campaign.currency: the source's fallback text is in no
+  // known currency, so it is never compared in a pinned run.
+  const draft = createCommercialParityReport([{ page_id: "checkout", price_claims: [{ binding: "bundle.main.price", value: "29.99" }], recurrence_claims: [], vouchers: [] }],
+    { pages: [{ page_id: "checkout", state: "Exact", representative_total: { state: "Exact", value: "23.99" }, rows: [] }] },
+    { claimCurrency: { run: "GBP", source: null, listed: [] } });
+  assert.deepEqual(draft.findings, []);
+  assert.deepEqual(draft.unresolved_money_claims, { price: { static_source_not_in_run_currency: 1 }, recurring: {} });
   // "$" names several currencies; in a USD run it reads as USD, as before.
   assert.equal(read("$1,068.99", "USD", "1068.99").compared_price_claims, 1);
   assert.equal(read("US$49.99", "USD", "49.99").compared_price_claims, 1);

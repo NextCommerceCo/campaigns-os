@@ -808,21 +808,28 @@ export const CLAIM_CURRENCY_NOT_RUN_CURRENCY = "claim_currency_not_run_currency"
 const CURRENCY_REASONS = new Set([STATIC_SOURCE_NOT_IN_RUN_CURRENCY, CLAIM_CURRENCY_NOT_RUN_CURRENCY]);
 
 // Symbols a formatted price can carry, each with the currencies it may mean.
-// Longest first, so "US$" is read before "$".
+// Read longest first, so "US$" is read before "$"; a symbol spelled in letters
+// ("kr", "R") is read only as a word of its own.
 const CURRENCY_SYMBOLS = Object.freeze([
   ["US$", ["USD"]], ["CA$", ["CAD"]], ["AU$", ["AUD"]], ["NZ$", ["NZD"]], ["HK$", ["HKD"]],
   ["MX$", ["MXN"]], ["R$", ["BRL"]], ["C$", ["CAD"]], ["A$", ["AUD"]], ["S$", ["SGD"]],
   ["zł", ["PLN"]], ["kr", ["SEK", "NOK", "DKK", "ISK"]], ["Kč", ["CZK"]], ["Ft", ["HUF"]],
+  ["lei", ["RON"]], ["лв", ["BGN"]], ["Rp", ["IDR"]], ["RM", ["MYR"]], ["Rs", ["INR", "PKR", "LKR", "NPR"]],
+  ["R", ["ZAR"]],
   ["€", ["EUR"]], ["£", ["GBP"]], ["¥", ["JPY", "CNY"]], ["₹", ["INR"]], ["₩", ["KRW"]],
   ["₱", ["PHP"]], ["฿", ["THB"]], ["₺", ["TRY"]], ["₪", ["ILS"]], ["₫", ["VND"]],
+  ["₽", ["RUB"]], ["₦", ["NGN"]], ["₴", ["UAH"]], ["₸", ["KZT"]], ["₵", ["GHS"]],
   ["$", ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]],
-]);
+].sort(([left], [right]) => right.length - left.length));
 const ISO_CURRENCIES = new Set(typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : []);
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const CURRENCY_MARKER = new RegExp(`\\b[A-Z]{3}\\b|${CURRENCY_SYMBOLS.map(([symbol]) => escapeRegExp(symbol)).join("|")}`, "g");
+const wordBound = (symbol) => (/\p{L}/u.test(symbol) ? `(?<!\\p{L})${escapeRegExp(symbol)}(?!\\p{L})` : escapeRegExp(symbol));
+const CURRENCY_MARKER = new RegExp(`\\b[A-Z]{3}\\b|${CURRENCY_SYMBOLS.map(([symbol]) => wordBound(symbol)).join("|")}`, "gu");
 
 // The currencies the text around an amount names: null when it names none,
-// an empty list when its markers contradict each other.
+// an empty list when its markers contradict each other or it carries a
+// currency sign this table does not know, so an unknown currency is never
+// taken for the Map's.
 function printedCurrencies(text) {
   let candidates = null;
   for (const [marker] of String(text).matchAll(CURRENCY_MARKER)) {
@@ -832,6 +839,7 @@ function printedCurrencies(text) {
     if (!named) continue;
     candidates = candidates === null ? [...named] : candidates.filter((code) => named.includes(code));
   }
+  if (/\p{Sc}/u.test(String(text).replace(CURRENCY_MARKER, ""))) return [];
   return candidates;
 }
 
@@ -863,7 +871,9 @@ function moneyContext(options) {
   if (!run) return null;
   return {
     run,
-    source: upper(context.source) || run,
+    // Null when the Map names no campaign.currency (a draft Map): then no
+    // source claim is known to be in the run currency.
+    source: upper(context.source),
     listed: [...new Set(array(context.listed).map(upper).filter(Boolean))],
   };
 }
@@ -879,8 +889,8 @@ function staticReason(context) {
 // currency comes from the symbol or code printed with it, narrowed to the
 // currencies the Map knows when the symbol is shared ("$"); with none printed
 // it is the Map's. Only a price printed in the run currency is compared: a
-// price in another one stays unresolved with the reason named, never compared
-// as if it were the run currency's.
+// price in another one, or in one it cannot tell, stays unresolved as
+// claim_currency_not_run_currency, never compared as the run currency's.
 function renderedClaimMoney(text, context) {
   if (!context) return { value: renderedMoney(text) };
   const normalized = decodeEntities(String(text ?? "")).replace(/[\u00a0\u202f\s]+/g, " ").trim();
@@ -895,7 +905,7 @@ function renderedClaimMoney(text, context) {
     currency = (known.length === 1 ? known[0] : (printed.length === 1 ? printed[0] : null));
   }
   if (currency !== context.run) {
-    return { value: null, reason: currency === context.source ? STATIC_SOURCE_NOT_IN_RUN_CURRENCY : CLAIM_CURRENCY_NOT_RUN_CURRENCY, currency };
+    return { value: null, reason: CLAIM_CURRENCY_NOT_RUN_CURRENCY, currency };
   }
   return { value: localeAmount(match[2]), currency };
 }

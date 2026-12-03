@@ -432,20 +432,22 @@ can load with `?currency=GBP` and still take a USD order:
   printed in. A claim read from a page's source HTML, such as
   `data-next-display="bundle.main.price"` or a recurring price, holds the
   authored fallback text in the Map's `campaign.currency` (Campaign Cart
-  replaces it at runtime), so in a run in another currency it is not compared
-  and counts as unresolved with reason `static_source_not_in_run_currency`. A
-  price read from the rendered page is read in the currency its symbol or code
-  names: a symbol several currencies share, such as `$`, is narrowed to the
-  Map's `campaign.currency` and `campaign.available_currencies`, and a price
-  with no symbol or code is taken as `campaign.currency`. Once the currency is
-  known, a decimal comma is read ("68,99 €", "1.068,99 €"). A price printed in
-  the run currency is compared; one printed in another currency is never
-  compared as the run currency's and counts as unresolved with reason
-  `claim_currency_not_run_currency`. So a funnel built for one of the
-  campaign's listed currencies proves parity in a run in that currency, and
-  stays `incomplete`, never mismatched, in a run in any other. The commercial
-  report counts these claims under `unresolved_money_claims` (`price` and
-  `recurring`, by reason), and one
+  replaces it at runtime), so in a run in another currency, or on a Map with
+  no `campaign.currency`, it is not compared and counts as unresolved with
+  reason `static_source_not_in_run_currency`. A price read from the rendered
+  page is read in the currency its symbol or code names: a symbol several
+  currencies share, such as `$`, is narrowed to the Map's `campaign.currency`
+  and `campaign.available_currencies`, a price with no symbol or code is taken
+  as `campaign.currency`, and a currency sign QA does not recognize names an
+  unknown currency. Once the currency is known, a decimal comma is read
+  ("68,99 €", "1.068,99 €"). A rendered price printed in the run currency is
+  compared; one printed in any other currency, the Map's included, or in one
+  QA cannot tell, is never compared as the run currency's and counts as
+  unresolved with reason `claim_currency_not_run_currency`. So a funnel built
+  for one of the campaign's listed currencies proves parity in a run in that
+  currency, and stays `incomplete`, never mismatched, in a run in any other.
+  The commercial report counts these claims under `unresolved_money_claims`
+  (`price` and `recurring`, by reason), and one
   `commercial-parity:incomplete:<reason>` warn row per reason says what was
   not compared.
 
