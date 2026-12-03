@@ -656,12 +656,49 @@ test("spec derive removes a page only while its latest recorded rebuild event is
     assert.deepEqual(derive([rebuild("page_removed")]), ["upsell"]);
     assert.deepEqual(derive([rebuild("page_removed"), rebuild("page_added")]), [], "a later rebuild re-added it");
     assert.deepEqual(derive([rebuild("page_added"), rebuild("page_removed")]), ["upsell"]);
-    // A capped entry can drop the re-add; the current build's page signatures
-    // still list the page, so it is not removed.
-    const report = readJson(reportPath);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // A capped entry can drop the re-add: while the tree still has the page's
+  // file, a stale removal record never removes it.
+  const kept = fixture();
+  try {
+    const packet = readJson(kept.packetPath);
+    packet.source_html.pages = packet.source_html.pages.filter((page) => page.page_id !== "upsell");
+    writeJson(kept.packetPath, packet);
+    const report = readJson(kept.reportPath);
+    report.stages.deploy.status = "completed";
+    report.stages.assembly.build_changes = [{ reasons: [{ code: "page_removed", path: "upsell/index.html" }] }];
     report.stages.assembly.commerce_signature = { pages: { "upsell/index.html": "x" } };
+    writeJson(kept.reportPath, report);
+    assert.deepEqual(specDeriveCommand({ _: ["spec", "derive"], packet: kept.packetPath, "dry-run": true }).page_scope.removed, [], "the tree still holds it");
+  } finally {
+    rmSync(kept.dir, { recursive: true, force: true });
+  }
+});
+
+// F-244: a template stock page (no projection) the recorded build wrote, whose
+// file was then deleted and the site rebuilt without a recorded rebuild, is
+// removed by derive on its own; its page_url row does not keep it.
+test("spec derive removes, after handoff, a page the recorded build wrote whose file is gone", () => {
+  const { dir, packetPath, reportPath, specPath, pageTree } = fixture({ tree: ["landing", "checkout", "receipt"] });
+  try {
+    // The checkout now links past the deleted upsell, as the agent left it.
+    writeFileSync(join(pageTree, "checkout.html"), "---\npage_layout: base.html\npage_type: checkout\nnext_url: /runtime-packet-demo/receipt/\n---\n<h1>checkout</h1>\n");
+    const packet = readJson(packetPath);
+    packet.source_html.pages = packet.source_html.pages.filter((page) => page.page_id !== "upsell");
+    writeJson(packetPath, packet);
+    const report = readJson(reportPath);
+    report.stages.deploy.status = "completed";
+    delete report.stages.assembly.build_changes;
+    report.stages.assembly.commerce_signature = { pages: Object.fromEntries(["index.html", "checkout/index.html", "upsell/index.html", "receipt/index.html"].map((path) => [path, "x"])) };
     writeJson(reportPath, report);
-    assert.deepEqual(derive([rebuild("page_removed")]), [], "the current build still holds it");
+    const result = specDeriveCommand({ _: ["spec", "derive"], packet: packetPath });
+    assert.deepEqual(result.page_scope.removed, [{ page_id: "upsell", file: "upsell/index.html" }]);
+    assert.equal(result.not_derived.some((row) => row.page_id === "upsell"), false, "the removed page is not also reported as not found");
+    assert.notEqual(result.status, "partial", JSON.stringify(result.not_derived));
+    assert.equal(result.written, true);
+    assert.equal(readJson(specPath).funnels[0].pages.some((page) => page.id === "upsell"), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

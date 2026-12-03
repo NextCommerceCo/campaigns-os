@@ -4260,7 +4260,10 @@ export function specDeriveCommand(args, { store: storeRead = null, liveCampaign 
     if ((reason?.code === "page_removed" || reason?.code === "page_added") && typeof reason.path === "string") builtPathRemoved.set(reason.path, reason.code === "page_removed");
   }
   const removedBuiltPaths = [...builtPathRemoved].filter(([path, removed]) => removed && !Object.hasOwn(currentPages, path)).map(([path]) => path);
-  const plan = planSpecDerive({ spec, entry, pageFiles, packetBindings, removedBuiltPaths, waivedGates, waiversUnknown, publicRouteSlug, mapPublicRouteSlug: effectiveMapPublicRouteSlug(packet), handedOff });
+  // The built pages the recorded build wrote: a page among them that no page
+  // file binds now was deleted after that build (F-244).
+  const recordedBuiltPaths = Object.keys(currentPages);
+  const plan = planSpecDerive({ spec, entry, pageFiles, packetBindings, removedBuiltPaths, recordedBuiltPaths, waivedGates, waiversUnknown, publicRouteSlug, mapPublicRouteSlug: effectiveMapPublicRouteSlug(packet), handedOff });
   result.page_scope = plan.page_scope;
   // The mirrored offer and package fields, from the live campaign read
   // (#721). A read that did not happen leaves them as they are and says why.

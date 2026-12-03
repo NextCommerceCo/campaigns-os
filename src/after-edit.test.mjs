@@ -495,6 +495,9 @@ test("a page removed after handoff with no page-kit projection previews its remo
   assert.equal(applied.stopped_at, null, afterEditTextLines(applied).join("\n"));
   assert.deepEqual(json(f.specPath).funnels[0].pages.map((page) => page.id), ["landing", "checkout", "receipt"]);
   assert.match(step(applied, "spec_derive").detail, /record spec: Bound/);
+  // F-244: the step wrote the spec, so it is not labelled a dry run.
+  assert.doesNotMatch(step(applied, "spec_derive").detail, /DRY RUN|nothing written/);
+  assert.match(step(applied, "spec_derive").detail, /Changes written:/);
 }));
 
 test("package edit owes full Polish and QA with no network or orders (f)", async (t) => withNetworkGuard(async () => {
