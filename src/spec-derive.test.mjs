@@ -660,7 +660,8 @@ test("spec derive removes a page only while its latest recorded rebuild event is
     rmSync(dir, { recursive: true, force: true });
   }
   // A capped entry can drop the re-add: while the tree still has the page's
-  // file, a stale removal record never removes it.
+  // file, the page binds by route and a stale removal record never reaches the
+  // removal pass (pinned at the planSpecDerive level below).
   const kept = fixture();
   try {
     const packet = readJson(kept.packetPath);
@@ -669,7 +670,6 @@ test("spec derive removes a page only while its latest recorded rebuild event is
     const report = readJson(kept.reportPath);
     report.stages.deploy.status = "completed";
     report.stages.assembly.build_changes = [{ reasons: [{ code: "page_removed", path: "upsell/index.html" }] }];
-    report.stages.assembly.commerce_signature = { pages: { "upsell/index.html": "x" } };
     writeJson(kept.reportPath, report);
     assert.deepEqual(specDeriveCommand({ _: ["spec", "derive"], packet: kept.packetPath, "dry-run": true }).page_scope.removed, [], "the tree still holds it");
   } finally {
@@ -2038,6 +2038,11 @@ test("planSpecDerive removes, after handoff, a page with no projection whose bui
     assert.deepEqual(kept.page_scope.removed, []);
     assert.deepEqual(kept.not_derived.filter((row) => row.page_id === "upsell").map((row) => row.reason), ["page_file_not_found"]);
   }
+  // A page whose file the tree still has binds first: neither a stale removal
+  // record nor the recorded build's own path removes it.
+  const bound = planSpecDerive({ spec: specFixture(), entry: CONFIGURED_ENTRY, pageFiles: TREE_WITH_LINKS, packetBindings: new Map(), removedBuiltPaths: ["upsell/index.html"], recordedBuiltPaths: ["upsell/index.html"], publicRouteSlug: "runtime-packet-demo", handedOff: true });
+  assert.deepEqual(bound.page_scope.removed, []);
+  assert.equal(bound.not_derived.some((row) => row.page_id === "upsell"), false);
 });
 
 test("planSpecDerive keeps a rooted routing hint rooted when it re-points the edge, and reports a hint an added page leaves stale", () => {
