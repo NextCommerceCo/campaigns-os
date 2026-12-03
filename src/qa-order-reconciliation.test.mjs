@@ -506,6 +506,33 @@ test("displayed money parsing reads the amount, not the currency code beside it"
   assert.equal(parseDisplayedMoney("Free"), null);
 });
 
+test("displayed money parsing reads a decimal comma as the decimal", () => {
+  const { parseDisplayedMoney } = __qaBrowserTestHooks;
+  assert.equal(parseDisplayedMoney("63,98 €"), 63.98);
+  assert.equal(parseDisplayedMoney("98,00 €"), 98);
+  assert.equal(parseDisplayedMoney("EUR 1.234,56"), 1234.56);
+  assert.equal(parseDisplayedMoney("1.139 €"), 1139);
+  assert.equal(parseDisplayedMoney("$1,139"), 1139);
+  assert.equal(parseDisplayedMoney("¥1,234,567"), 1234567);
+  assert.equal(parseDisplayedMoney("1.234.567 ₫"), 1234567);
+  assert.equal(parseDisplayedMoney("$63.9"), 63.9);
+  assert.equal(parseDisplayedMoney("Total: 63,98 €."), 63.98);
+});
+
+test("an ambiguous three-digit total matches the order under either reading", () => {
+  const { assessOrderTotalParity } = __qaBrowserTestHooks;
+  const display = (total_text) => ({ total_text });
+  const kwd = assessOrderTotalParity({ display: display("KWD 1.234"), preUpsellTotal: "1.234" });
+  assert.equal(kwd.ok, true);
+  assert.equal(kwd.displayed_total, 1.234);
+  const usd = assessOrderTotalParity({ display: display("$1,139"), preUpsellTotal: "1139.00" });
+  assert.equal(usd.ok, true);
+  assert.equal(usd.displayed_total, 1139);
+  const wrong = assessOrderTotalParity({ display: display("$1,139"), preUpsellTotal: "99.00" });
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.displayed_total, 1139);
+});
+
 test("selected bundle cards widen only the charged-but-not-displayed direction", () => {
   const { displayedPackageIds } = __qaBrowserTestHooks;
   const resolved = displayedPackageIds({
