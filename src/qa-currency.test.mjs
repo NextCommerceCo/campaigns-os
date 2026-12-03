@@ -697,7 +697,7 @@ test("under a run currency the Map does not name, the source's fallback prices s
   assert.equal(gbp.commercial.extracted_price_claims, 1);
   assert.equal(gbp.commercial.compared_price_claims, 0);
   assert.equal(gbp.commercial.unresolved_price_claims, 1);
-  assert.equal(gbp.commercial.unresolved_money_claims_reason, "static_source_not_in_run_currency");
+  assert.deepEqual(gbp.commercial.unresolved_money_claims, { price: { static_source_not_in_run_currency: 1 }, recurring: {} });
 
   // In the Map's own currency, with or without --currency, the fallback is
   // compared as before, and it matches.
@@ -705,7 +705,7 @@ test("under a run currency the Map does not name, the source's fallback prices s
     const same = await runCommercialParity({ resolved, captures: captures(), fetchImpl: priced, currency });
     assert.equal(same.commercial.status, "pass", `currency ${currency}`);
     assert.equal(same.commercial.compared_price_claims, 1);
-    assert.equal(Object.hasOwn(same.commercial, "unresolved_money_claims_reason"), false);
+    assert.equal(Object.hasOwn(same.commercial, "unresolved_money_claims"), false);
   }
 });
 

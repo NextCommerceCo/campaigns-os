@@ -12,6 +12,8 @@ import {
   PACKAGE_PRICE_NOT_FILLED,
   PACKAGE_PRICE_NOT_RENDERED,
   PACKAGE_PRICE_UNRESOLVED,
+  CLAIM_CURRENCY_NOT_RUN_CURRENCY,
+  STATIC_SOURCE_NOT_IN_RUN_CURRENCY,
   bundlePriceClaimCount,
   createCommercialParityReport,
   extractCommercialClaims,
@@ -561,6 +563,18 @@ const PACKAGE_PRICE_CAUSES = Object.freeze({
   },
 });
 
+// What each reason a money claim was left in another currency means.
+const CURRENCY_CAUSES = Object.freeze({
+  [STATIC_SOURCE_NOT_IN_RUN_CURRENCY]: {
+    summary: (count) => `${count} price claim(s) hold the Map currency's fallback text, so they were not compared with totals in the run currency.`,
+    fix: "No page repair is owed. A qa run in the campaign's own currency compares them.",
+  },
+  [CLAIM_CURRENCY_NOT_RUN_CURRENCY]: {
+    summary: (count) => `${count} price claim(s) are printed in another currency than the run's, so they were not compared with totals in the run currency.`,
+    fix: "A qa run with --currency set to the currency the page prints compares them. If shoppers should see the run currency on this page, check the page's currency setting.",
+  },
+});
+
 const OVER_LIMITS_FIX = "This funnel is over the check's limits, so no re-run will cover it: check these prices by hand and tell the operator.";
 
 /**
@@ -601,24 +615,35 @@ function incompleteCauses(stopped, commercial, journey) {
     const count = commercial.unresolved_price_claims + commercial.unresolved_recurrence_claims;
     return [cause(
       String(commercial.unresolved_money_claims_reason),
-      `${count} price claim(s) in the page source hold the Map currency's fallback text, so they were not compared with totals in the run currency.`,
-      "No page repair is owed. A qa run in the campaign's own currency compares them.",
+      CURRENCY_CAUSES[STATIC_SOURCE_NOT_IN_RUN_CURRENCY].summary(count),
+      CURRENCY_CAUSES[STATIC_SOURCE_NOT_IN_RUN_CURRENCY].fix,
       count,
     )];
   }
   const claims = array(commercial.unresolved_claims);
+  // Claims in another currency than the run's: one cause per reason, and
+  // they are not counted again below.
+  const moneyClaims = commercial.unresolved_money_claims || {};
+  const sumOf = (counts) => Object.values(counts || {}).reduce((sum, count) => sum + count, 0);
+  Object.keys(CURRENCY_CAUSES).forEach((code) => {
+    const count = (moneyClaims.price?.[code] || 0) + (moneyClaims.recurring?.[code] || 0);
+    if (!count) return;
+    const named = claims.filter((claim) => claim.reason === code);
+    causes.push(cause(code, `${CURRENCY_CAUSES[code].summary(count)}${namedClaims(named, count)}`, CURRENCY_CAUSES[code].fix, count, named));
+  });
   const packagePrices = Object.entries(commercial.package_price_claims?.unresolved || {});
   packagePrices.forEach(([code, count]) => {
     const named = claims.filter((claim) => claim.kind === "package_price" && claim.reason === code);
     causes.push(cause(code, `${PACKAGE_PRICE_CAUSES[code].summary(count)}${namedClaims(named, count)}`, PACKAGE_PRICE_CAUSES[code].fix, count, named));
   });
-  const unresolvedPrices = commercial.unresolved_price_claims - packagePrices.reduce((sum, [, count]) => sum + count, 0);
-  const unresolved = unresolvedPrices + commercial.unresolved_recurrence_claims + commercial.unresolved_voucher_claims;
+  const unresolvedPrices = commercial.unresolved_price_claims - packagePrices.reduce((sum, [, count]) => sum + count, 0) - sumOf(moneyClaims.price);
+  const unresolvedRecurring = commercial.unresolved_recurrence_claims - sumOf(moneyClaims.recurring);
+  const unresolved = unresolvedPrices + unresolvedRecurring + commercial.unresolved_voucher_claims;
   if (unresolved > 0) {
-    const named = claims.filter((claim) => claim.kind !== "package_price");
+    const named = claims.filter((claim) => claim.kind !== "package_price" && !Object.hasOwn(CURRENCY_CAUSES, claim.reason));
     causes.push(cause(
       "commercial_claims_unresolved",
-      `${unresolved} claim(s) could not be tied to one calculated value (${unresolvedPrices} price, ${commercial.unresolved_recurrence_claims} recurring, ${commercial.unresolved_voucher_claims} voucher).${namedClaims(named, unresolved)}`,
+      `${unresolved} claim(s) could not be tied to one calculated value (${unresolvedPrices} price, ${unresolvedRecurring} recurring, ${commercial.unresolved_voucher_claims} voucher).${namedClaims(named, unresolved)}`,
       "A page with more than one bound bundle price, or a voucher the plan cannot price, stays uncompared: check these by hand, or declare the voucher in the spec.",
       unresolved,
       named,
@@ -688,6 +713,7 @@ function compactReport(report, journey, plan, executed, issues, observedClaims, 
     ...(present(report.unresolved_money_claims_reason)
       ? { unresolved_money_claims_reason: report.unresolved_money_claims_reason }
       : {}),
+    ...(report.unresolved_money_claims ? { unresolved_money_claims: report.unresolved_money_claims } : {}),
     serialized_assertion_count: report.serialized_assertion_count,
     omitted_assertion_count: report.omitted_assertion_count,
     recurring_claim_absences: array(report.recurring_claim_absences),
@@ -909,21 +935,25 @@ export async function runCommercialParity({
   // one, the journey's currency_mismatch warning stays where it is.
   const currencyAssertions = present(currency) ? runCurrencyMismatchAssertions(journey, currency) : [];
   currencyAssertions.forEach(() => issues.push({ code: "calculate_currency_mismatch" }));
-  // Captures read the page's source HTML, whose bound prices are the authored
-  // fallback text in the Map's campaign currency (the SDK replaces them at
-  // runtime). Under a run currency the Map does not name, those amounts cannot
-  // be compared with totals in the run currency: they stay unresolved, with
-  // the reason recorded, instead of reading as mismatches.
+  // Each money claim is compared only in the currency it is printed in.
+  // Claims read from the page's source HTML hold the authored fallback text in
+  // the Map's campaign currency (the SDK replaces it at runtime), so under
+  // another run currency they stay unresolved. A price the SDK rendered is read
+  // in the currency its symbol or code names, so a page that prints one of the
+  // campaign's other currencies is compared in a run in that currency, and
+  // stays unresolved, never mismatched, in a run in any other.
   const sourceCurrency = planningSpec?.campaign?.currency ?? planningSpec?.currency;
-  const sourceNotInRunCurrency = present(currency)
-    && String(sourceCurrency ?? "").toUpperCase() !== String(currency).toUpperCase();
   const parity = createCommercialParityReport(captures, parityJourney, {
     maxAssertions,
     countsOnly: aggregateClaimOverflow,
     testOrders,
     orderCurrency: present(currency) ? currency : sourceCurrency,
     maxDiscountPercent: maxSpecDiscountPercent(planningSpec),
-    ...(sourceNotInRunCurrency ? { unresolvedMoneyClaims: "static_source_not_in_run_currency" } : {}),
+    claimCurrency: {
+      run: present(currency) ? currency : sourceCurrency,
+      source: sourceCurrency,
+      listed: array(planningSpec?.campaign?.available_currencies),
+    },
   });
   // Subscription packages a page renders with no recurring claim read for
   // them: incomplete evidence (an issue), and a warning naming the package.

@@ -726,7 +726,7 @@ export function bundlePriceClaimCount(capture) {
   return array(capture?.rendered_bundle_prices).length || array(capture?.price_claims).length;
 }
 
-function priceComparisonClaims(capture, page) {
+function priceComparisonClaims(capture, page, context = null) {
   const rendered = array(capture?.rendered_bundle_prices);
   const claims = rendered.length ? rendered : array(capture?.price_claims);
   if (rendered.length) {
@@ -738,15 +738,17 @@ function priceComparisonClaims(capture, page) {
         && String(row.package_id) === String(claim.package_id)
         && Number(row.quantity) === claim.quantity);
       const truth = rows.length === 1 ? exactMoneyFact(rows[0].final) : null;
-      const value = claim.filled ? renderedMoney(claim.text) : null;
+      const read = claim.filled ? renderedClaimMoney(claim.text, context) : null;
+      const value = read?.value;
       if (!voucherUnpriced && truth && value) {
         compared.push({ binding: claim.binding, value, truth });
         return;
       }
       unresolvedClaims.push(namedClaim("price", claim, voucherUnpriced ? "voucher_unpriced"
         : !claim.filled ? PACKAGE_PRICE_NOT_FILLED
-          : !value ? "text_not_money"
-            : "no_single_exact_row"));
+          : read?.reason ? read.reason
+            : !value ? "text_not_money"
+              : "no_single_exact_row"));
     });
     return { compared, unresolved: unresolvedClaims.length, unresolvedClaims };
   }
@@ -755,6 +757,10 @@ function priceComparisonClaims(capture, page) {
   // difference there says nothing about the page. Its price claims stay
   // unresolved, which already keeps coverage incomplete, rather than being
   // reported as mismatches against the list-price total.
+  const sourceReason = staticReason(context);
+  if (sourceReason) {
+    return { compared: [], unresolved: claims.length, unresolvedClaims: claims.map((claim) => namedClaim("price", claim, sourceReason)) };
+  }
   if (!exactMoneyFact(page?.representative_total) || voucherComparisonClaims(capture, page).unresolved > 0) {
     const reason = exactMoneyFact(page?.representative_total) ? "voucher_unpriced" : "page_total_not_exact";
     return { compared: [], unresolved: claims.length, unresolvedClaims: claims.map((claim) => namedClaim("price", claim, reason)) };
@@ -788,12 +794,110 @@ function namedClaim(kind, claim, reason) {
   };
 }
 
-// Printed money as the SDK formats it: a symbol or code around one amount. A
-// decimal comma or anything else stays unread, so it is unresolved, not wrong.
+// Printed money as the SDK formats it: a symbol or code around one amount.
+// With no currency context a decimal comma or anything else stays unread, so
+// it is unresolved, not wrong.
 function renderedMoney(text) {
   const match = decodeEntities(String(text ?? "")).replace(/[\u00a0\s]+/g, " ").trim()
     .match(/^[^\d-]*(\d[\d,]*(?:\.\d{1,2})?)\s*[A-Za-z]*$/);
   return match ? normalizeMoney(match[1]) : null;
+}
+
+export const STATIC_SOURCE_NOT_IN_RUN_CURRENCY = "static_source_not_in_run_currency";
+export const CLAIM_CURRENCY_NOT_RUN_CURRENCY = "claim_currency_not_run_currency";
+const CURRENCY_REASONS = new Set([STATIC_SOURCE_NOT_IN_RUN_CURRENCY, CLAIM_CURRENCY_NOT_RUN_CURRENCY]);
+
+// Symbols a formatted price can carry, each with the currencies it may mean.
+// Longest first, so "US$" is read before "$".
+const CURRENCY_SYMBOLS = Object.freeze([
+  ["US$", ["USD"]], ["CA$", ["CAD"]], ["AU$", ["AUD"]], ["NZ$", ["NZD"]], ["HK$", ["HKD"]],
+  ["MX$", ["MXN"]], ["R$", ["BRL"]], ["C$", ["CAD"]], ["A$", ["AUD"]], ["S$", ["SGD"]],
+  ["zł", ["PLN"]], ["kr", ["SEK", "NOK", "DKK", "ISK"]], ["Kč", ["CZK"]], ["Ft", ["HUF"]],
+  ["€", ["EUR"]], ["£", ["GBP"]], ["¥", ["JPY", "CNY"]], ["₹", ["INR"]], ["₩", ["KRW"]],
+  ["₱", ["PHP"]], ["฿", ["THB"]], ["₺", ["TRY"]], ["₪", ["ILS"]], ["₫", ["VND"]],
+  ["$", ["USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"]],
+]);
+const ISO_CURRENCIES = new Set(typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : []);
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const CURRENCY_MARKER = new RegExp(`\\b[A-Z]{3}\\b|${CURRENCY_SYMBOLS.map(([symbol]) => escapeRegExp(symbol)).join("|")}`, "g");
+
+// The currencies the text around an amount names: null when it names none,
+// an empty list when its markers contradict each other.
+function printedCurrencies(text) {
+  let candidates = null;
+  for (const [marker] of String(text).matchAll(CURRENCY_MARKER)) {
+    const named = /^[A-Z]{3}$/.test(marker)
+      ? (ISO_CURRENCIES.has(marker) ? [marker] : null)
+      : CURRENCY_SYMBOLS.find(([symbol]) => symbol === marker)?.[1];
+    if (!named) continue;
+    candidates = candidates === null ? [...named] : candidates.filter((code) => named.includes(code));
+  }
+  return candidates;
+}
+
+// One amount with grouping and a decimal point or comma, read once the
+// currency is known: the last separator is the decimal one when it leaves one
+// or two digits, and groups of three are thousands either way.
+function localeAmount(digits) {
+  const compact = digits.replace(/[\s\u00a0\u202f'’]/g, "");
+  if (/^\d+$/.test(compact)) return normalizeMoney(compact);
+  const at = Math.max(compact.lastIndexOf("."), compact.lastIndexOf(","));
+  const tail = compact.slice(at + 1);
+  const head = compact.slice(0, at);
+  const separator = compact[at];
+  const decimal = tail.length <= 2 && /^\d+$/.test(tail) && !head.includes(separator);
+  const integer = decimal ? head : compact;
+  const groups = integer.split(/[.,]/);
+  const grouping = [...integer].filter((char) => char === "." || char === ",");
+  if (new Set(grouping).size > 1 || (decimal && grouping.includes(separator))) return null;
+  if (groups.length > 1 && (!/^\d{1,3}$/.test(groups[0]) || groups.slice(1).some((group) => !/^\d{3}$/.test(group)))) return null;
+  return normalizeMoney(`${groups.join("")}${decimal ? `.${tail}` : ""}`);
+}
+
+// The currency context a run compares money in: the run currency, the Map's
+// campaign currency (the static source's), and the currencies it lists.
+function moneyContext(options) {
+  const context = options?.claimCurrency;
+  const upper = (value) => (present(value) ? String(value).trim().toUpperCase() : null);
+  const run = upper(context?.run);
+  if (!run) return null;
+  return {
+    run,
+    source: upper(context.source) || run,
+    listed: [...new Set(array(context.listed).map(upper).filter(Boolean))],
+  };
+}
+
+// A claim read from the page's source HTML holds the authored fallback text,
+// which is in the Map's campaign currency: under another run currency it is
+// not compared.
+function staticReason(context) {
+  return context && context.source !== context.run ? STATIC_SOURCE_NOT_IN_RUN_CURRENCY : null;
+}
+
+// A price the SDK rendered, read in the currency it was printed in. Its
+// currency comes from the symbol or code printed with it, narrowed to the
+// currencies the Map knows when the symbol is shared ("$"); with none printed
+// it is the Map's. Only a price printed in the run currency is compared: a
+// price in another one stays unresolved with the reason named, never compared
+// as if it were the run currency's.
+function renderedClaimMoney(text, context) {
+  if (!context) return { value: renderedMoney(text) };
+  const normalized = decodeEntities(String(text ?? "")).replace(/[\u00a0\u202f\s]+/g, " ").trim();
+  const match = normalized.match(/^([^\d-]*?)(\d(?:[\d.,' ’]*\d)?)([^\d]*)$/);
+  if (!match) return { value: null };
+  const printed = printedCurrencies(`${match[1]} ${match[3]}`);
+  let currency;
+  if (printed === null) currency = context.source;
+  else if (printed.includes(context.run)) currency = context.run;
+  else {
+    const known = printed.filter((code) => code === context.source || context.listed.includes(code));
+    currency = (known.length === 1 ? known[0] : (printed.length === 1 ? printed[0] : null));
+  }
+  if (currency !== context.run) {
+    return { value: null, reason: currency === context.source ? STATIC_SOURCE_NOT_IN_RUN_CURRENCY : CLAIM_CURRENCY_NOT_RUN_CURRENCY, currency };
+  }
+  return { value: localeAmount(match[2]), currency };
 }
 
 // One distinct Exact per-unit price for the package on this page, or nothing:
@@ -819,7 +923,7 @@ export function packagePriceClaimCount(capture) {
  * its reason, so the run can say what to do about it. Distinct claims only: one
  * price repeated around an upsell page is one claim.
  */
-function packagePriceComparisonClaims(capture, page) {
+function packagePriceComparisonClaims(capture, page, context = null) {
   const rendered = array(capture?.rendered_package_prices);
   if (!rendered.length) {
     return {
@@ -835,7 +939,12 @@ function packagePriceComparisonClaims(capture, page) {
       unresolved.push(namedClaim("package_price", claim, PACKAGE_PRICE_NOT_FILLED));
       return;
     }
-    const value = renderedMoney(claim.text);
+    const read = renderedClaimMoney(claim.text, context);
+    if (read.reason) {
+      unresolved.push(namedClaim("package_price", claim, read.reason));
+      return;
+    }
+    const value = read.value;
     const truth = claim.package_id === null || voucherUnpriced ? null : exactPackageUnitPrice(page, claim.package_id);
     if (!value || !truth) {
       unresolved.push(namedClaim("package_price", claim, PACKAGE_PRICE_UNRESOLVED));
@@ -885,12 +994,21 @@ function recurrenceEquivalent(claim, truth) {
       && claim.interval_count === 30 && claim.interval === "day");
 }
 
-function recurrenceComparisonClaims(capture, page) {
+function recurrenceComparisonClaims(capture, page, context = null) {
   const compared = [];
   const unresolvedClaims = [];
   let unresolved = 0;
+  const sourceReason = staticReason(context);
   array(capture?.recurrence_claims).forEach((claim) => {
     const packageId = positiveInteger(claim?.package_id);
+    if (sourceReason) {
+      unresolved += 1;
+      unresolvedClaims.push(namedClaim("recurring", {
+        package_id: packageId,
+        text: `${claim?.amount} every ${claim?.interval_count} ${claim?.interval}`,
+      }, sourceReason));
+      return;
+    }
     const matchingRows = array(page?.rows).filter((row) => String(row?.package_id) === String(packageId));
     const truths = [];
     const seen = new Set();
@@ -949,6 +1067,7 @@ function findingPage(capture, page) {
 export function diffCommercialParity(capturesValue, journey, options = {}) {
   const captures = partitionCaptures(capturesValue).valid;
   const compareMoney = !present(options.unresolvedMoneyClaims);
+  const context = moneyContext(options);
   const findings = [];
 
   captures.forEach((capture) => {
@@ -957,7 +1076,7 @@ export function diffCommercialParity(capturesValue, journey, options = {}) {
     const pageId = findingPage(capture, page);
     const source = present(capture.url) ? { url: String(capture.url) } : {};
     if (compareMoney) {
-      priceComparisonClaims(capture, page).compared.forEach((claim) => {
+      priceComparisonClaims(capture, page, context).compared.forEach((claim) => {
         const claimed = normalizeMoney(claim?.value);
         if (!claimed || !present(claim?.binding) || moneyToCents(claimed) === claim.truth.cents) return;
         findings.push({
@@ -971,7 +1090,7 @@ export function diffCommercialParity(capturesValue, journey, options = {}) {
       });
     }
 
-    (compareMoney ? packagePriceComparisonClaims(capture, page).compared : []).forEach(({ package_id: packageId, value, truth }) => {
+    (compareMoney ? packagePriceComparisonClaims(capture, page, context).compared : []).forEach(({ package_id: packageId, value, truth }) => {
       if (moneyToCents(value) === moneyToCents(truth)) return;
       findings.push({
         type: "price-claim-mismatch",
@@ -984,7 +1103,7 @@ export function diffCommercialParity(capturesValue, journey, options = {}) {
       });
     });
 
-    (compareMoney ? recurrenceComparisonClaims(capture, page).compared : []).forEach(({ claim, truth }) => {
+    (compareMoney ? recurrenceComparisonClaims(capture, page, context).compared : []).forEach(({ claim, truth }) => {
       const packageId = positiveInteger(claim?.package_id);
       const claimed = {
         amount: normalizeMoney(claim?.amount),
@@ -1329,8 +1448,10 @@ export function createCommercialParityReport(capturesValue, journey, options = {
   const countsOnly = options.countsOnly === true;
   const moneyReason = present(options.unresolvedMoneyClaims) ? String(options.unresolvedMoneyClaims) : null;
   const { valid: captures, invalid: invalidCaptures } = partitionCaptures(capturesValue, { countsOnly });
+  const context = moneyReason ? null : moneyContext(options);
   const findings = countsOnly ? [] : diffCommercialParity(captures, journey, {
     unresolvedMoneyClaims: moneyReason,
+    claimCurrency: options.claimCurrency,
     maxDiscountPercent: options.maxDiscountPercent,
   });
   const captureMatches = captures.map((capture) => ({ capture, page: pageForCapture(capture, journey) }));
@@ -1368,15 +1489,24 @@ export function createCommercialParityReport(capturesValue, journey, options = {
   const packagePriceUnresolved = {};
   const unresolvedClaims = [];
   const nameOn = (capture, page) => (claim) => unresolvedClaims.push({ page_id: findingPage(capture, page), ...claim });
+  // Claims left uncompared because they are not in the run currency, by kind
+  // and reason: the run names these apart from claims it could not tie.
+  const currencyUnresolved = { price: {}, recurring: {} };
+  const tallyCurrency = (kind) => (claim) => {
+    if (CURRENCY_REASONS.has(claim.reason)) currencyUnresolved[kind][claim.reason] = (currencyUnresolved[kind][claim.reason] || 0) + 1;
+  };
   const priceComparisonCounts = countsOnly || moneyReason
     ? { compared: 0, unresolved: extractedPriceClaims }
     : matched.reduce((counts, { capture, page }) => {
-      const comparison = priceComparisonClaims(capture, page);
-      const packagePrices = packagePriceComparisonClaims(capture, page);
+      const comparison = priceComparisonClaims(capture, page, context);
+      const packagePrices = packagePriceComparisonClaims(capture, page, context);
       packagePriceCounts.compared += packagePrices.compared.length;
       packagePrices.unresolved.forEach((claim) => {
+        if (CURRENCY_REASONS.has(claim.reason)) return;
         packagePriceUnresolved[claim.reason] = (packagePriceUnresolved[claim.reason] || 0) + 1;
       });
+      comparison.unresolvedClaims.forEach(tallyCurrency("price"));
+      packagePrices.unresolved.forEach(tallyCurrency("price"));
       comparison.unresolvedClaims.forEach(nameOn(capture, page));
       packagePrices.unresolved.forEach(nameOn(capture, page));
       counts.compared += comparison.compared.length + packagePrices.compared.length;
@@ -1386,8 +1516,9 @@ export function createCommercialParityReport(capturesValue, journey, options = {
   const recurrenceComparisonCounts = countsOnly || moneyReason
     ? { compared: 0, unresolved: extractedRecurrenceClaims }
     : matched.reduce((counts, { capture, page }) => {
-      const comparison = recurrenceComparisonClaims(capture, page);
+      const comparison = recurrenceComparisonClaims(capture, page, context);
       comparison.unresolvedClaims.forEach(nameOn(capture, page));
+      comparison.unresolvedClaims.forEach(tallyCurrency("recurring"));
       counts.compared += comparison.compared.length;
       counts.unresolved += comparison.unresolved;
       return counts;
@@ -1431,6 +1562,9 @@ export function createCommercialParityReport(capturesValue, journey, options = {
     unresolved_claims: unresolvedClaims.slice(0, UNRESOLVED_CLAIMS_LISTED),
     ...(moneyReason && extractedPriceClaims + extractedRecurrenceClaims > 0
       ? { unresolved_money_claims_reason: moneyReason }
+      : {}),
+    ...(Object.keys(currencyUnresolved.price).length || Object.keys(currencyUnresolved.recurring).length
+      ? { unresolved_money_claims: currencyUnresolved }
       : {}),
     serialized_assertion_count: assertions.length,
     omitted_assertion_count: omittedFindingCount,

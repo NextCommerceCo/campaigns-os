@@ -1585,3 +1585,55 @@ test("discount claims at or below the CampaignSpec maximum, and specs with no pe
   assert.equal(unpriced.commercial.status, "pass");
   assert.deepEqual(unpriced.assertions, []);
 });
+
+test("a funnel printing a non-base listed currency compares in that currency and stays unresolved in the base one", async () => {
+  // The Map prices in USD and lists EUR and GBP; the pages are built for EUR
+  // and print "68,99 €" whatever the run currency.
+  const spec = {
+    schema_version: "4.3",
+    campaign: { campaigns_api_key: "campaign-secret", currency: "USD", available_currencies: ["USD", "EUR", "GBP"] },
+    funnels: [{ id: "default", pages: [{ id: "checkout", type: "checkout", order: 1, enabled: true, packages: [{ ref_id: "5", qty: 1 }] }] }],
+  };
+  const totals = { EUR: "68.99", USD: "79.99", GBP: "59.99" };
+  const run = (currency, text = "68,99 €") => runCommercialParity({
+    resolved: { rawSpec: spec, spec, proxyBase: "https://proxy.example.test" },
+    captures: [{
+      ...captureCommercialClaims({ page_id: "checkout" }, '<div data-next-package-id="5"><span data-next-display="package.price" data-next-format="currency">68,99 €</span></div>'),
+      rendered_package_prices: [{ binding: "package.price", package_id: 5, filled: true, text }],
+    }],
+    currency,
+    fetchImpl: async (_url, options) => {
+      const { scenario } = JSON.parse(options.body);
+      const total = totals[scenario.currency];
+      const body = calculateBody(scenario);
+      body.data = { ...body.data, subtotal: total, total, currency: scenario.currency };
+      body.data.lines = body.data.lines.map((line) => ({ ...line, subtotal: total, original_package_price: total, total, unit_price: total }));
+      return new Response(JSON.stringify(body), { status: 200 });
+    },
+  });
+
+  // In EUR the printed price is read with its decimal comma and compared.
+  const eur = await run("EUR");
+  assert.equal(eur.commercial.status, "pass");
+  assert.equal(eur.commercial.compared_price_claims, 1);
+  assert.deepEqual(eur.assertions, []);
+  const wrong = await run("EUR", "69,99 €");
+  assert.equal(wrong.commercial.status, "mismatch");
+  assert.deepEqual(provenAssertions(wrong).map((entry) => [entry.id, entry.expected, entry.actual]), [
+    ["price-claim-mismatch:checkout:package.5.price", "68.99", "69.99"],
+  ]);
+
+  // In USD, the Map's own currency, the euro price is never read as dollars:
+  // it stays unresolved with the reason named, and nothing reads as wrong.
+  for (const currency of ["USD", null]) {
+    const usd = await run(currency);
+    assert.equal(usd.commercial.status, "incomplete", `currency ${currency}`);
+    assert.equal(usd.commercial.finding_count, 0);
+    assert.equal(usd.commercial.compared_price_claims, 0);
+    assert.deepEqual(usd.commercial.unresolved_money_claims, { price: { claim_currency_not_run_currency: 1 }, recurring: {} });
+    assert.deepEqual(usd.commercial.package_price_claims.unresolved, {});
+    assert.deepEqual(incompleteIds(usd), ["commercial-parity:incomplete:claim_currency_not_run_currency"]);
+    assert.match(usd.assertions[0].actual, /printed in another currency than the run's/);
+    assert.match(usd.assertions[0].actual, /package\.price/);
+  }
+});
