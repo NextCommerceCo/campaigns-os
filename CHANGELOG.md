@@ -6,7 +6,7 @@ Notable supported-surface changes are recorded here.
 
 ### Fixed
 
-- QA commercial parity reads each rendered price in the currency it prints, decimal comma included, so a funnel built for one of the campaign's listed non-base currencies proves parity in a run in that currency and stays unresolved, never mismatched, in any other (#PR).
+- QA commercial parity reads each rendered price in the currency it prints, decimal comma included, so a funnel built for one of the campaign's listed non-base currencies proves parity in a run in that currency and stays unresolved, never mismatched, in any other (#835).
 
 ## [1.72.1+agent.1] - 2026-12-03
 

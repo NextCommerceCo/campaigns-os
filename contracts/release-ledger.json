@@ -7275,7 +7275,7 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.1+agent.3",
-      "changelog_sha256": "62c5ed7099928f71446d957c709f101705189108ec06433cffaa6ae4ea39828c",
+      "changelog_sha256": "af847748fef6fcf4e40a06cdef8ba1638dd117bd6b99c99df9bc683f6b768c8e",
       "agent_impact": "qa run compares each rendered price (package.price, and an upsell's bundle.<id>.price) only in the currency its printed symbol or ISO code names; a shared symbol such as $ resolves to the run currency when it can mean it, else to the Map's campaign.currency or available_currencies, and a price with no symbol is the Map's campaign.currency. Once the currency is known a decimal comma and thousands grouping are read (\"68,99 €\", \"1.068,99 €\"). So a funnel built for one of the campaign's listed non-base currencies is compared in a qa run --currency <that code>; in a run in another currency its prices stay unresolved as claim_currency_not_run_currency (before: text_not_money, or every claim static_source_not_in_run_currency), with a commercial-parity:incomplete:claim_currency_not_run_currency warn row, and are never compared as the run currency's. Source-HTML claims keep static_source_not_in_run_currency. verdict.commercial counts these claims under unresolved_money_claims ({ price, recurring }, by reason) in place of unresolved_money_claims_reason, and other incomplete causes are reported beside them. Prove such a funnel with a qa run in the currency its pages print.",
       "compatibility": "compatible",
       "migration": "none",
@@ -7287,7 +7287,7 @@
           "summary": "Commercial parity compares each money claim in the currency it is printed in; claims in another currency than the run's are unresolved with a named reason."
         }
       ],
-      "entry_sha256": "02ba2f8217d8833dc354e0e9bbb627c41e8f5c6ac2715cdef30962790f1c6b72"
+      "entry_sha256": "18b0cc13d5219ae5ce46fe5d40b69667a5e3a3fb125dfee43a8087b1c286f3e5"
     }
   ]
 }
