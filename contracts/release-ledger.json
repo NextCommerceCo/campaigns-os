@@ -7065,8 +7065,29 @@
       "entry_sha256": "cfdf494fd2fbc04be28b602ee5602ac422a474cca8752ebeb17f89c2d340619c"
     },
     {
-      "id": "RL-0396",
+      "id": "RL-0395",
       "sequence": 377,
+      "date": "2026-12-03",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.0+agent.6",
+      "changelog_sha256": "b51665294b13aa4e78eda1ff98164749d1d0b905385c872418d4e19a586bd69e",
+      "agent_impact": "page-kit parity and doctor local_proof.production_parity now fail with first_difference.kind loader_campaign_mismatch when the Campaign Cart loader data-campaign differs between the proven output and the production render, including when only one of them carries the attribute. A campaign whose proven and production builds already agree is unaffected.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/qa-and-test-orders.md",
+          "surface_entry": "docs/qa-and-test-orders.md",
+          "summary": "Production parity compares the loader data-campaign (SDK 0.5) with the loader pin and next-api-key meta, and the fail kinds list loader_campaign_mismatch and api_key_meta_mismatch."
+        }
+      ],
+      "entry_sha256": "80de053f3acf83157d2427a1db902773278be448f87dae1d1dc1ca6907cfb870"
+    },
+    {
+      "id": "RL-0396",
+      "sequence": 378,
       "date": "2026-12-03",
       "kind": "release",
       "surface_version": null,
@@ -7089,7 +7110,7 @@
           "summary": "The SDK markup rule notes that 0.5-only markup blocks on a pin below 0.5.0."
         }
       ],
-      "entry_sha256": "6f3b500985842dcc227bc6228457eb7c51372524b7d1cac67ad7e4323c6c65f8"
+      "entry_sha256": "993ed0275265e7b954092e1d6eda7df32b9b9e66931f70f3395ec6f67c703c8a"
     }
   ]
 }
