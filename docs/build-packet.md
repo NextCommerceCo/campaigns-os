@@ -1800,7 +1800,11 @@ change from a commerce-affecting one
   image references and styling are not in the hash. `campaign_config` is a
   hash of the campaign's own entry in `_data/campaigns.json`, or
   `unavailable:<status>` when that entry cannot be read. The record build
-  result does not echo it.
+  result does not echo it. The patched HTML parser preserves the repeated
+  formatting bindings that v1 recorded across SVG and MathML integration
+  point end tags. If that compatibility read would lose or reorder a current commerce
+  fact or introduce a different binding, the page's signature is unavailable
+  and the change owes the full stages.
 - `stages.assembly.build_changes`: one entry per rebuild since the builds Polish
   and QA last reviewed, oldest first, each `{ "from_build_fingerprint",
   "build_fingerprint", "recorded_at", "kind", "changed_pages",
