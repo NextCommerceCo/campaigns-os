@@ -8,6 +8,12 @@ Notable supported-surface changes are recorded here.
 
 - `doctor` and `spec derive` prepare their live campaign read through one helper, `readBuiltCampaignForPacket`: the packet workspace, the built `_site/<route>/` check and the single read with the campaign body kept. Each command keeps its own `--no-live-refs` and applicability checks in its own order. No change in what is read or sent (#772).
 
+## [1.72.2+agent.1] - 2026-12-04
+
+### Changed
+
+- `spec derive` results carry `record_spec_required`: `true` when the planned or applied change leaves the derived spec to bind with `record spec` (a field changed and the Assembly Report was loaded). `after-edit --yes` reads this field, not the wording of `next`, to decide whether to run `record spec`, so a change to that recommendation text can no longer change whether the spec is bound (#771).
+
 ## [1.72.2] - 2026-12-04
 
 This release makes QA's checks prove Campaign Cart SDK 0.5.2 funnels instead of reporting them `incomplete`, and publishes the sections on `main` since 1.72.1 (`1.72.1+agent.1` to `agent.4`). On 1.72.1 every certified 0.5.2 funnel's commercial parity read `incomplete`, a euro funnel's test orders were blocked by a misread decimal-comma total, and a checkout written in 0.5 markup skipped the order-display check and failed the structure check. Additive: no command or flag changes. In the verdict, `commercial.unresolved_money_claims` now counts unresolved money claims by kind and reason in place of `unresolved_money_claims_reason`, and the checkout display evidence can carry `cart_lines_unpaired`. To take it, pin `@nextcommerce/campaigns-os@1.72.2` and refresh the installed skills to `1.72.2+skills.1`.

@@ -7440,8 +7440,35 @@
       "entry_sha256": "29725724ffd5b90a30707d93a272adab766c4d82d46f2c96ccc7b305320f1ea1"
     },
     {
-      "id": "RL-0402",
+      "id": "RL-0401",
       "sequence": 384,
+      "date": "2026-12-04",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.1",
+      "changelog_sha256": "f66e608abf9385b8129eb3e72b38935021815a69d7d50f072d558504fa6da1d8",
+      "agent_impact": "spec derive --json results carry record_spec_required: true when the planned (--dry-run) or applied change leaves the derived spec to bind with record spec, that is a field changed and the Assembly Report was loaded; false otherwise, including when a --report path loads nothing. It can be true in a preview or a failed apply: it does not say a write succeeded, grant a write, or name the next command (next still does). after-edit --yes decides whether to run record spec from this field after its existing success check, not from the wording of next; its behaviour on today's outputs is unchanged.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "Deriving the spec from the repo: the result's record_spec_required says when record spec is owed, and after-edit reads it instead of the next text."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/cli.mjs",
+          "surface_entry": null,
+          "summary": "spec derive's result gains record_spec_required, set where it already recommends record spec (changes planned and a loaded Assembly Report)."
+        }
+      ],
+      "entry_sha256": "cf06e13c9baf81e0233699ed456508e3142a3d97465f3d30f2e24f73448c171f"
+    },
+    {
+      "id": "RL-0402",
+      "sequence": 385,
       "date": "2026-12-04",
       "kind": "release",
       "surface_version": null,
@@ -7464,7 +7491,7 @@
           "summary": "readDoctorLiveCampaign delegates the same preparation to readBuiltCampaignForPacket, keeping its applicability-first guard."
         }
       ],
-      "entry_sha256": "e6fc830aff3b532358b2b604b4eaff56779222668d03d6e508cc6e130b7b5849"
+      "entry_sha256": "f6d67a46dd99b78bbf4292852edc408239b5315954bf07a3a21f43e15de04fd2"
     }
   ]
 }
