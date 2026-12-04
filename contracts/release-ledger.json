@@ -7309,6 +7309,135 @@
         }
       ],
       "entry_sha256": "3b5a70404a8341dd7358aeefff4b4bb766abcf4f2cf0f0863f592c0e4f8c31bb"
+    },
+    {
+      "id": "RL-0400",
+      "sequence": 383,
+      "date": "2026-12-04",
+      "kind": "release",
+      "surface_version": "1.72.2",
+      "changelog_section": "1.72.2",
+      "changelog_sha256": "9db841fedd4f9074f7f33be3d100d005a3aea832028a3a7253fc07e5c4e87b97",
+      "agent_impact": "The 1.72.2 package publishes the changes since 1.72.1 (1.72.1+agent.1 to agent.4). QA proves Campaign Cart SDK 0.5.2 funnels instead of reporting them incomplete: package.price and selected-tier bundle.<id>.price displays read as written once 0.5 sets data-next-ready, and upsell tier cards for quantities the CampaignSpec does not declare are priced; the order-total check reads a decimal-comma total and matches an ambiguous three-digit total under either reading; commercial parity reads each rendered price in the currency it prints, so a funnel built for a non-base currency is proven with qa run --currency <that code>, and verdict.commercial counts unresolved money claims by kind and reason under unresolved_money_claims; a checkout written in 0.5 markup has its data-next-each=\"cart.lines\" summary reconciled and passes the structure check's form, submit and summary rules. Refresh skills to 1.72.2+skills.1.",
+      "compatibility": "compatible",
+      "migration": "Update the pinned package to 1.72.2 and run install-skills to get 1.72.2+skills.1 before starting a fresh session.",
+      "changes": [
+        {
+          "class": "compatibility_policy",
+          "path": "compatibility.json",
+          "surface_entry": "compatibility.json",
+          "summary": "Version advances to 1.72.2."
+        },
+        {
+          "class": "compatibility_policy",
+          "path": "contracts/supported-surface.json",
+          "surface_entry": "contracts/supported-surface.json",
+          "summary": "surface_version advances to 1.72.2 for the package release."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/local-setup.md",
+          "surface_entry": "docs/local-setup.md",
+          "summary": "Install pins @nextcommerce/campaigns-os@1.72.2."
+        },
+        {
+          "class": "documentation",
+          "path": "docs/orientation-contract-reference.md",
+          "surface_entry": "docs/orientation-contract-reference.md",
+          "summary": "Regenerated at surface 1.72.2."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/runtime-readiness.md",
+          "surface_entry": "docs/runtime-readiness.md",
+          "summary": "Regenerated at surface 1.72.2."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/skills-revision.md",
+          "surface_entry": "docs/skills-revision.md",
+          "summary": "Examples name 1.72.2+skills.1."
+        },
+        {
+          "class": "generated_runtime",
+          "path": "package-lock.json",
+          "surface_entry": null,
+          "summary": "Both package version stamps advance to 1.72.2."
+        },
+        {
+          "class": "package_export",
+          "path": "package.json",
+          "surface_entry": null,
+          "summary": "Package version advances to 1.72.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills.json",
+          "surface_entry": "skills.json",
+          "summary": "Bundle advances to 1.72.2+skills.1 and each bundled skill one patch."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-lifecycle-orientation/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-readback-classification/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-run-evidence/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/contribution-intake/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-build/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os-setup/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-polish/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-qa/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-sdk-bump/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.2+skills.1."
+        }
+      ],
+      "entry_sha256": "29725724ffd5b90a30707d93a272adab766c4d82d46f2c96ccc7b305320f1ea1"
     }
   ]
 }
