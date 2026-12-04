@@ -2,11 +2,22 @@
 
 Notable supported-surface changes are recorded here.
 
-## [1.72.1+agent.6] - 2026-12-04
+## [1.72.2+agent.2] - 2026-12-04
 
 ### Changed
 
 - `doctor` and `spec derive` prepare their live campaign read through one helper, `readBuiltCampaignForPacket`: the packet workspace, the built `_site/<route>/` check and the single read with the campaign body kept. Each command keeps its own `--no-live-refs` and applicability checks in its own order. No change in what is read or sent (#772).
+
+## [1.72.2] - 2026-12-04
+
+This release makes QA's checks prove Campaign Cart SDK 0.5.2 funnels instead of reporting them `incomplete`, and publishes the sections on `main` since 1.72.1 (`1.72.1+agent.1` to `agent.4`). On 1.72.1 every certified 0.5.2 funnel's commercial parity read `incomplete`, a euro funnel's test orders were blocked by a misread decimal-comma total, and a checkout written in 0.5 markup skipped the order-display check and failed the structure check. Additive: no command or flag changes. In the verdict, `commercial.unresolved_money_claims` now counts unresolved money claims by kind and reason in place of `unresolved_money_claims_reason`, and the checkout display evidence can carry `cart_lines_unpaired`. To take it, pin `@nextcommerce/campaigns-os@1.72.2` and refresh the installed skills to `1.72.2+skills.1`.
+
+### Fixed
+
+- QA's price check compares `package.price` and selected-tier `bundle.<id>.price` displays on SDK 0.5 pages, which never mark a written display `display-visible`, and prices an upsell's tier cards for quantities the CampaignSpec does not declare, so each tier is compared instead of reading `no_single_exact_row` (`1.72.1+agent.1`, #833).
+- QA's order-total check reads a total printed with a decimal comma ("63,98 €"), which blocked every test order on a euro funnel, and matches an ambiguous "1.234" under either reading (`1.72.1+agent.2`, #834).
+- QA commercial parity reads each rendered price in the currency it prints, so a funnel built for one of the campaign's non-base currencies proves parity in a run in that currency and stays unresolved, never mismatched, in any other (`1.72.1+agent.3`, #835).
+- QA reads a checkout written in SDK 0.5 markup: the order-display check reconciles a `data-next-each="cart.lines"` summary against the SDK's cart lines, and the structure check accepts the bare `data-next-checkout` form, a submit button inside it and the `cart.lines` list (`1.72.1+agent.4`, #818, #836).
 
 ## [1.72.1+agent.4] - 2026-12-04
 
