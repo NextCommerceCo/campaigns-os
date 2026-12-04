@@ -492,6 +492,9 @@ browserTest("SDK 0.5 cart.lines copies that do not match the cart's lines are no
   const { reconcileOrderAgainstDisplay } = __qaBrowserTestHooks;
   const display = await cartLinesDisplay([{ package_id: 3 }], ['<div class="line">Purifier</div>', '<div class="line">Filter</div>']);
   assert.deepEqual(display.summary_rows.map((row) => row.package_id), [null, null]);
+  assert.deepEqual(display.cart_lines_unpaired, [{ rendered_nodes: 2, nodes_per_line: 1, sdk_line_count: 1 }]);
   const reconciliation = reconcileOrderAgainstDisplay({ lines: [], display, events: null });
   assert.equal(reconciliation.comparable, false);
+  assert.match(reconciliation.reason, /cart\.lines" summary could not be paired with the SDK's cart lines: 2 rendered node\(s\) for 1 cart line\(s\)/);
+  assert.doesNotMatch(reconciliation.reason, /per-row data-package-id is required/);
 });

@@ -836,7 +836,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
@@ -1277,7 +1280,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
@@ -1605,7 +1611,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
@@ -1924,7 +1933,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
@@ -2282,7 +2294,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
@@ -2734,7 +2749,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
@@ -3111,7 +3129,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
@@ -3414,7 +3435,10 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "rendered order summary",

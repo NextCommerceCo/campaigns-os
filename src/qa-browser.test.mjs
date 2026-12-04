@@ -968,14 +968,14 @@ test("commerce structure assertion passes when contract checks pass", () => {
   assert.equal(result.severity, undefined);
 });
 
-function checkoutStructureWithAddressSelectors(addressSelectors) {
+function checkoutStructureWithAddressSelectors(addressSelectors, wiringSelectors = ['[data-next-checkout="form"]', "[os-checkout-payment]", "[data-next-cart-summary]"]) {
   const catalog = JSON.parse(readFileSync(new URL("../contracts/commerce-surface-catalog.json", import.meta.url), "utf8"));
   const contract = catalog.families["shop-single-step"].agentContract.qaStructure.checkout;
   // Synthetic rendered selector evidence: layout, form, payment and summary
   // are present in both checkouts; only the address markup differs.
   const present = new Set([
     ".checkout__layout", ".checkout__column--left", ".checkout__column--right",
-    '[data-next-checkout="form"]', "[os-checkout-payment]", "[data-next-cart-summary]",
+    ...wiringSelectors,
     ...addressSelectors,
   ]);
   // A rule with several selectors passes when any one of them is rendered,
@@ -1005,6 +1005,17 @@ test("checkout structure accepts address fields bound one by one, without the SD
     assert.equal(row.status, "pass", `${selector}: ${row.actual}`);
     assert.equal(row.actual, "8/8 structure check(s) passed");
   }
+});
+
+test("checkout structure passes a checkout written only in SDK 0.5 markup", () => {
+  // Bare data-next-checkout form, a plain submit button inside it, a
+  // cart.lines summary and data-next-field address inputs: no 0.4 marker.
+  const row = checkoutStructureWithAddressSelectors(
+    ['[data-next-field="line1"]'],
+    ['form[data-next-checkout=""]', '[data-next-checkout] button[type="submit"]', '[data-next-each="cart.lines"]'],
+  );
+  assert.equal(row.status, "pass", row.actual);
+  assert.equal(row.actual, "8/8 structure check(s) passed");
 });
 
 test("checkout structure rejects name and phone row markers with neither the SDK address block nor a bound address field", () => {
@@ -1084,6 +1095,7 @@ test("only the catalog's family shell selectors are relaxable; SDK wiring select
   ];
   const wiring = [
     '[data-next-checkout="form"]',
+    'form[data-next-checkout=""]',
     '[data-next-address="shipping"]',
     '[data-next-checkout-field="address1"]',
     '[data-next-checkout-field="line1"]',

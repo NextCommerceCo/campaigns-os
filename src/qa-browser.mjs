@@ -6697,11 +6697,19 @@ async function checkoutDisplayEvidence(browserPage) {
         sdkLines = null;
       }
     }
+    const unpairedLists = [];
     for (const list of lineLists) {
       const template = list.querySelector(":scope > template");
       const perLine = Math.max(1, template?.content?.children?.length || 1);
       const copies = Array.from(list.children).filter((child) => child.tagName.toLowerCase() !== "template");
       const paired = Array.isArray(sdkLines) && copies.length === sdkLines.length * perLine;
+      if (!paired && copies.length) {
+        unpairedLists.push({
+          rendered_nodes: copies.length,
+          nodes_per_line: perLine,
+          sdk_line_count: Array.isArray(sdkLines) ? sdkLines.length : null,
+        });
+      }
       for (let start = 0; start < copies.length; start += perLine) {
         const group = copies.slice(start, start + perLine);
         const own = group.map(idOf).find(Boolean) || null;
@@ -6771,6 +6779,7 @@ async function checkoutDisplayEvidence(browserPage) {
     return {
       summary_present: summaries.length > 0 || lineLists.length > 0,
       summary_rows: summaryRows.slice(0, 40),
+      ...(unpairedLists.length ? { cart_lines_unpaired: unpairedLists } : {}),
       selected_bundle_package_ids: [...new Set(selectedBundles)],
       // Uncapped, like selected_bundle_package_ids: every selected card's
       // items are reconciled.
@@ -6886,9 +6895,16 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   }
   const resolved = displayedPackageIds(display);
   if (!resolved.comparable) {
+    const unpaired = Array.isArray(display.cart_lines_unpaired) ? display.cart_lines_unpaired : [];
     return {
       comparable: false,
-      reason: display.summary_present
+      reason: unpaired.length
+        ? `SDK 0.5 data-next-each="cart.lines" summary could not be paired with the SDK's cart lines: ${unpaired.map((list) => (
+          list.sdk_line_count == null
+            ? `${list.rendered_nodes} rendered node(s), cart lines unreadable from next.query`
+            : `${list.rendered_nodes} rendered node(s) for ${list.sdk_line_count} cart line(s) at ${list.nodes_per_line} node(s) per line`
+        )).join("; ")}. Render only the line template's copies inside the list (put headers, footers and empty states outside it); 0.4 data-package-id markers do not apply to a 0.5 summary`
+        : display.summary_present
         ? (resolved.row_count
             ? `rendered order summary exposes a package id on only some of its ${resolved.row_count} row(s); per-row data-package-id is required to reconcile`
             : "rendered order summary contains no line rows to reconcile against")

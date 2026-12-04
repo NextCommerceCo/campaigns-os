@@ -7296,8 +7296,8 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.1+agent.4",
-      "changelog_sha256": "03cabe0caab6b724479928e290a6f5c4f2d954ee04ba75eb332db2ed526ccfd8",
-      "agent_impact": "qa run reads a Campaign Cart SDK 0.5 checkout written in 0.5 markup instead of skipping or failing it. browser-order-display-parity reconciles a data-next-each=\"cart.lines\" order summary: each rendered row takes its package from the cart line the SDK rendered it from, read with next.query('cart.lines'), and rows that do not pair one-to-one with the cart's lines stay not comparable. browser-commerce-structure counts a submit button inside the 0.5 [data-next-checkout] form as the checkout payment submit and a [data-next-each=\"cart.lines\"] list as the rendered order summary, beside [os-checkout-payment] and [data-next-cart-summary]; both remain SDK wiring, never relaxable. Do not add 0.4 summary or payment markers to a 0.5 checkout to clear these rows.",
+      "changelog_sha256": "c8bc5cc5c490ff31ca011b6616804d0196a032d04cd2c6f781022587c39827d6",
+      "agent_impact": "qa run reads a Campaign Cart SDK 0.5 checkout written in 0.5 markup instead of skipping or failing it. browser-order-display-parity reconciles a data-next-each=\"cart.lines\" order summary: each rendered row takes its package from the cart line the SDK rendered it from, read with next.query('cart.lines'), and rows that do not pair one-to-one with the cart's lines stay not comparable, with a reason naming the rendered node and cart line counts (verdict display evidence carries cart_lines_unpaired); keep headers, footers and empty states outside the list. browser-commerce-structure counts a bare form[data-next-checkout=\"\"] as the checkout form, a submit button inside the 0.5 [data-next-checkout] form as the checkout payment submit and a [data-next-each=\"cart.lines\"] list as the rendered order summary, beside [os-checkout-payment] and [data-next-cart-summary]; both remain SDK wiring, never relaxable. Do not add 0.4 summary or payment markers to a 0.5 checkout to clear these rows.",
       "compatibility": "compatible",
       "migration": "none",
       "changes": [
@@ -7305,10 +7305,10 @@
           "class": "named_surface",
           "path": "docs/qa-and-test-orders.md",
           "surface_entry": "docs/qa-and-test-orders.md",
-          "summary": "The checkout structure check's SDK wiring selectors include the SDK 0.5 submit button and data-next-each=\"cart.lines\" summary spellings."
+          "summary": "The checkout structure check's SDK wiring selectors include the SDK 0.5 bare checkout form, submit button and data-next-each=\"cart.lines\" summary spellings."
         }
       ],
-      "entry_sha256": "2a08a9f259394e86f3e8f53e544d34509089920e905f19f49baf4589411c7f1d"
+      "entry_sha256": "3b5a70404a8341dd7358aeefff4b4bb766abcf4f2cf0f0863f592c0e4f8c31bb"
     }
   ]
 }
