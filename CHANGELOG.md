@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.2] - 2026-12-04
+
+### Changed
+
+- `doctor` and `spec derive` prepare their live campaign read through one helper, `readBuiltCampaignForPacket`: the packet workspace, the built `_site/<route>/` check and the single read with the campaign body kept. Each command keeps its own `--no-live-refs` and applicability checks in its own order. No change in what is read or sent (#772).
+
 ## [1.72.2+agent.1] - 2026-12-04
 
 ### Changed

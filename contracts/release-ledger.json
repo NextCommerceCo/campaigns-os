@@ -7465,6 +7465,33 @@
         }
       ],
       "entry_sha256": "cf06e13c9baf81e0233699ed456508e3142a3d97465f3d30f2e24f73448c171f"
+    },
+    {
+      "id": "RL-0402",
+      "sequence": 385,
+      "date": "2026-12-04",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.2",
+      "changelog_sha256": "4e5e54d0ee25c847e754d6c0468c654925f878249b171429162615af606bf13f",
+      "agent_impact": "None in behaviour: doctor and spec derive make the same one read-only GET of {proxy-base}/api/campaign under the same conditions (packet mode, the packet's built _site/<route>/ exists, a public Campaigns API key resolves) and return the same results; --no-live-refs still records not_run with reason disabled and sends nothing. The preparation both commands repeated now lives in readBuiltCampaignForPacket in src/live-campaign-refs.mjs.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "cli_surface",
+          "path": "src/cli.mjs",
+          "surface_entry": null,
+          "summary": "readSpecDeriveLiveCampaign delegates its workspace resolution, built-route check and live read to the shared readBuiltCampaignForPacket, keeping its disabled-first guard."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/doctor/inspect.mjs",
+          "surface_entry": null,
+          "summary": "readDoctorLiveCampaign delegates the same preparation to readBuiltCampaignForPacket, keeping its applicability-first guard."
+        }
+      ],
+      "entry_sha256": "f6d67a46dd99b78bbf4292852edc408239b5315954bf07a3a21f43e15de04fd2"
     }
   ]
 }

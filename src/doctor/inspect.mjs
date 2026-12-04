@@ -13,9 +13,8 @@ import { annotateDoctorIssueCauses } from "../finding-cause.mjs";
 import { DOCTOR_SIDECAR_SCHEMA } from "../doctor-sidecar.mjs";
 import { recordQcResults } from "../qc-results.mjs";
 import { packetRuntimeRelPath, resolveCampaignWorkspace } from "../campaign-workspace.mjs";
-import { normalizePublicRouteSlug, specPublicRouteSlug } from "../route-identity.mjs";
-import { DEFAULT_PROXY_BASE } from "../spec-fetch.mjs";
-import { disabledLiveRead, liveRefsDisabled, readLiveCampaignForPacket } from "../live-campaign-refs.mjs";
+import { specPublicRouteSlug } from "../route-identity.mjs";
+import { disabledLiveRead, liveRefsDisabled, readBuiltCampaignForPacket } from "../live-campaign-refs.mjs";
 import { evaluateThemeGate } from "../theme-gate.mjs";
 import { findForbiddenPriceHides } from "../template-brand-contract.mjs";
 import { resolveBuiltSiteScope, synthesizeMinimalBuildPacket } from "../built-site-scope.mjs";
@@ -118,27 +117,11 @@ const DOCTOR_PRODUCER = "doctor";
 export async function readDoctorLiveCampaign(args, { fetchImpl = globalThis.fetch, env = process.env, warn = undefined } = {}) {
   if (((args.built || args.site) && !args.packet) || !isNonEmptyString(args.packet)) return undefined;
   if (liveRefsDisabled(args)) return disabledLiveRead();
-  let workspace;
-  try {
-    workspace = resolveCampaignWorkspace(resolve(args.packet), { followContextPointer: false });
-  } catch {
-    // An unreadable packet is doctor's own blocker; there is nothing to read for.
-    return undefined;
-  }
-  const slug = normalizePublicRouteSlug(workspace.packet?.campaign?.public_route_slug);
-  if (!workspace.targetRepo || !slug || !existsSync(join(workspace.targetRepo, "_site", slug))) return undefined;
-  return readLiveCampaignForPacket({
-    packet: workspace.packet,
-    packetPath: workspace.packetPath,
-    env,
-    fetchImpl,
-    proxyBase: optionalString(args["proxy-base"]) || DEFAULT_PROXY_BASE,
-    // The body lets doctor compare the Map's mirrored fields with the
-    // campaign (#764); only the counts and the differing fields' change rows
-    // reach its results, never the body itself.
-    includeCampaign: true,
-    ...(warn ? { warn } : {}),
-  });
+  // An unreadable packet is doctor's own blocker; there is nothing to read for.
+  // The body lets doctor compare the Map's mirrored fields with the campaign
+  // (#764); only the counts and the differing fields' change rows reach its
+  // results, never the body itself.
+  return readBuiltCampaignForPacket(args.packet, { proxyBase: optionalString(args["proxy-base"]), env, fetchImpl, warn });
 }
 
 export function doctorCommand(args, { runDoctor = doctorPacket, liveCampaign = undefined, qcStandIns = undefined } = {}) {

@@ -11,9 +11,11 @@ import {
   campaignDriftMessage,
   evaluateLiveCampaignRefs,
   extractRenderedRefs,
+  readBuiltCampaignForPacket,
   readLiveCampaign,
   readLiveCampaignForPacket,
 } from "./live-campaign-refs.mjs";
+import { readSpecDeriveLiveCampaign } from "./cli.mjs";
 
 const codes = (issues) => issues.map((issue) => issue.code);
 const PROXY_BASE = "https://proxy.example.test";
@@ -460,6 +462,38 @@ test("doctor's read: packet mode with built pages and a public key makes one GET
     // No built page under _site/<route>/: nothing to compare, nothing sent.
     rmSync(join(repo, "_site"), { recursive: true, force: true });
     assert.equal(await readDoctorLiveCampaign({ packet: packetPath, "proxy-base": PROXY_BASE }, { env: {}, fetchImpl: refuse }), undefined);
+  });
+});
+
+test("readBuiltCampaignForPacket: an unreadable packet or no built route sends nothing; a due read makes one GET and keeps the campaign body (#772)", async () => {
+  const refuse = () => assert.fail("no request is due");
+  assert.equal(await readBuiltCampaignForPacket(join(tmpdir(), "campaigns-os-no-such-packet.json"), { env: {}, fetchImpl: refuse }), undefined);
+  await withBuiltCampaign({ checkoutHtml: page('<input data-next-shipping-id="21">') }, async ({ repo, packetPath }) => {
+    const calls = [];
+    const live = await readBuiltCampaignForPacket(packetPath, { proxyBase: PROXY_BASE, env: {}, fetchImpl: jsonFetch(liveBody({ shipping: [20] }), { calls }) });
+    assert.equal(live.status, "read");
+    assert.ok(live.campaign, "the campaign body is kept for the caller");
+    assert.deepEqual(calls.map((call) => [call.url, call.init.method]), [[LIVE_URL, "GET"]]);
+    rmSync(join(repo, "_site"), { recursive: true, force: true });
+    assert.equal(await readBuiltCampaignForPacket(packetPath, { proxyBase: PROXY_BASE, env: {}, fetchImpl: refuse }), undefined);
+  });
+});
+
+test("doctor and spec derive keep their own guard order around the shared read: disabled vs no read due, and no request when disabled (#772)", async () => {
+  const refuse = () => assert.fail("no request when disabled");
+  const disabled = { "no-live-refs": true };
+  // No packet: doctor has nothing due before it checks disabled; derive checks disabled first.
+  assert.equal(await readDoctorLiveCampaign({ ...disabled }, { env: {}, fetchImpl: refuse }), undefined);
+  assert.equal((await readSpecDeriveLiveCampaign({ ...disabled }, { env: {}, fetchImpl: refuse }))?.reason_code, "disabled");
+  await withBuiltCampaign({ checkoutHtml: page('<input data-next-shipping-id="21">') }, async ({ packetPath }) => {
+    for (const read of [readDoctorLiveCampaign, readSpecDeriveLiveCampaign]) {
+      const result = await read({ packet: packetPath, ...disabled }, { env: {}, fetchImpl: refuse });
+      assert.deepEqual([result.status, result.reason_code], ["not_run", "disabled"]);
+    }
+    const calls = [];
+    const derived = await readSpecDeriveLiveCampaign({ packet: packetPath, "proxy-base": PROXY_BASE }, { env: {}, fetchImpl: jsonFetch(liveBody({ shipping: [20] }), { calls }) });
+    assert.equal(derived.status, "read");
+    assert.equal(calls.length, 1);
   });
 });
 

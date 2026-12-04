@@ -32,6 +32,11 @@ import { runWithDeadline } from "./deadline.mjs";
 import { assertSecureProxyBase } from "./remit.mjs";
 import { resolveCampaignsApiKeySource, describeCampaignKeyRejection } from "./campaigns-api-key.mjs";
 import { readJsonIfExists, resolveFromFile } from "./cli-helpers.mjs";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { resolveCampaignWorkspace } from "./campaign-workspace.mjs";
+import { normalizePublicRouteSlug } from "./route-identity.mjs";
+import { DEFAULT_PROXY_BASE } from "./spec-fetch.mjs";
 
 export const LIVE_CAMPAIGN_PATH = "/api/campaign";
 
@@ -365,6 +370,32 @@ function refusedEnvKeySource(packet, resolved) {
     ? resolved.origin === `env:${envName}`
     : !resolved.rejected || resolved.rejected.kind === "unsupported_env_name" || resolved.rejected.source === `env:${envName}`;
   return envInPlay ? envName : null;
+}
+
+// The live read doctor and spec derive each make for a built packet (#772):
+// the packet's workspace (context pointer not followed), then only when its
+// built _site/<route>/ exists, one readLiveCampaignForPacket call with the
+// campaign body kept. `undefined` means no read was due: the packet cannot be
+// read (the caller's own error) or nothing is built at its route. Callers keep
+// their own applicability and --no-live-refs checks, in their own order.
+export async function readBuiltCampaignForPacket(packetArg, { proxyBase = null, env = process.env, fetchImpl, warn } = {}) {
+  let workspace;
+  try {
+    workspace = resolveCampaignWorkspace(resolve(packetArg), { followContextPointer: false });
+  } catch {
+    return undefined;
+  }
+  const slug = normalizePublicRouteSlug(workspace.packet?.campaign?.public_route_slug);
+  if (!workspace.targetRepo || !slug || !existsSync(join(workspace.targetRepo, "_site", slug))) return undefined;
+  return readLiveCampaignForPacket({
+    packet: workspace.packet,
+    packetPath: workspace.packetPath,
+    env,
+    fetchImpl,
+    proxyBase: proxyBase || DEFAULT_PROXY_BASE,
+    includeCampaign: true,
+    ...(warn ? { warn } : {}),
+  });
 }
 
 // The packet-local CampaignSpec, read the way the key resolver reads it;
