@@ -22,10 +22,22 @@ let cached = null;
 
 export function demoCampaignKeys() {
   if (!cached) {
-    const contract = JSON.parse(readFileSync(DEMO_CAMPAIGN_KEYS_PATH, "utf8"));
-    cached = new Set((contract.keys || []).map((entry) => String(entry.key || "").trim()).filter(Boolean));
+    cached = parseDemoCampaignKeys(JSON.parse(readFileSync(DEMO_CAMPAIGN_KEYS_PATH, "utf8")));
   }
   return cached;
+}
+
+// The file is hand-edited, so a malformed edit fails loudly here instead of
+// quietly dropping a key and disarming the refusal.
+export function parseDemoCampaignKeys(contract) {
+  const where = "contracts/demo-campaign-keys.v0.json";
+  if (contract?.schema_version !== "demo-campaign-keys/v0") throw new Error(`${where}: schema_version must be "demo-campaign-keys/v0".`);
+  if (!Array.isArray(contract.keys) || contract.keys.length === 0) throw new Error(`${where}: keys must be a non-empty array.`);
+  return new Set(contract.keys.map((entry, index) => {
+    const key = typeof entry?.key === "string" ? entry.key.trim() : "";
+    if (!key) throw new Error(`${where}: keys[${index}] must be an object with a non-empty string key.`);
+    return key;
+  }));
 }
 
 export function isDemoCampaignKey(value) {

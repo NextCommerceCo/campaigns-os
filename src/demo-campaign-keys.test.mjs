@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { CAMPAIGN_IDENTITY_KINDS, evaluateCampaignIdentity } from "./campaign-identity.mjs";
-import { DEMO_CAMPAIGN_KEYS_PATH, demoCampaignKeys, isDemoCampaignKey } from "./demo-campaign-keys.mjs";
+import { DEMO_CAMPAIGN_KEYS_PATH, demoCampaignKeys, isDemoCampaignKey, parseDemoCampaignKeys } from "./demo-campaign-keys.mjs";
 import { validateCampaignIdentity } from "./doctor/checks.mjs";
 import { doctorPacket } from "./doctor/inspect.mjs";
-import { demoExpectedAssertion, sentDemoKey } from "./qa-binding-evidence.mjs";
+import { demoExpectedAssertion, expectedBinding, observeBinding, sentDemoKey, sentKeyAssertions } from "./qa-binding-evidence.mjs";
 import { __qaNodeTestHooks } from "./qa-node.mjs";
 
 const CONTRACT = JSON.parse(readFileSync(DEMO_CAMPAIGN_KEYS_PATH, "utf8"));
@@ -27,6 +27,20 @@ test("the contract lists both starter-template keys, and only those are demo key
   for (const key of DEMO_KEYS) assert.equal(isDemoCampaignKey(` ${key} `), true);
   assert.equal(isDemoCampaignKey(MERCHANT_KEY), false);
   assert.equal(isDemoCampaignKey(null), false);
+});
+
+test("a malformed contract fails loudly instead of dropping a key", () => {
+  const ok = { schema_version: "demo-campaign-keys/v0", keys: [{ key: "abc12345" }] };
+  assert.deepEqual([...parseDemoCampaignKeys(ok)], ["abc12345"]);
+  assert.throws(() => parseDemoCampaignKeys({ ...ok, keys: ["abc12345"] }), /keys\[0\] must be an object/);
+  assert.throws(() => parseDemoCampaignKeys({ ...ok, keys: { key: "abc12345" } }), /keys must be a non-empty array/);
+  assert.throws(() => parseDemoCampaignKeys({ ...ok, keys: [] }), /keys must be a non-empty array/);
+  assert.throws(() => parseDemoCampaignKeys({ ...ok, schema_version: "other" }), /schema_version/);
+});
+
+test("a demo key as the expected key never asks pages to adopt it", () => {
+  const gate = evaluateCampaignIdentity({ pages: [builtPage(MERCHANT_KEY)], refuseDemoKeys: true, expectedApiKey: { key: DEMO_KEYS[0], source: "packet.campaign.campaigns_api_key" } });
+  assert.equal(gate.status, "pass", JSON.stringify(gate.findings));
 });
 
 function builtPage(key) {
@@ -107,15 +121,39 @@ for (const [where, mutate, source] of [
 test("qa refuses a demo key named as the expected key, and one sent by the SDK", () => {
   assert.equal(demoExpectedAssertion({ value: MERCHANT_KEY }), null);
   assert.equal(demoExpectedAssertion({ value: null }), null);
-  const expected = demoExpectedAssertion({ value: DEMO_KEYS[0] });
+  const expected = demoExpectedAssertion({ value: DEMO_KEYS[0], source: "packet" });
   assert.equal(expected.severity, "blocker");
   assert.equal(expected.status, "fail");
   assert.equal(JSON.stringify(expected).includes(DEMO_KEYS[0]), false, "the key is not recorded");
+  assert.match(expected.actual, /^The campaign's key \(from the Build Packet\)/);
+  const fromEnv = demoExpectedAssertion(expectedBinding({ packet: { campaign: { api_key_source: "env:CAMPAIGNS_API_KEY" } } }, { CAMPAIGNS_API_KEY: DEMO_KEYS[1] }));
+  assert.match(fromEnv.actual, /^The campaign's key \(env:CAMPAIGNS_API_KEY\)/);
+  assert.equal(fromEnv.evidence.source, "env:CAMPAIGNS_API_KEY");
   assert.equal(sentDemoKey([MERCHANT_KEY]), false);
   assert.equal(sentDemoKey([MERCHANT_KEY, DEMO_KEYS[1]]), true);
 });
 
 const qaPage = { page_id: "checkout", page_type: "checkout", url: "https://fixture.example.test/checkout" };
+
+test("the browser pass emits demo-campaign-key-sent when the SDK sent a demo key", () => {
+  const rows = sentKeyAssertions(qaPage, [DEMO_KEYS[0]], { value: MERCHANT_KEY });
+  assert.deepEqual(rows.map((row) => [row.id, row.status, row.severity ?? null]), [
+    ["page-binding:checkout", "fail", "blocker"],
+    ["demo-campaign-key-sent:checkout", "fail", "blocker"],
+  ]);
+  assert.deepEqual(rows[1].evidence.source_kinds, ["sdk_request"]);
+  assert.equal(JSON.stringify(rows).includes(DEMO_KEYS[0]), false);
+  assert.deepEqual(sentKeyAssertions(qaPage, [MERCHANT_KEY], { value: MERCHANT_KEY }).map((row) => row.id), ["page-binding:checkout"]);
+});
+
+test("demo source kinds name only the source that declared the demo key", async () => {
+  const demoBound = [];
+  await observeBinding({
+    source: { ok: true, html: `<meta name="next-api-key" content="${MERCHANT_KEY}"><script>window.nextConfig = {apiKey: ${JSON.stringify(DEMO_KEYS[0])}};</script>` },
+    page: qaPage, expected: { value: MERCHANT_KEY }, scriptLoader: async () => ({ ok: false }), demoBound,
+  });
+  assert.deepEqual(demoBound, ["inline"]);
+});
 
 for (const demoKey of DEMO_KEYS) {
   test(`qa page checks block a served page bound to ${demoKey.slice(0, 6)}…`, async () => {

@@ -335,7 +335,9 @@ export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey =
     break; // one finding per kind names the first pair; the rest follow from the same edit
   }
   const wrongKeys = new Map();
-  if (expectedApiKey?.key) {
+  // A demo key as the expected key is refused on its own (campaign.api_key_demo);
+  // comparing pages against it would tell the operator to copy it into them.
+  if (expectedApiKey?.key && !isDemoCampaignKey(expectedApiKey.key)) {
     for (const observation of keyObservations) {
       if (observation.value === expectedApiKey.key) continue;
       if (!wrongKeys.has(observation.value)) wrongKeys.set(observation.value, new Map());

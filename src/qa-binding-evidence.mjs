@@ -1,7 +1,7 @@
 import { parse as parseHtml } from 'parse5';
 import { parse as parseJs } from 'acorn';
 import { createPageSourceLoader, resolveCommercialApiKey } from './qa-commercial-parity.mjs';
-import { DEMO_CAMPAIGN_KEY_FIX, demoBoundPageMessage, isDemoCampaignKey } from './demo-campaign-keys.mjs';
+import { demoBoundPageMessage, isDemoCampaignKey } from './demo-campaign-keys.mjs';
 import { HTML_NAMESPACE, baseInEffect, documentBases, endsUnclosed, frozenBaseUrl, parseFailureDiagnostic, scriptKind } from './built-script-syntax.mjs';
 
 export const BINDING_SCHEMA = 'campaigns-os-page-binding/v0';
@@ -15,9 +15,9 @@ export function expectedBinding(resolved, env = process.env) {
   const spec = resolved.rawSpec || resolved.spec || {};
   const values = [resolved.packet?.campaign?.campaigns_api_key, resolved.packet?.campaign?.api_key,
     spec.campaign?.campaigns_api_key, spec.campaigns_api_key, spec.campaign?.api_key].filter(str);
-  const selected = resolveCommercialApiKey(resolved, env).value;
+  const { value: selected, source } = resolveCommercialApiKey(resolved, env);
   if (selected) values.push(selected);
-  return { value: selected, conflict: new Set(values).size > 1 };
+  return { value: selected, source: source || null, conflict: new Set(values).size > 1 };
 }
 
 // Auth-free, no redirects, no nested imports/crawl. Reuses the canonical
@@ -116,13 +116,17 @@ export async function observeBinding({ source, page, expected, scriptLoader, par
     } catch { return result('unknown', 'page_unavailable'); }
   }
   const values = [];
+  // The source kinds whose declared value is a demo key, kept per value so an
+  // operator is sent only to the source to repair.
+  const demoKinds = new Set();
+  const declare = (value, kind) => { values.push(value); if (isDemoCampaignKey(value)) demoKinds.add(kind); };
   const scripts = [];
   let dynamic = false;
   let bases = [];
   const walk = node => {
     const attrs = Object.fromEntries((node.attrs || []).map(a => [a.name, a.value]));
     if (node.tagName === 'base' || Object.entries(attrs).some(([name, value]) => /^on/i.test(name) || /^\s*javascript:/i.test(value))) dynamic = true;
-    if (node.tagName === 'meta' && attrs.name === 'next-api-key') { values.push(attrs.content ?? ''); kinds.add('meta'); }
+    if (node.tagName === 'meta' && attrs.name === 'next-api-key') { declare(attrs.content ?? '', 'meta'); kinds.add('meta'); }
     // Each script keeps the <base href> in effect when the parser prepares it
     // at its end tag (see baseInEffect; #502).
     // Only an HTML-namespace <script> loads `src`. An SVG script runs from
@@ -167,7 +171,7 @@ export async function observeBinding({ source, page, expected, scriptLoader, par
     // (the verdict schema's source kinds are a closed set).
     if (attrs.src && SDK.test(scriptRef(attrs.src, script.base) ?? attrs.src)) {
       const campaign = typeof attrs['data-campaign'] === 'string' ? attrs['data-campaign'].trim() : '';
-      if (campaign) { values.push(campaign); kinds.add('meta'); }
+      if (campaign) { declare(campaign, 'meta'); kinds.add('meta'); }
       continue;
     }
     if (classicNomodule) { dynamic = true; continue; }
@@ -188,10 +192,10 @@ export async function observeBinding({ source, page, expected, scriptLoader, par
       if (Array.isArray(parseFailures)) parseFailures.push({ source_kind: kind, script: attrs.src ? scriptPath(scriptRef(attrs.src, script.base) ?? attrs.src, pageUrl) : null, ...found.unparsable });
       continue;
     }
-    if (found.values.length) { kinds.add(kind); values.push(...found.values); }
+    if (found.values.length) { kinds.add(kind); for (const value of found.values) declare(value, kind); }
     if (found.dynamic || 'async' in attrs || scriptType === 'module') dynamic = true;
   }
-  if (Array.isArray(demoBound) && values.some(isDemoCampaignKey)) demoBound.push(...[...kinds].sort());
+  if (Array.isArray(demoBound) && demoKinds.size) demoBound.push(...[...demoKinds].sort());
   if (new Set(values).size > 1) return result('unknown', 'conflicting_declarations');
   if (expected?.conflict) return result('unknown', 'conflicting_expected');
   if (!expected?.value) return result('unknown', 'expected_unavailable');
@@ -253,14 +257,25 @@ export function demoBoundAssertion(page, observation, sourceKinds = []) {
 
 // The packet or spec names a demo key as the campaign's key: every row of the
 // run would describe NEXT's demo campaign under the merchant's name.
+const EXPECTED_SOURCE_NAMES = { packet: 'from the Build Packet', spec: 'from the CampaignSpec' };
 export function demoExpectedAssertion(expected) {
   if (!expected?.value || !isDemoCampaignKey(expected.value)) return null;
   return { id: 'demo-campaign-key:expected', family: 'api-metadata', page: 'campaign', status: 'fail', severity: 'blocker',
     expected: 'the merchant campaign\'s own key in the packet or CampaignSpec',
-    actual: `The packet or CampaignSpec names a starter-template demo campaign key as the campaign's key, so this run would test NEXT's demo campaign, not the merchant's. ${DEMO_CAMPAIGN_KEY_FIX}`,
-    evidence: { observation: 'expected_credential', contract: 'contracts/demo-campaign-keys.v0.json' } };
+    actual: `The campaign's key (${EXPECTED_SOURCE_NAMES[expected.source] || expected.source || 'its declared source'}) is a starter-template demo campaign key, so this run would test NEXT's demo campaign, not the merchant's. Put the merchant campaign's own key there.`,
+    evidence: { observation: 'expected_credential', source: expected.source || null, contract: 'contracts/demo-campaign-keys.v0.json' } };
 }
 
 export function sentDemoKey(sentKeys) {
   return Array.isArray(sentKeys) && sentKeys.some(isDemoCampaignKey);
+}
+
+// The rows the browser pass adds for the keys a page's SDK requests carried:
+// the page-binding comparison, and the demo-key blocker when one was a demo key.
+export function sentKeyAssertions(page, sentKeys, expected) {
+  const rows = [];
+  const sent = sentBinding(sentKeys, expected);
+  if (sent) rows.push(bindingAssertion(page, sent));
+  if (sentDemoKey(sentKeys)) rows.push(demoBoundAssertion(page, 'sdk_request', ['sdk_request']));
+  return rows;
 }

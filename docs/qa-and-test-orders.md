@@ -2626,8 +2626,9 @@ A page bound to a starter-template demo campaign key (listed in
 QA adds a `demo-campaign-key:<page_id>` blocker when the page declares one, and
 `demo-campaign-key-sent:<page_id>` when the browser pass sees the SDK send one.
 A packet or CampaignSpec that names a demo key as the expected key adds a
-campaign-level `demo-campaign-key:expected` blocker. None of these record the
-key, and each says to bind the merchant's campaign with `npm run config`.
+campaign-level `demo-campaign-key:expected` blocker that names where the key
+came from (packet, CampaignSpec or env source). None of these record the key.
+The page rows say to bind the merchant's campaign with `npm run config`.
 
 External executable scripts other than the recognized jsDelivr Campaign Cart
 loader or index are inspected only on the page's origin. Three Campaign Cart
