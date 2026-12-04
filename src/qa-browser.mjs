@@ -6686,26 +6686,26 @@ async function checkoutDisplayEvidence(browserPage) {
     // own model reports. When the copies do not divide into exactly one group
     // per line, no row gets an id and the summary reads as not comparable.
     const lineLists = Array.from(document.querySelectorAll('[data-next-each="cart.lines"]'));
-    let cartLines = null;
+    let sdkLines = null;
     if (lineLists.length) {
       try {
         const sdk = window.next;
-        cartLines = typeof sdk?.query === "function"
+        sdkLines = typeof sdk?.query === "function"
           ? await sdk.query("cart.lines")
           : sdk?.snapshot?.()?.cart?.lines ?? null;
       } catch {
-        cartLines = null;
+        sdkLines = null;
       }
     }
     for (const list of lineLists) {
       const template = list.querySelector(":scope > template");
       const perLine = Math.max(1, template?.content?.children?.length || 1);
       const copies = Array.from(list.children).filter((child) => child.tagName.toLowerCase() !== "template");
-      const paired = Array.isArray(cartLines) && copies.length === cartLines.length * perLine;
+      const paired = Array.isArray(sdkLines) && copies.length === sdkLines.length * perLine;
       for (let start = 0; start < copies.length; start += perLine) {
         const group = copies.slice(start, start + perLine);
         const own = group.map(idOf).find(Boolean) || null;
-        const line = paired ? cartLines[start / perLine] : null;
+        const line = paired ? sdkLines[start / perLine] : null;
         const modelId = line?.package_id ?? line?.packageId;
         summaryRows.push({
           package_id: own || (modelId == null || modelId === "" ? null : String(modelId)),
