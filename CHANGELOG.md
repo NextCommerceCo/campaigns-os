@@ -8,6 +8,13 @@ Notable supported-surface changes are recorded here.
 
 - `spec derive` results carry `record_spec_required`: `true` when the planned or applied change leaves the derived spec to bind with `record spec` (a field changed and the Assembly Report was loaded). `after-edit --yes` reads this field, not the wording of `next`, to decide whether to run `record spec`, so a change to that recommendation text can no longer change whether the spec is bound (#771).
 
+## [1.72.1+agent.4] - 2026-12-04
+
+### Fixed
+
+- QA's order-display check reads a Campaign Cart SDK 0.5 order summary written as `data-next-each="cart.lines"` instead of skipping it: each rendered row takes its package from the cart line the SDK rendered it from (`next.query('cart.lines')`), so a charged line the summary never showed is caught. Rows that do not pair one-to-one with the cart's lines stay not comparable, with a reason that names the rendered and cart line counts (#818).
+- QA's checkout structure check accepts the SDK 0.5 spellings of its checkout-form, payment-submit and order-summary rules: a bare `form[data-next-checkout=""]`, a submit button inside the `[data-next-checkout]` form, and a `data-next-each="cart.lines"` list. A 0.5-markup checkout no longer fails them for lacking `[data-next-checkout="form"]`, `[os-checkout-payment]` and `[data-next-cart-summary]`.
+
 ## [1.72.1+agent.3] - 2026-12-04
 
 ### Fixed
