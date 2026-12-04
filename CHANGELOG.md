@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.3] - 2026-12-04
+
+### Changed
+
+- The quickstart states the setup order: the store's payment gateway group, then the campaign, then the Map. A Map is saved only once its campaign has packages, so a funnel plan agreed before payments are set up lives in the campaign brief until then (#712).
+
 ## [1.72.2+agent.2] - 2026-12-04
 
 ### Changed
