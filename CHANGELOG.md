@@ -7,6 +7,7 @@ Notable supported-surface changes are recorded here.
 ### Fixed
 
 - QA's order-display check reads a Campaign Cart SDK 0.5 order summary written as `data-next-each="cart.lines"` instead of skipping it: each rendered row takes its package from the cart line the SDK rendered it from (`next.query('cart.lines')`), so a charged line the summary never showed is caught. Rows that do not pair one-to-one with the cart's lines stay not comparable (#818).
+- QA's checkout structure check accepts the SDK 0.5 spellings of its payment-submit and order-summary rules: a submit button inside the `[data-next-checkout]` form, and a `data-next-each="cart.lines"` list. A 0.5-markup checkout no longer fails them for lacking `[os-checkout-payment]` and `[data-next-cart-summary]`.
 
 ## [1.72.1+agent.3] - 2026-12-04
 

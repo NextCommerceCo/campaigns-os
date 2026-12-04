@@ -1089,7 +1089,9 @@ test("only the catalog's family shell selectors are relaxable; SDK wiring select
     '[data-next-checkout-field="line1"]',
     '[data-next-field="line1"]',
     "[os-checkout-payment]",
+    '[data-next-checkout] button[type="submit"]',
     "[data-next-cart-summary]",
+    '[data-next-each="cart.lines"]',
     "[data-next-bundle-slots-for]",
   ];
   const seen = new Set();

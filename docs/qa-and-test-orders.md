@@ -729,8 +729,10 @@ is chosen still counts); and a cart-summary total
 `[data-next-cart-summary] .order-totals__value--total`) is visible with text.
 If any behaviour check fails, or no checkout form is found, the row stays
 `fail`. Any other missing selector is always `fail`: the SDK selectors
-(`[data-next-checkout="form"]`, the address rule above, `[os-checkout-payment]`,
-`[data-next-cart-summary]`, `[data-next-bundle-slots-for]`) and any class the
+(`[data-next-checkout="form"]`, the address rule above, `[os-checkout-payment]`
+or a submit button inside the SDK 0.5 `[data-next-checkout]` form,
+`[data-next-cart-summary]` or the SDK 0.5 `[data-next-each="cart.lines"]`
+list, `[data-next-bundle-slots-for]`) and any class the
 list does not name, such as a hosted payment field class. `evidence.behaviour` records
 the three checks and each `evidence.checks[]` entry carries `kind`
 (`family_shell` or `sdk_wiring`).
