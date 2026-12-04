@@ -1274,6 +1274,31 @@ test("spec derive writes the spec alone: the sidecars keep the spec identity the
   }
 });
 
+test("record_spec_required is true for a changed derive with a loaded report, in preview and write, and false when unchanged or the report is not loaded (#771)", () => {
+  const { dir, packetPath } = fixture();
+  const missing = fixture();
+  try {
+    const preview = specDeriveCommand({ _: ["spec", "derive"], packet: packetPath, "dry-run": true });
+    assert.ok(preview.changes.length, "setup: the fixture has fields to derive");
+    assert.equal(preview.written, false);
+    assert.equal(preview.record_spec_required, true, "a preview of a change still owes record spec");
+    const written = specDeriveCommand({ _: ["spec", "derive"], packet: packetPath });
+    assert.equal(written.written, true);
+    assert.equal(written.record_spec_required, true);
+    const unchanged = specDeriveCommand({ _: ["spec", "derive"], packet: packetPath });
+    assert.equal(unchanged.changes.length, 0);
+    assert.equal(unchanged.record_spec_required, false);
+    // A report path that loads nothing is not a loaded report.
+    const unloaded = specDeriveCommand({ _: ["spec", "derive"], packet: missing.packetPath, report: join(missing.dir, "nope.json"), "dry-run": true });
+    assert.ok(unloaded.changes.length, "setup: the change is still planned");
+    assert.equal(unloaded.record_spec_required, false);
+    assert.doesNotMatch(unloaded.next, /record spec/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(missing.dir, { recursive: true, force: true });
+  }
+});
+
 test("spec derive survives a malformed Build Context after the write and still stamps the doctor sidecar", () => {
   const { dir, packetPath, targetRepo } = fixture();
   try {

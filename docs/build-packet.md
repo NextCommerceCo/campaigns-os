@@ -761,7 +761,12 @@ Build Context's `spec.hash` / `spec.material_hash` and the Assembly Report's
 bound to, so every build, Polish and QA record made against the earlier
 content reads owed again. Run `record spec` after it (the result's `next`
 names it) to bind the derived spec; QA's verdict and `bundle check` correlate
-against the bound material hash. A derived route change, or a page added or
+against the bound material hash. The result's `record_spec_required` is `true`
+exactly when the planned or applied change leaves the spec to bind this way
+(a field changed and the Assembly Report was loaded), in a dry run or after a
+failed write too; it does not say a write succeeded, grant a write, or name
+the command to run next. `after-edit` reads this field, not the `next` text,
+to decide whether to run `record spec`. A derived route change, or a page added or
 removed, also warns `spec.derive.projection_stale`: the packet's page-kit
 projection (`source_html.pages[].page_kit`) and the Build Context page map
 describe the old pages, and `record spec` re-projects them (see

@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.1+agent.5] - 2026-12-04
+
+### Changed
+
+- `spec derive` results carry `record_spec_required`: `true` when the planned or applied change leaves the derived spec to bind with `record spec` (a field changed and the Assembly Report was loaded). `after-edit --yes` reads this field, not the wording of `next`, to decide whether to run `record spec`, so a change to that recommendation text can no longer change whether the spec is bound (#771).
+
 ## [1.72.1+agent.3] - 2026-12-04
 
 ### Fixed
