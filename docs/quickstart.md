@@ -178,6 +178,15 @@ You need:
 - A target `next-campaign-page-kit` repo or local directory.
 - A starter template family decision, usually `olympus` unless `demeter` or `shop-single-step` better matches the campaign shape.
 
+Set these up in order: the store's payment gateway group, then the campaign,
+then the Map. Creating a campaign needs a payment gateway group on the store,
+and a Map can't be saved until its campaign has packages: Map Builder lists
+only the connected campaign's packages, an upsell page needs at least one
+(`UpsellHasPackages`), and a Map with validator errors is not saved. To agree a
+funnel plan before the store's payments are set up, write it in the campaign
+brief, and build the Map once the campaign exists. A Map cannot hold planned
+packages that have no package id yet.
+
 If the checkout should have an exit-intent offer or typed promo-code box,
 configure it in Campaign Map Builder before export, or declare it in the local
 spec using verified campaign Offer values, so the checkout page carries
