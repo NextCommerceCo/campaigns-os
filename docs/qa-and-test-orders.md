@@ -2621,6 +2621,15 @@ ASCII whitespace and compared case-insensitively as the browser does; classic
 `nomodule` and is parsed), and script srcs resolve against the page's first `<base href>`. Doctor runs the same parse over the built output before deploy; see
 `built_output.script_syntax` in [the Build Packet doc](build-packet.md).
 
+A page bound to a starter-template demo campaign key (listed in
+`contracts/demo-campaign-keys.v0.json`) runs against NEXT's demo campaign, so
+QA adds a `demo-campaign-key:<page_id>` blocker when the page declares one, and
+`demo-campaign-key-sent:<page_id>` when the browser pass sees the SDK send one.
+A packet or CampaignSpec that names a demo key as the expected key adds a
+campaign-level `demo-campaign-key:expected` blocker that names where the key
+came from (packet, CampaignSpec or env source). None of these record the key.
+The page rows say to bind the merchant's campaign with `npm run config`.
+
 External executable scripts other than the recognized jsDelivr Campaign Cart
 loader or index are inspected only on the page's origin. Three Campaign Cart
 paths count as the SDK and are never fetched: `dist/loader.js` (the one the

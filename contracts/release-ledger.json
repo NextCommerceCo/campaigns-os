@@ -7492,6 +7492,39 @@
         }
       ],
       "entry_sha256": "f6d67a46dd99b78bbf4292852edc408239b5315954bf07a3a21f43e15de04fd2"
+    },
+    {
+      "id": "RL-0403",
+      "sequence": 386,
+      "date": "2026-12-04",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.4",
+      "changelog_sha256": "3c591d2932d3b6786a589fe3d905e14aa98b406e0c4dbe19d398be7305f16a68",
+      "agent_impact": "Packet-mode doctor and qa run now block a campaign whose pages bind a starter-template demo campaign key (contracts/demo-campaign-keys.v0.json), or whose packet or CampaignSpec names one as the campaign's key. Bind the merchant's campaign with npm run config and rebuild before treating doctor or QA as proof. doctor --built on a raw family render is unchanged.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "cli_surface",
+          "path": "src/doctor/checks.mjs",
+          "surface_entry": null,
+          "summary": "The packet-path campaign identity gate refuses a built page bound to a demo key (built_output.campaign_identity.demo_key_bound), and a packet or spec key that is a demo key is the blocker campaign.api_key_demo."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "Documents demo_key_bound on the packet path, campaign.api_key_demo, and why doctor --built does not refuse a raw family render."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/qa-and-test-orders.md",
+          "surface_entry": "docs/qa-and-test-orders.md",
+          "summary": "Documents the demo-campaign-key:<page_id>, demo-campaign-key-sent:<page_id> and demo-campaign-key:expected QA blockers."
+        }
+      ],
+      "entry_sha256": "365d7b44bccc71d94e000c49914dcece92125ca6e3ab0e507b6d347ed2aaec42"
     }
   ]
 }

@@ -43,12 +43,15 @@
 // hand them in. Nothing here touches the filesystem, so the packet doctor path
 // and the built-site-only path (`doctor --built`) drive the same evaluator.
 
+import { DEMO_CAMPAIGN_KEY_FIX, demoBoundPageMessage, isDemoCampaignKey } from "./demo-campaign-keys.mjs";
+
 export const CAMPAIGN_IDENTITY = "built_output.campaign_identity";
 
 // Finding kinds, each with its own issue code under the gate id.
 export const CAMPAIGN_IDENTITY_KINDS = Object.freeze({
   api_key_drift: `${CAMPAIGN_IDENTITY}.api_key_drift`,
   api_key_mismatch: `${CAMPAIGN_IDENTITY}.api_key_mismatch`,
+  demo_key_bound: `${CAMPAIGN_IDENTITY}.demo_key_bound`,
   funnel_drift: `${CAMPAIGN_IDENTITY}.funnel_drift`,
   funnel_missing: `${CAMPAIGN_IDENTITY}.funnel_missing`,
   attribution_drift: `${CAMPAIGN_IDENTITY}.attribution_drift`,
@@ -289,7 +292,7 @@ function gateBase(subject) {
  *   file?: string|null, content: string, spec_page?: boolean,
  *   scripts?: Array<{ src: string, file?: string|null, content: string }> }> }} input
  */
-export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey = null } = {}) {
+export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey = null, refuseDemoKeys = false } = {}) {
   const all = Array.isArray(pages) ? pages : [];
   const skipped = all
     .filter((page) => isParkedPage(page.route ?? page.file ?? page.page_id))
@@ -332,7 +335,9 @@ export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey =
     break; // one finding per kind names the first pair; the rest follow from the same edit
   }
   const wrongKeys = new Map();
-  if (expectedApiKey?.key) {
+  // A demo key as the expected key is refused on its own (campaign.api_key_demo);
+  // comparing pages against it would tell the operator to copy it into them.
+  if (expectedApiKey?.key && !isDemoCampaignKey(expectedApiKey.key)) {
     for (const observation of keyObservations) {
       if (observation.value === expectedApiKey.key) continue;
       if (!wrongKeys.has(observation.value)) wrongKeys.set(observation.value, new Map());
@@ -342,9 +347,30 @@ export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey =
       sources.get(sourceId).pages.add(observation.page_file);
     }
   }
+  // A page bound to a starter-template demo key runs against NEXT's demo
+  // campaign (#701). Only the packet path refuses it: a raw family render
+  // (`doctor --built`) carries the demo key on purpose. When every wrong key
+  // is a demo key, this finding is the whole story and the mismatch below is
+  // not repeated.
+  const demoObservations = refuseDemoKeys ? keyObservations.filter((observation) => isDemoCampaignKey(observation.value)) : [];
+  if (demoObservations.length) {
+    const files = [...new Set(demoObservations.map((observation) => observation.where))];
+    const first = demoObservations[0];
+    const named = files.length > 2 ? `${files.slice(0, -1).join(", ")}, and ${files.at(-1)}` : files.join(" and ");
+    const message = demoBoundPageMessage(named);
+    findings.push({
+      kind: "demo_key_bound",
+      code: CAMPAIGN_IDENTITY_KINDS.demo_key_bound,
+      a: { page_id: null, file: "contracts/demo-campaign-keys.v0.json", value: first.value },
+      b: { page_id: first.page_id, file: first.where, source: first.source, value: first.value },
+      evidence: message.slice(0, message.indexOf(". ") + 1),
+      message,
+    });
+    for (const value of new Set(demoObservations.map((observation) => observation.value))) wrongKeys.delete(value);
+  }
   const wrongSourceFiles = [...new Set([...wrongKeys.values()].flatMap((sources) => [...sources.values()].map((source) => source.file)))];
   if (wrongKeys.size) {
-    const firstWrong = keyObservations.find((observation) => observation.value !== expectedApiKey.key);
+    const firstWrong = keyObservations.find((observation) => wrongKeys.has(observation.value));
     const wrongDetails = [...wrongKeys].map(([value, sources]) =>
       `${[...sources.values()].map(({ file, source, pages }) => `${file} (${source}; used by ${[...pages].join(", ")})`).join(" and ")} has ${quote(value)}`,
     ).join("; ");
@@ -479,7 +505,9 @@ export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey =
         command: null,
         description: findings.map((finding) => finding.kind === "api_key_mismatch"
           ? `Replace the built key in ${wrongSourceFiles.join(", ")} with the campaign's key, then rebuild.`
-          : `Make every page name the same campaign: ${finding.b?.file || finding.a.file} (${finding.kind.replace(/_/g, " ")}).`).join(" "),
+          : finding.kind === "demo_key_bound"
+            ? DEMO_CAMPAIGN_KEY_FIX
+            : `Make every page name the same campaign: ${finding.b?.file || finding.a.file} (${finding.kind.replace(/_/g, " ")}).`).join(" "),
       },
     ],
   };

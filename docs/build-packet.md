@@ -1020,7 +1020,17 @@ intended) when:
   the platform fills the campaign name when the tag is absent);
 - a `setAttribution({ funnel })` string disagrees with the `next-funnel` of the
   page that calls it, or with the campaign's tag when that page has none
-  (`…attribution_drift`).
+  (`…attribution_drift`);
+- on the packet path only, any page binds a starter-template demo campaign key
+  (`…demo_key_bound`). The keys are listed in
+  `contracts/demo-campaign-keys.v0.json`. A page bound to one runs against
+  NEXT's demo campaign, so nothing doctor or QA sees on it is about the
+  merchant's. Bind the merchant's campaign with `npm run config`, then rebuild.
+  `doctor --built` on a raw family render does not refuse it, because the
+  starter renders carry the demo key on purpose.
+
+A packet or packet-local CampaignSpec that names a demo key as the campaign's
+key is its own blocker, `campaign.api_key_demo`, naming the field.
 
 One error per finding; each names the two files and the two values, so the
 repair is a one-line edit. Every built HTML file under `_site/<slug>/` is

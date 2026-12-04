@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.4] - 2026-12-04
+
+### Changed
+
+- Packet-mode `doctor` and `qa run` refuse pages bound to a starter-template demo campaign key, listed in the new `contracts/demo-campaign-keys.v0.json`. Such a page runs against NEXT's demo campaign, so nothing checked on it is proof about the merchant's. Doctor blocks with `built_output.campaign_identity.demo_key_bound`, and with `campaign.api_key_demo` when the packet or CampaignSpec names a demo key as the campaign's key. QA blocks with `demo-campaign-key:<page_id>` (the page declares one), `demo-campaign-key-sent:<page_id>` (the SDK sent one) and `demo-campaign-key:expected`. `doctor --built` on a raw family render does not refuse it, so the certified-family checks are unchanged (#701).
+
 ## [1.72.2+agent.3] - 2026-12-04
 
 ### Changed
