@@ -6637,7 +6637,7 @@ function checkoutTotalSelectors() {
 }
 
 async function checkoutDisplayEvidence(browserPage) {
-  return browserPage.evaluate((totalSelectors) => {
+  return browserPage.evaluate(async (totalSelectors) => {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
     const ID_ATTRIBUTES = ["data-package-id", "data-next-package-id", "data-next-bundle-id"];
     const readId = (element) => {
@@ -6679,6 +6679,40 @@ async function checkoutDisplayEvidence(browserPage) {
       package_id: idOf(row),
       text: clean(row.textContent).slice(0, 160),
     }));
+
+    // SDK 0.5 lists the cart as `data-next-each="cart.lines"`: one copy of the
+    // row <template> per cart line, in the cart's order, with no package id
+    // on the copy. Copy i is line i, so its package is the i-th line the SDK's
+    // own model reports. When the copies do not divide into exactly one group
+    // per line, no row gets an id and the summary reads as not comparable.
+    const lineLists = Array.from(document.querySelectorAll('[data-next-each="cart.lines"]'));
+    let cartLines = null;
+    if (lineLists.length) {
+      try {
+        const sdk = window.next;
+        cartLines = typeof sdk?.query === "function"
+          ? await sdk.query("cart.lines")
+          : sdk?.snapshot?.()?.cart?.lines ?? null;
+      } catch {
+        cartLines = null;
+      }
+    }
+    for (const list of lineLists) {
+      const template = list.querySelector(":scope > template");
+      const perLine = Math.max(1, template?.content?.children?.length || 1);
+      const copies = Array.from(list.children).filter((child) => child.tagName.toLowerCase() !== "template");
+      const paired = Array.isArray(cartLines) && copies.length === cartLines.length * perLine;
+      for (let start = 0; start < copies.length; start += perLine) {
+        const group = copies.slice(start, start + perLine);
+        const own = group.map(idOf).find(Boolean) || null;
+        const line = paired ? cartLines[start / perLine] : null;
+        const modelId = line?.package_id ?? line?.packageId;
+        summaryRows.push({
+          package_id: own || (modelId == null || modelId === "" ? null : String(modelId)),
+          text: clean(group.map((node) => node.textContent).join(" ")).slice(0, 160),
+        });
+      }
+    }
 
     // A bundle card's packages are the ones its data-next-bundle-items
     // declares, at the per-package quantity the SDK puts in the cart. Its
@@ -6735,7 +6769,7 @@ async function checkoutDisplayEvidence(browserPage) {
 
     const totalNode = document.querySelector(totalSelectors.join(","));
     return {
-      summary_present: summaries.length > 0,
+      summary_present: summaries.length > 0 || lineLists.length > 0,
       summary_rows: summaryRows.slice(0, 40),
       selected_bundle_package_ids: [...new Set(selectedBundles)],
       // Uncapped, like selected_bundle_package_ids: every selected card's
@@ -6858,7 +6892,7 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
         ? (resolved.row_count
             ? `rendered order summary exposes a package id on only some of its ${resolved.row_count} row(s); per-row data-package-id is required to reconcile`
             : "rendered order summary contains no line rows to reconcile against")
-        : "checkout renders no [data-next-cart-summary] order summary to reconcile against",
+        : 'checkout renders no [data-next-cart-summary] or data-next-each="cart.lines" order summary to reconcile against',
       row_count: resolved.row_count,
       discount_rows: display.discount_rows || [],
     };

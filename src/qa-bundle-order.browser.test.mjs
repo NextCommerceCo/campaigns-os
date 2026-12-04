@@ -440,3 +440,58 @@ browserTest("--test-order tiers with --cart 1:1,2:1: every tier orders its own c
   assert.equal(parity.length, 3);
   for (const row of parity) assert.equal(row.status, "pass", `${row.id}: ${row.actual}`);
 });
+
+// SDK 0.5 renders the summary as data-next-each="cart.lines": the <template>
+// stays in place and each line's copy follows it, with no package id on the
+// copy. The page below is that rendered state, with `next.query` answering
+// the cart's lines the way 0.5.2 does.
+async function cartLinesDisplay(lines, copies, templateBody = '<div class="line"><span data-next-query="product_title"></span></div>') {
+  const { checkoutDisplayEvidence } = __qaBrowserTestHooks;
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<main>
+      <div data-next-each="cart.lines"><template>${templateBody}</template>${copies.join("")}</div>
+      <p>Total <span data-next-query="cart.total">$139.00</span></p>
+    </main>
+    <script>window.next = { query: async (path) => (path === "cart.lines" ? ${JSON.stringify(lines)} : null) };</script>`);
+    return await checkoutDisplayEvidence(page);
+  } finally {
+    await browser.close();
+  }
+}
+
+browserTest("an SDK 0.5 cart.lines summary takes each row's package from the cart line it renders", async () => {
+  const { reconcileOrderAgainstDisplay } = __qaBrowserTestHooks;
+  const display = await cartLinesDisplay(
+    [{ package_id: 3, quantity: 2 }, { package_id: 2, quantity: 1 }],
+    ['<div class="line">Purifier</div>', '<div class="line">Filter</div>'],
+  );
+  assert.equal(display.summary_present, true);
+  assert.deepEqual(display.summary_rows, [{ package_id: "3", text: "Purifier" }, { package_id: "2", text: "Filter" }]);
+
+  const events = { responses: [{ body: { packages: [{ ref_id: 3, qty: 2, product_sku: "DEMO-3" }, { ref_id: 2, qty: 1, product_sku: "DEMO-2" }, { ref_id: 9, qty: 1, product_sku: "DEMO-9" }] } }] };
+  const lines = [{ title: "Purifier", quantity: 2, sku: "DEMO-3" }, { title: "Filter", quantity: 1, sku: "DEMO-2" }, { title: "Stray", quantity: 1, sku: "DEMO-9" }];
+  const reconciliation = reconcileOrderAgainstDisplay({ lines, display, events });
+  assert.equal(reconciliation.comparable, true);
+  assert.equal(reconciliation.ok, false, "a charged line the summary never showed is caught");
+});
+
+browserTest("an SDK 0.5 cart.lines template with two root nodes pairs each pair of copies with one line", async () => {
+  const display = await cartLinesDisplay(
+    [{ package_id: 3 }, { package_id: 2 }],
+    ["<dt>Purifier</dt>", "<dd>$99</dd>", "<dt>Filter</dt>", "<dd>$40</dd>"],
+    "<dt></dt><dd></dd>",
+  );
+  assert.deepEqual(display.summary_rows.map((row) => row.package_id), ["3", "2"]);
+  assert.equal(display.summary_rows[0].text, "Purifier $99");
+});
+
+browserTest("SDK 0.5 cart.lines copies that do not match the cart's lines are not guessed at", async () => {
+  const { reconcileOrderAgainstDisplay } = __qaBrowserTestHooks;
+  const display = await cartLinesDisplay([{ package_id: 3 }], ['<div class="line">Purifier</div>', '<div class="line">Filter</div>']);
+  assert.deepEqual(display.summary_rows.map((row) => row.package_id), [null, null]);
+  const reconciliation = reconcileOrderAgainstDisplay({ lines: [], display, events: null });
+  assert.equal(reconciliation.comparable, false);
+});
