@@ -836,21 +836,33 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
-                "selector": "[os-checkout-payment]"
+                "selectors": [
+                  "[os-checkout-payment]",
+                  "[data-next-checkout] button[type=\"submit\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ],
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
@@ -1268,21 +1280,33 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
-                "selector": "[os-checkout-payment]"
+                "selectors": [
+                  "[os-checkout-payment]",
+                  "[data-next-checkout] button[type=\"submit\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ],
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
@@ -1587,21 +1611,33 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
-                "selector": "[os-checkout-payment]"
+                "selectors": [
+                  "[os-checkout-payment]",
+                  "[data-next-checkout] button[type=\"submit\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ],
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
@@ -1897,21 +1933,33 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
-                "selector": "[os-checkout-payment]"
+                "selectors": [
+                  "[os-checkout-payment]",
+                  "[data-next-checkout] button[type=\"submit\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ],
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
@@ -2246,21 +2294,33 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
-                "selector": "[os-checkout-payment]"
+                "selectors": [
+                  "[os-checkout-payment]",
+                  "[data-next-checkout] button[type=\"submit\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ],
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
@@ -2689,15 +2749,24 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
-                "selector": "[os-checkout-payment]"
+                "selectors": [
+                  "[os-checkout-payment]",
+                  "[data-next-checkout] button[type=\"submit\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               },
               {
                 "name": "MV slot container",
@@ -2707,7 +2776,10 @@
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
@@ -3057,21 +3129,33 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "checkout payment submit",
-                "selector": "[os-checkout-payment]"
+                "selectors": [
+                  "[os-checkout-payment]",
+                  "[data-next-checkout] button[type=\"submit\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ],
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
@@ -3351,17 +3435,26 @@
               },
               {
                 "name": "checkout form",
-                "selector": "[data-next-checkout=\"form\"]"
+                "selectors": [
+                  "[data-next-checkout=\"form\"]",
+                  "form[data-next-checkout=\"\"]"
+                ]
               },
               {
                 "name": "rendered order summary",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ],
             "requiredNonEmptySelectors": [
               {
                 "name": "visible order summary content",
-                "selector": "[data-next-cart-summary]"
+                "selectors": [
+                  "[data-next-cart-summary]",
+                  "[data-next-each=\"cart.lines\"]"
+                ]
               }
             ]
           }
