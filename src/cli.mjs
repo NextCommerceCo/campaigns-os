@@ -263,7 +263,7 @@ import {
   planSpecDerive,
 } from "./spec-derive.mjs";
 import { planCampaignMirrorDerive } from "./spec-derive-campaign.mjs";
-import { disabledLiveRead, extractRenderedPackageRefs, liveRefsDisabled, readLiveCampaignForPacket } from "./live-campaign-refs.mjs";
+import { disabledLiveRead, extractRenderedPackageRefs, liveRefsDisabled, readBuiltCampaignForPacket } from "./live-campaign-refs.mjs";
 import {
   adminApiBaseForStore,
   normalizeStoreSubdomain,
@@ -3866,24 +3866,8 @@ export async function specDeriveFromStoreCommand(args, { fetchImpl = globalThis.
 export async function readSpecDeriveLiveCampaign(args, { fetchImpl = globalThis.fetch, env = process.env, warn = undefined } = {}) {
   if (liveRefsDisabled(args)) return disabledLiveRead();
   if (!isNonEmptyString(args.packet)) return undefined;
-  let workspace;
-  try {
-    workspace = resolveCampaignWorkspace(resolve(args.packet), { followContextPointer: false });
-  } catch {
-    // An unreadable packet is the derive's own error; there is nothing to read for.
-    return undefined;
-  }
-  const slug = normalizePublicRouteSlug(workspace.packet?.campaign?.public_route_slug);
-  if (!workspace.targetRepo || !slug || !existsSync(join(workspace.targetRepo, "_site", slug))) return undefined;
-  return readLiveCampaignForPacket({
-    packet: workspace.packet,
-    packetPath: workspace.packetPath,
-    env,
-    fetchImpl,
-    proxyBase: optionalString(args["proxy-base"]) || DEFAULT_PROXY_BASE,
-    includeCampaign: true,
-    ...(warn ? { warn } : {}),
-  });
+  // An unreadable packet is the derive's own error; there is nothing to read for.
+  return readBuiltCampaignForPacket(args.packet, { proxyBase: optionalString(args["proxy-base"]), env, fetchImpl, warn });
 }
 
 // The page files page-kit renders under the campaign's source directory, with
