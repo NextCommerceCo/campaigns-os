@@ -585,12 +585,12 @@ const PACKAGE_PRICE_CAUSES = Object.freeze({
 // What each reason a money claim was left in another currency means.
 const CURRENCY_CAUSES = Object.freeze({
   [STATIC_SOURCE_NOT_IN_RUN_CURRENCY]: {
-    summary: (count) => `${count} price claim(s) hold the Map currency's fallback text, so they were not compared with totals in the run currency.`,
-    fix: "No page repair is owed. A qa run in the campaign's own currency compares them.",
+    summary: (count) => `${count} price claim(s) in the page source hold fallback text in the Map's campaign.currency, or in no named currency when the Map sets none, so they were not compared with totals in the run currency.`,
+    fix: "No page repair is owed. A qa run in the Map's campaign.currency compares them; on a Map with no campaign.currency, set it in the CampaignSpec first.",
   },
   [CLAIM_CURRENCY_NOT_RUN_CURRENCY]: {
-    summary: (count) => `${count} price claim(s) are printed in another currency than the run's, so they were not compared with totals in the run currency.`,
-    fix: "A qa run with --currency set to the currency the page prints compares them. If shoppers should see the run currency on this page, check the page's currency setting.",
+    summary: (count) => `${count} price claim(s) are printed in another currency than the run's, or with a currency sign QA does not recognize, so they were not compared with totals in the run currency.`,
+    fix: "A qa run with --currency set to the currency the page prints compares them; a price with an unrecognized currency sign is not compared in any run, so check it by hand. If shoppers should see the run currency on this page, check the page's currency setting.",
   },
 });
 
