@@ -428,18 +428,28 @@ can load with `?currency=GBP` and still take a USD order:
   `calculate_currency_mismatch` issue, so its status reads `incomplete`. The
   row's id names the answered code upper-cased, one row per answered currency,
   and it is written even when the verdict's assertion budget is used up.
-- Commercial parity reads prices from each page's source HTML, where a bound
-  price such as `data-next-display="bundle.main.price"` holds the authored
-  fallback text in the Map's `campaign.currency` (Campaign Cart replaces it at
-  runtime). When the run currency is not the Map's `campaign.currency`, those
-  price and recurring-price claims are not compared with the run-currency
-  totals: they count as unresolved, and the commercial report records
-  `unresolved_money_claims_reason: "static_source_not_in_run_currency"`. A
-  correctly built multi-currency page gets no `price-claim-mismatch` warning.
-  The commercial status reads `incomplete` instead of `pass`, and a
-  `commercial-parity:incomplete:static_source_not_in_run_currency` warn row says
-  what was not compared. With `--currency` set to the Map's own currency, the
-  claims are compared as before.
+- Commercial parity compares each money claim only in the currency it is
+  printed in. A claim read from a page's source HTML, such as
+  `data-next-display="bundle.main.price"` or a recurring price, holds the
+  authored fallback text in the Map's `campaign.currency` (Campaign Cart
+  replaces it at runtime), so in a run in another currency, or on a Map with
+  no `campaign.currency`, it is not compared and counts as unresolved with
+  reason `static_source_not_in_run_currency`. A price read from the rendered
+  page is read in the currency its symbol or code names: a symbol several
+  currencies share, such as `$`, is narrowed to the Map's `campaign.currency`
+  and `campaign.available_currencies`, a price with no symbol or code is taken
+  as `campaign.currency`, and a currency sign QA does not recognize names an
+  unknown currency. Once the currency is known, a decimal comma is read
+  ("68,99 €", "1.068,99 €"). A rendered price printed in the run currency is
+  compared; one printed in any other currency, the Map's included, or in one
+  QA cannot tell, is never compared as the run currency's and counts as
+  unresolved with reason `claim_currency_not_run_currency`. So a funnel built
+  for one of the campaign's listed currencies proves parity in a run in that
+  currency, and stays `incomplete`, never mismatched, in a run in any other.
+  The commercial report counts these claims under `unresolved_money_claims`
+  (`price` and `recurring`, by reason), and one
+  `commercial-parity:incomplete:<reason>` warn row per reason says what was
+  not compared.
 
 Either blocker makes the verdict `blocked` and the command exit `4`. When no
 run currency is available (or the legacy API path leaves it unpinned), neither

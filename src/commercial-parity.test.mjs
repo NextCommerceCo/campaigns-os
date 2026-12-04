@@ -516,6 +516,61 @@ test("a run in another currency leaves rendered package prices uncompared", () =
   assert.equal(report.unresolved_money_claims_reason, "static_source_not_in_run_currency");
 });
 
+test("rendered prices are read in the currency they print, decimal comma included, and only the run currency's are compared", () => {
+  const claimCurrency = (run) => ({ claimCurrency: { run, source: "USD", listed: ["USD", "EUR", "GBP"] } });
+  const page = (value) => packagePricePage([{ package_id: 3, state: "Exact", unit_price: { state: "Exact", value } }]);
+  const read = (text, run, value) => createCommercialParityReport([renderedCapture([renderedClaim(text)])], { pages: [page(value)] }, claimCurrency(run));
+
+  for (const [text, value] of [["68,99 €", "68.99"], ["€68,99", "68.99"], ["1.068,99 €", "1068.99"], ["1 068,99 EUR", "1068.99"], ["EUR 1,068.99", "1068.99"], ["€ 1.068", "1068.00"]]) {
+    const report = read(text, "EUR", value);
+    assert.equal(report.compared_price_claims, 1, text);
+    assert.deepEqual(report.findings, [], text);
+  }
+  // A decimal comma is a real reading: a different amount is a mismatch.
+  assert.deepEqual(read("69,99 €", "EUR", "68.99").findings.map((finding) => [finding.claimed, finding.calculated]), [["69.99", "68.99"]]);
+
+  // The same prices in a run in another currency are never compared.
+  const usd = read("68,99 €", "USD", "68.99");
+  assert.equal(usd.compared_price_claims, 0);
+  assert.deepEqual(usd.findings, []);
+  assert.deepEqual(usd.unresolved_money_claims, { price: { claim_currency_not_run_currency: 1 }, recurring: {} });
+  assert.deepEqual(usd.unresolved_claims.map((claim) => claim.reason), ["claim_currency_not_run_currency"]);
+  // A rendered dollar price in a EUR run is in another currency, the Map's or not.
+  assert.deepEqual(read("$79.99", "EUR", "68.99").unresolved_money_claims, { price: { claim_currency_not_run_currency: 1 }, recurring: {} });
+  // A currency sign or symbol outside the known ones is an unknown currency,
+  // never taken for the Map's; letter symbols are read only as whole words.
+  const idr = { claimCurrency: { run: "USD", source: "USD", listed: ["USD", "IDR"] } };
+  for (const text of ["₽1.068,99", "1.068,99 ₾", "Rp 1.068.999"]) {
+    const report = createCommercialParityReport([renderedCapture([renderedClaim(text)])], { pages: [page("1068.99")] }, idr);
+    assert.equal(report.compared_price_claims, 0, text);
+    assert.deepEqual(report.findings, [], text);
+    assert.deepEqual(report.unresolved_claims.map((claim) => claim.reason), ["claim_currency_not_run_currency"], text);
+  }
+  assert.equal(createCommercialParityReport([renderedCapture([renderedClaim("Rp 1.068.999")])], { pages: [page("1068999.00")] }, { claimCurrency: { run: "IDR", source: "USD", listed: ["USD", "IDR"] } }).compared_price_claims, 1);
+  assert.equal(read("Order now 49.99", "USD", "49.99").compared_price_claims, 1, "a word holding R or kr is not a symbol");
+  // A draft Map with no campaign.currency: the source's fallback text is in no
+  // known currency, so it is never compared in a pinned run.
+  const draft = createCommercialParityReport([{ page_id: "checkout", price_claims: [{ binding: "bundle.main.price", value: "29.99" }], recurrence_claims: [], vouchers: [] }],
+    { pages: [{ page_id: "checkout", state: "Exact", representative_total: { state: "Exact", value: "23.99" }, rows: [] }] },
+    { claimCurrency: { run: "GBP", source: null, listed: [] } });
+  assert.deepEqual(draft.findings, []);
+  assert.deepEqual(draft.unresolved_money_claims, { price: { static_source_not_in_run_currency: 1 }, recurring: {} });
+  // "$" names several currencies; in a USD run it reads as USD, as before.
+  assert.equal(read("$1,068.99", "USD", "1068.99").compared_price_claims, 1);
+  assert.equal(read("US$49.99", "USD", "49.99").compared_price_claims, 1);
+  // Text around the amount with no currency marker is the Map's currency.
+  assert.equal(read("Only 49.99", "USD", "49.99").compared_price_claims, 1);
+  // A rendered upsell bundle price follows the same rule.
+  const bundle = (text, run) => createCommercialParityReport([{
+    page_id: "upsell", price_claims: [], recurrence_claims: [], vouchers: [],
+    rendered_bundle_prices: [{ binding: "bundle.main.price", package_id: 3, quantity: 1, filled: true, text }],
+  }], { pages: [{ ...page("68.99"), rows: [{ package_id: 3, quantity: 1, state: "Exact", final: { state: "Exact", value: "68.99" } }] }] }, claimCurrency(run));
+  assert.equal(bundle("68,99 €", "EUR").compared_price_claims, 1);
+  assert.deepEqual(bundle("68,99 €", "USD").unresolved_claims.map((claim) => claim.reason), ["claim_currency_not_run_currency"]);
+  // Unreadable grouping stays unread, not wrong.
+  assert.deepEqual(read("6,8,99 €", "EUR", "68.99").package_price_claims.unresolved, { package_price_unresolved: 1 });
+});
+
 test("source claims the rendered page did not show stay outstanding, and do not read as covered", () => {
   const source = [{ binding: "package.price", package_id: 3 }, { binding: "package.8.price", package_id: 8 }];
   const none = createCommercialParityReport([renderedCapture([], { package_price_claims: source })], { pages: [packagePricePage()] });
