@@ -482,6 +482,47 @@ test("new page previews without yes, then writes and records spec with yes (e)",
   assert.match(step(applied, "spec_derive").detail, /record spec: Bound/);
 }));
 
+// #771: the record decision reads derive's record_spec_required, never the
+// wording of its next recommendation. Only the applying (non-dry-run) call is
+// altered, so the preview path is the real one.
+const alterApply = (alter) => ({ specDerive: async (args, options) => {
+  const derived = await specDeriveWithMapWriteback(args, options);
+  return args["dry-run"] ? derived : alter(derived);
+} });
+
+test("a reworded derive recommendation still records spec when record_spec_required is true (#771)", async (t) => withNetworkGuard(async () => {
+  const f = await fixture(t);
+  f.page("extra", '<html><head><meta name="next-page-type" content="product"></head><body>Extra</body></html>');
+  const applied = await run(f, { yes: true }, alterApply((derived) => {
+    assert.equal(derived.record_spec_required, true);
+    return { ...derived, next: "Bind the derived spec before anything else." };
+  }));
+  assert.equal(applied.stopped_at, null, afterEditTextLines(applied).join("\n"));
+  assert.match(step(applied, "spec_derive").detail, /record spec: Bound/);
+  assert.equal(json(f.reportPath).identity.spec_material_hash, specMaterialHash(json(f.specPath)));
+  assert.ok(applied.files.includes(".campaign-runtime/build-context.json"));
+}));
+
+test("command-looking derive text does not record spec when record_spec_required is false (#771)", async (t) => withNetworkGuard(async () => {
+  const f = await fixture(t);
+  f.page("extra", '<html><head><meta name="next-page-type" content="product"></head><body>Extra</body></html>');
+  const applied = await run(f, { yes: true }, alterApply((derived) => ({ ...derived, record_spec_required: false })));
+  assert.match(applied.steps.find((row) => row.step === "spec_derive").detail, /Changes written:/);
+  assert.doesNotMatch(step(applied, "spec_derive").detail, /record spec:/);
+  assert.ok(json(f.specPath).funnels[0].pages.some((page) => page.id === "extra"));
+  assert.notEqual(json(f.reportPath).identity.spec_material_hash, specMaterialHash(json(f.specPath)));
+}));
+
+test("a failed derive stops before record spec even when record_spec_required is true (#771)", async (t) => withNetworkGuard(async () => {
+  const f = await fixture(t);
+  f.page("extra", '<html><head><meta name="next-page-type" content="product"></head><body>Extra</body></html>');
+  const applied = await run(f, { yes: true }, alterApply((derived) => ({ ...derived, ok: false, record_spec_required: true })));
+  assert.equal(applied.stopped_at, "spec_derive");
+  assert.doesNotMatch(step(applied, "spec_derive").detail, /record spec:/);
+  // record build ran earlier in the flow; record spec never bound the spec.
+  assert.notEqual(json(f.reportPath).identity.spec_material_hash, specMaterialHash(json(f.specPath)));
+}));
+
 test("a page removed after handoff with no page-kit projection previews its removal from the spec, then binds it with yes", async (t) => withNetworkGuard(async () => {
   const f = await fixture(t);
   rmSync(join(f.root, "src", SLUG, "upsell.html"));

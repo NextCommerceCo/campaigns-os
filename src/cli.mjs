@@ -4052,6 +4052,12 @@ export function specDeriveCommand(args, { store: storeRead = null, liveCampaign 
     report_path: null,
     dry_run: dryRun,
     written: false,
+    // True when the planned (dry run) or applied change leaves the derived
+    // spec to be bound with `record spec`: the plan changed a field and the
+    // Assembly Report was loaded. A semantic signal for callers such as
+    // after-edit; it says nothing about whether a write succeeded, grants no
+    // write, and is not the next command (see next).
+    record_spec_required: false,
     changes: [],
     unchanged: [],
     not_derived: [],
@@ -4337,6 +4343,7 @@ export function specDeriveCommand(args, { store: storeRead = null, liveCampaign 
     // spec derive writes the spec alone: the Build Context and the Assembly
     // Report keep the identity they bound, so every recorded stage reads its
     // stamps against the new content and `record spec` is what binds it.
+    if (report) result.record_spec_required = true;
     if (report) result.next = `${cmd("record")} spec --packet ${shellToken(packetPath)} ${dryRun ? "after the write " : ""}to bind the derived spec (it keeps stage history), then ${cmd("next")} --packet ${shellToken(packetPath)}`;
   }
 

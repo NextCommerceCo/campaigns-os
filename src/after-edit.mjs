@@ -198,7 +198,8 @@ export async function afterEditCommand(args, { specFetch, specDerive, specDerive
       // that wrote the spec is never labelled DRY RUN (F-244).
       deriveDetail = specDeriveTextLines(derived).join("\n");
       if (!derived.ok) return stop("spec_derive", deriveDetail, deriveNext);
-      if (derived.next?.startsWith(`${cmd("record")} spec `)) {
+      // The explicit outcome decides, never the wording of derived.next.
+      if (derived.record_spec_required === true) {
         deriveCommand = `${cmd("record")} spec ${packetFlag}`;
         const recorded = await recordCommand({ _: ["record", "spec"], packet: packetPath });
         remember(recorded.written);
