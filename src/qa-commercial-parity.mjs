@@ -590,7 +590,7 @@ const CURRENCY_CAUSES = Object.freeze({
   },
   [CLAIM_CURRENCY_NOT_RUN_CURRENCY]: {
     summary: (count) => `${count} price claim(s) are printed in another currency than the run's, with a currency sign QA does not recognize, or with no currency on a Map that sets no campaign.currency, so they were not compared with totals in the run currency.`,
-    fix: "A qa run with --currency set to the currency the page prints compares them; a price with an unrecognized currency sign is not compared in any run: print its ISO code (such as GEL) with it, or check it by hand. A price printed with no currency on a Map with no campaign.currency is compared once the CampaignSpec sets campaign.currency. If shoppers should see the run currency on this page, check the page's currency setting.",
+    fix: "A qa run with --currency set to the currency the page prints compares them; a price with an unrecognized currency sign is not compared in any run: print its ISO code (such as GEL) with it, or check it by hand. A price printed with no currency on a Map with no campaign.currency is compared once the CampaignSpec sets campaign.currency to the currency the page prices in and qa runs in that currency. If shoppers should see the run currency on this page, check the page's currency setting.",
   },
 });
 
