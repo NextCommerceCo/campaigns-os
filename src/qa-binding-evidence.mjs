@@ -1,6 +1,7 @@
 import { parse as parseHtml } from 'parse5';
 import { parse as parseJs } from 'acorn';
 import { createPageSourceLoader, resolveCommercialApiKey } from './qa-commercial-parity.mjs';
+import { DEMO_CAMPAIGN_KEY_FIX, demoBoundPageMessage, isDemoCampaignKey } from './demo-campaign-keys.mjs';
 import { HTML_NAMESPACE, baseInEffect, documentBases, endsUnclosed, frozenBaseUrl, parseFailureDiagnostic, scriptKind } from './built-script-syntax.mjs';
 
 export const BINDING_SCHEMA = 'campaigns-os-page-binding/v0';
@@ -98,7 +99,10 @@ function scriptPath(src, pageUrl) {
 // not parse ({ source_kind, script, line, column, message }). It is kept off
 // the page-binding evidence, whose shape is a closed contract; the caller
 // reports it as its own assertion.
-export async function observeBinding({ source, page, expected, scriptLoader, parseFailures = null }) {
+// `demoBound`, when given, receives the source kinds that declared a
+// starter-template demo campaign key (#701). Like parseFailures it is kept off
+// the closed page-binding evidence; the caller reports it as its own blocker.
+export async function observeBinding({ source, page, expected, scriptLoader, parseFailures = null, demoBound = null }) {
   const kinds = new Set();
   const result = (outcome, reason) => ({ schema_version: BINDING_SCHEMA, observation: 'static_declaration',
     outcome, reason, source_kinds: [...kinds].sort(), identity: 'not_verified' });
@@ -187,6 +191,7 @@ export async function observeBinding({ source, page, expected, scriptLoader, par
     if (found.values.length) { kinds.add(kind); values.push(...found.values); }
     if (found.dynamic || 'async' in attrs || scriptType === 'module') dynamic = true;
   }
+  if (Array.isArray(demoBound) && values.some(isDemoCampaignKey)) demoBound.push(...[...kinds].sort());
   if (new Set(values).size > 1) return result('unknown', 'conflicting_declarations');
   if (expected?.conflict) return result('unknown', 'conflicting_expected');
   if (!expected?.value) return result('unknown', 'expected_unavailable');
@@ -233,4 +238,29 @@ export function scriptParseAssertion(page, failures) {
   return { id: `script-parse:${page.page_id}`, family: 'api-metadata', page: page.page_id, status: 'fail', severity: 'blocker',
     expected: 'every page script parses', actual: `unparsable: ${where}`,
     evidence: { observation: 'static_parse', scripts: failures.map(f => ({ source_kind: f.source_kind, script: f.script, line: f.line, column: f.column, message: f.message })) } };
+}
+
+// A page bound to a starter-template demo key runs against NEXT's demo
+// campaign, so nothing QA observes on it is proof about the merchant's (#701).
+// `observation` is static_declaration (what the page declares) or
+// sdk_request (what the SDK sent); the key itself is public but not recorded.
+export function demoBoundAssertion(page, observation, sourceKinds = []) {
+  const id = observation === 'sdk_request' ? `demo-campaign-key-sent:${page.page_id}` : `demo-campaign-key:${page.page_id}`;
+  return { id, family: 'api-metadata', page: page.page_id, status: 'fail', severity: 'blocker',
+    expected: 'the merchant campaign\'s own key', actual: demoBoundPageMessage('This page'),
+    evidence: { observation, source_kinds: [...new Set(sourceKinds)].sort(), contract: 'contracts/demo-campaign-keys.v0.json' } };
+}
+
+// The packet or spec names a demo key as the campaign's key: every row of the
+// run would describe NEXT's demo campaign under the merchant's name.
+export function demoExpectedAssertion(expected) {
+  if (!expected?.value || !isDemoCampaignKey(expected.value)) return null;
+  return { id: 'demo-campaign-key:expected', family: 'api-metadata', page: 'campaign', status: 'fail', severity: 'blocker',
+    expected: 'the merchant campaign\'s own key in the packet or CampaignSpec',
+    actual: `The packet or CampaignSpec names a starter-template demo campaign key as the campaign's key, so this run would test NEXT's demo campaign, not the merchant's. ${DEMO_CAMPAIGN_KEY_FIX}`,
+    evidence: { observation: 'expected_credential', contract: 'contracts/demo-campaign-keys.v0.json' } };
+}
+
+export function sentDemoKey(sentKeys) {
+  return Array.isArray(sentKeys) && sentKeys.some(isDemoCampaignKey);
 }

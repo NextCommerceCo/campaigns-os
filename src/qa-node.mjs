@@ -4,7 +4,7 @@ import { campaignSpecIdentity, resolveCampaignIdentity, campaignIdentitiesMatch 
 import { applyLocalPreviewToCheckpoint, applyLocalPreviewToPolishGate, applyPageOnlyChangeToCheckpoint, applyPageOnlyChangeToPolishGate, carriedForwardMessage, CARRIED_FORWARD, ensureUrlTrailingSlash, isPageOnlyCarry, normalizeQaBaseUrl, starterResidueIsExpected } from "./local-preview-policy.mjs";
 import { assessEvidenceDebt } from "./evidence-debt.mjs";
 import { routePageIdForUrl } from "./change-scope.mjs";
-import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion } from './qa-binding-evidence.mjs';
+import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion, demoBoundAssertion, demoExpectedAssertion } from './qa-binding-evidence.mjs';
 import { shellToken } from "./shell-token.mjs";
 import { currentBriefMaterial, deriveInputCurrency } from "./input-currency.mjs";
 import { applyQaBuildScope, specForQaScope } from "./qa-build-scope.mjs";
@@ -2640,6 +2640,8 @@ async function runResolvedQa(args, resolvedInputs, { runSessionActive = false, l
     .map((page) => String(page.id)));
   const capturesByPageId = new Map();
   const bindingExpected = expectedBinding(resolved);
+  const demoExpected = demoExpectedAssertion(bindingExpected);
+  if (demoExpected) assertions.push(assertion({ ...demoExpected, page: { page_id: "campaign" } }));
   const bindingScriptLoader = createBindingScriptLoader();
   const pages = resolved.topologies.flatMap(topology => topology.pages);
   const pageResults = await mapConcurrent(pages, COMMERCIAL_QA_LIMITS.concurrency, page =>
@@ -3339,7 +3341,9 @@ async function runPageChecks(page, args, {
 
   const source = await sourceLoader(page);
   const scriptParseFailures = [];
-  assertions.push(bindingAssertion(page, await observeBinding({ source, page, expected: bindingExpected, scriptLoader: bindingScriptLoader, parseFailures: scriptParseFailures })));
+  const demoBound = [];
+  assertions.push(bindingAssertion(page, await observeBinding({ source, page, expected: bindingExpected, scriptLoader: bindingScriptLoader, parseFailures: scriptParseFailures, demoBound })));
+  if (demoBound.length) assertions.push(assertion({ ...demoBoundAssertion(page, "static_declaration", demoBound), page }));
   const scriptParse = scriptParseAssertion(page, scriptParseFailures);
   if (scriptParse) assertions.push(assertion({ ...scriptParse, page }));
   if (!source.ok) {

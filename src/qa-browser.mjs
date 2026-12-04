@@ -68,7 +68,7 @@ import {
 import { ORDER_BUMP_PROBE_INPUT, orderBumpEvidenceScript } from "./qa-order-bump.mjs";
 import { assessPurchaseDataLayer, expectedOrderReferences, purchaseDataLayerAssertion, purchaseDataLayerProbe } from "./qa-purchase-data-layer.mjs";
 import { declaredOrderBumps, declaredSelectorTiers } from "./commercial-journey.mjs";
-import { bindingAssertion, isSdkApiRequest, sentBinding } from "./qa-binding-evidence.mjs";
+import { bindingAssertion, demoBoundAssertion, isSdkApiRequest, sentBinding, sentDemoKey } from "./qa-binding-evidence.mjs";
 import { CHECKOUT_FORM_SELECTOR, SDK_05_ERROR_ATTRIBUTE, SDK_05_ERROR_VALUES, SDK_05_READY_ATTRIBUTE, SDK_05_UPSELL_ACTIONS, checkoutFieldSelector, checkoutFieldSelectors } from "./campaign-cart-05.mjs";
 import {
   RESIDUE_PAGE_TYPES,
@@ -1192,6 +1192,7 @@ async function runPageBrowserChecks(context, page, args, options = {}, policyLin
     await Promise.all(keyReads);
     const sent = sentBinding(sentKeys, options.bindingExpected);
     if (sent) assertions.push(bindingAssertion(page, sent));
+    if (sentDemoKey(sentKeys)) assertions.push(assertion({ ...demoBoundAssertion(page, "sdk_request", ["sdk_request"]), page }));
     if (failedRequests.length) {
       assertions.push(assertion({
         id: `browser-request-failures:${page.page_id}`,

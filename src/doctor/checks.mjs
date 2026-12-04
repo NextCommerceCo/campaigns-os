@@ -92,6 +92,7 @@ import {
   isPostPurchasePageType,
 } from "../upsell-selector-scope.mjs";
 import { CAMPAIGN_IDENTITY, evaluateCampaignIdentity, externalScriptSources } from "../campaign-identity.mjs";
+import { demoKeyDeclaredMessage, isDemoCampaignKey } from "../demo-campaign-keys.mjs";
 import { SDK_MARKUP, evaluateSdkMarkup } from "../sdk-markup.mjs";
 import { SCRIPT_SYNTAX, collectBuiltScriptSyntaxInputs, evaluateBuiltScriptSyntax } from "../built-script-syntax.mjs";
 import { collectBuiltScriptObservations, evaluateBuiltScriptObservations } from "../built-script-observations.mjs";
@@ -534,7 +535,7 @@ const PACKET_DOCTOR_CHECKS = createDoctorCheckRegistry([
   {
     id: "campaign.api_key",
     phase: "packet",
-    run: ({ packet, spec, warnings, ready }) => validateCampaignsApiKey(packet, spec, warnings, ready),
+    run: ({ packet, spec, errors, warnings, ready }) => validateCampaignsApiKey(packet, spec, errors, warnings, ready),
   },
   {
     id: "assembly.commerce_catalog",
@@ -2299,6 +2300,9 @@ export function validateCampaignIdentity({ packet, errors, ready, derived, spec 
     subject,
     pages,
     expectedApiKey: resolved.key ? { key: resolved.key, source: resolved.origin } : null,
+    // Packet mode speaks for a merchant campaign, so a demo-bound page is
+    // refused here (#701); `doctor --built` on a raw family render is not.
+    refuseDemoKeys: true,
     errors,
     ready,
     derived,
@@ -2444,8 +2448,8 @@ function readBoundedScript(realSiteRoot, path, maxBytes) {
   }
 }
 
-function recordCampaignIdentityGate({ subject, pages, expectedApiKey = null, errors, ready, derived }) {
-  const gate = evaluateCampaignIdentity({ subject, pages, expectedApiKey });
+function recordCampaignIdentityGate({ subject, pages, expectedApiKey = null, refuseDemoKeys = false, errors, ready, derived }) {
+  const gate = evaluateCampaignIdentity({ subject, pages, expectedApiKey, refuseDemoKeys });
   if (Array.isArray(derived?.checkpoint_gates)) derived.checkpoint_gates.push(gate);
 
   if (gate.status === "blocked") {
@@ -3607,8 +3611,15 @@ function summarizeCopyMatches(matches) {
   return `${summary}${more}`;
 }
 
-function validateCampaignsApiKey(packet, spec, warnings, ready) {
+function validateCampaignsApiKey(packet, spec, errors, warnings, ready) {
   const apiKey = resolveCampaignsApiKey(packet, spec, process.env);
+  if (apiKey.present && apiKey.demo) {
+    // A demo key named as the campaign's key would record demo-store evidence
+    // under the merchant's campaign (#701). The value is public; the source
+    // is named so the operator knows which field to fix.
+    addIssue(errors, "campaign.api_key_demo", demoKeyDeclaredMessage(apiKey.source), { source: apiKey.source });
+    return;
+  }
   if (apiKey.present) {
     ready.push(`Campaigns API key available via ${apiKey.source}`);
     if (apiKey.warning) addIssue(warnings, "campaign.api_key_source", apiKey.warning);
@@ -3649,6 +3660,7 @@ function resolveCampaignsApiKey(packet, spec, env) {
     return {
       present: true,
       source: resolved.origin,
+      demo: isDemoCampaignKey(resolved.key),
       warning: resolved.origin.startsWith("packet.")
         ? "Campaigns API key is stored directly in the Build Packet. This is allowed for local/public-client builds, but shared fixtures may prefer CampaignSpec or env sourcing."
         : null,

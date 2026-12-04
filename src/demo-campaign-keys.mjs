@@ -1,0 +1,45 @@
+// Starter-template demo campaign keys (#701).
+//
+// A Page Kit scaffold made without --api-key keeps the starter templates' demo
+// key in assets/config.js, so its pages run against NEXT's demo campaign: real
+// prices, a working cart and checkout. That is fine for a human looking
+// around. It is not proof about a merchant's campaign, so the runs that speak
+// for one (packet-mode doctor, qa run) refuse a demo-bound page, and a packet
+// or spec that names a demo key as the campaign's key.
+//
+// `doctor --built` on a raw family render does not refuse: the certified
+// family fixtures are those renders and carry the demo keys on purpose.
+//
+// The keys live in contracts/demo-campaign-keys.v0.json so templates can add
+// or rotate one without a code change.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const DEMO_CAMPAIGN_KEYS_PATH = join(dirname(fileURLToPath(import.meta.url)), "..", "contracts", "demo-campaign-keys.v0.json");
+
+let cached = null;
+
+export function demoCampaignKeys() {
+  if (!cached) {
+    const contract = JSON.parse(readFileSync(DEMO_CAMPAIGN_KEYS_PATH, "utf8"));
+    cached = new Set((contract.keys || []).map((entry) => String(entry.key || "").trim()).filter(Boolean));
+  }
+  return cached;
+}
+
+export function isDemoCampaignKey(value) {
+  return typeof value === "string" && demoCampaignKeys().has(value.trim());
+}
+
+// The how-to-fix sentence every refusal ends with.
+export const DEMO_CAMPAIGN_KEY_FIX = "Bind the merchant's campaign with `npm run config` (or put the campaign's own key in assets/config.js), then rebuild.";
+
+// Two sentences: where the demo key is, and how to bind the merchant's campaign.
+export function demoBoundPageMessage(where) {
+  return `${where} is bound to a starter-template demo campaign key, so it runs against NEXT's demo campaign, not the merchant's. ${DEMO_CAMPAIGN_KEY_FIX}`;
+}
+
+export function demoKeyDeclaredMessage(source) {
+  return `The Campaigns API key in ${source} is a starter-template demo campaign key, so every check and record would describe NEXT's demo campaign, not the merchant's. Put the merchant campaign's own key there.`;
+}

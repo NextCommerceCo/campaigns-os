@@ -1,0 +1,15 @@
+{
+  "schema_version": "demo-campaign-keys/v0",
+  "description": "Public Campaign Cart keys that the starter templates ship in assets/config.js. A page bound to one of them runs against NEXT's demo campaign, not a merchant's, so packet-mode doctor and qa run refuse it. Add or rotate a key here; no code change is needed.",
+  "source": "campaign-cart-starter-templates/src/*/assets/config.js",
+  "keys": [
+    {
+      "key": "LLbBgtusfE2zopDcjnOY9NbrlN690zSjuedqQ04J",
+      "families": ["apollo", "olympus", "demeter", "shop-single-step", "shop-three-step"]
+    },
+    {
+      "key": "Fdm0h0Jcm8TfhkBvhIhP0xDQzc5F5Ev8oNHnlv91",
+      "families": ["apollo-mv-single-step", "olympus-mv-single-step", "olympus-mv-two-step"]
+    }
+  ]
+}
