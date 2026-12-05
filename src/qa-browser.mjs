@@ -1072,6 +1072,7 @@ async function runPageBrowserChecks(context, page, args, options = {}, policyLin
   }
 
   const browserPage = await context.newPage();
+  await browserPage.addInitScript(recordSdkPriceReads).catch(() => {});
   const consoleErrors = [];
   const pageErrors = [];
   const failedRequests = [];
@@ -3254,6 +3255,30 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
   return [];
 }
 
+// Runs in the page before its own scripts. SDK 0.5 writes a display only
+// when its text differs (`if (el.textContent !== text) el.textContent = text`),
+// so a fallback the page authored as the very price the SDK computes is never
+// rewritten, and comparing with the source cannot see the write. The SDK still
+// reads the display's text to make that comparison: a price display whose text
+// was read by a frame of the Campaign Cart script (`/campaign-cart@<ref>/`) was
+// confirmed by the SDK, whether or not it then changed it.
+function recordSdkPriceReads() {
+  const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+  if (!descriptor?.get || !descriptor.configurable || window.__campaignsOsSdkPriceReads) return;
+  const reads = new WeakSet();
+  Object.defineProperty(window, "__campaignsOsSdkPriceReads", { value: reads });
+  const sdkFrame = /\/campaign-cart@[^/\s]+\//;
+  Object.defineProperty(Node.prototype, "textContent", {
+    ...descriptor,
+    get() {
+      if (this.nodeType === 1 && !reads.has(this)
+        && (this.hasAttribute("data-next-display") || this.hasAttribute("data-next-bundle-display"))
+        && sdkFrame.test(new Error().stack || "")) reads.add(this);
+      return descriptor.get.call(this);
+    },
+  });
+}
+
 // Runs in the page. Every visible package.price node as the shopper reads it. The
 // 0.4 SDK adds `display-visible` when it writes a node, and nothing else does, so
 // a node without it still holds the template's placeholder, whatever that says.
@@ -3261,8 +3286,9 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
 // render is done, which 0.4 never does). On a 0.5 page a node counts as written
 // only when its text is not what the page's source HTML (`source`) authored at
 // that display: a node still showing its authored fallback, however plausible
-// (`$9.99`), stays a placeholder. With no source to compare, a 0.5 node is never
-// read as written.
+// (`$9.99`), stays a placeholder, unless the SDK read it to compare it with the
+// price it computed (recordSdkPriceReads): that display holds the SDK's value.
+// With no source to compare, a 0.5 node is never read as written.
 // Same package scope as the SDK: the id in the path, then the nearest package id.
 // A price the page multiplies by a live quantity is not a unit price: it keeps no
 // text, so it stays unresolved instead of being compared.
@@ -3324,8 +3350,10 @@ function collectRenderedPackagePrices(source = null) {
   // Written by the SDK: 0.4's marker, or on 0.5 a text other than the one the
   // source authored at that same display (a display the source never had was
   // inserted by the SDK itself).
+  const sdkReads = window.__campaignsOsSdkPriceReads;
   const changed = (element, key, index) => element.classList.contains("display-visible")
-    || Boolean(authored && (!authored.has(`${key}#${index}`) || authored.get(`${key}#${index}`) !== textOf(element)));
+    || Boolean(authored && (!authored.has(`${key}#${index}`) || authored.get(`${key}#${index}`) !== textOf(element)
+      || sdkReads?.has(element)));
   // The SDK writes one value into every display of a binding. Once any display
   // of a key visibly changed to a text, a display of that key showing the same
   // text holds that write too, even where the source authored that very text
@@ -9716,6 +9744,7 @@ export const __qaBrowserTestHooks = Object.freeze({
   paymentChromeResidueAssertion,
   pricingVisibilityAssertions,
   readRenderedPackagePrices,
+  recordSdkPriceReads,
   upsellPriceVisibilityAssertion,
   checkoutPriceVisibilityAssertion,
   assessReceiptRendering,
