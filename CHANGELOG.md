@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.5] - 2026-12-06
+
+### Fixed
+
+- `qa run` reads an SDK 0.5 price display as filled when the page authored the very price the SDK computes. The 0.5 SDK rewrites a display only when its text differs, so such a fallback never changed and read as `package_price_not_filled`, leaving commercial parity incomplete on upsells whose authored bundle price was already correct. QA now records which price displays the Campaign Cart script (`/campaign-cart@<ref>/`) read to compare with its own value, and counts those as written. A display no SDK code read still stays a placeholder, and a read by any other script does not count.
+
 ## [1.72.2+agent.4] - 2026-12-04
 
 ### Changed

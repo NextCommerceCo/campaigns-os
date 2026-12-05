@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { __qaBrowserTestHooks } from "./qa-browser.mjs";
 import { __qaNodeTestHooks } from "./qa-node.mjs";
 
-const { readRenderedPackagePrices } = __qaBrowserTestHooks;
+const { readRenderedPackagePrices, recordSdkPriceReads } = __qaBrowserTestHooks;
 
 let browser = null;
 
@@ -141,6 +141,53 @@ browserTest("on a 0.5 page a node still showing its authored fallback is a place
   ]);
   // With no source to compare, nothing on a 0.5 page reads as written.
   assert.deepEqual((await readFrom(sdk05(true), { timeoutMs: 800, sourceHtml: null })).map((claim) => claim.filled), [false, false]);
+});
+
+// SDK 0.5 skips a write whose text already matches, so a fallback authored as
+// the computed price never changes. Its compare still reads the display's text
+// from the Campaign Cart script, and that read marks the display as written.
+// Only a read from a /campaign-cart@<ref>/ script counts.
+async function readServed(html, sdkUrl, sdkBody, options) {
+  const page = await (await sharedBrowser()).newPage();
+  try {
+    await page.addInitScript(recordSdkPriceReads);
+    await page.route("https://funnel.test/**", (route) => route.fulfill({ contentType: "text/html", body: html }));
+    await page.route(sdkUrl, (route) => route.fulfill({ contentType: "text/javascript", body: sdkBody }));
+    await page.goto("https://funnel.test/upsell/", { waitUntil: "load" });
+    return await readRenderedPackagePrices(page, options);
+  } finally {
+    await page.close();
+  }
+}
+
+const EQUAL_SOURCE = `
+    <div data-next-bundle-selector data-next-selector-id="upsell-bundle">
+      <div data-next-bundle-card data-next-selected="true" data-next-bundle-id="upsell-bundle-1x" data-next-bundle-items='[{"packageId":3,"quantity":1}]'></div>
+    </div>
+    <span data-next-display="bundle.upsell-bundle.price" data-next-format="currency">$29.99</span>
+    <div data-next-package-id="4"><span data-next-display="package.price" data-next-format="currency">$9.99</span></div>`;
+// Writes like the 0.5 SDK's setText: only when the text differs.
+const EQUAL_SDK = `setTimeout(() => {
+  const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  setText(document.querySelector('[data-next-display="bundle.upsell-bundle.price"]'), "$29.99");
+  document.documentElement.setAttribute("data-next-ready", "");
+}, 200);`;
+
+browserTest("on a 0.5 page a fallback the SDK compared and left because it already showed the price reads as filled", async () => {
+  const sdkUrl = "https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v0.5.2/dist/loader.js";
+  const claims = await readServed(`${EQUAL_SOURCE}<script type="module" src="${sdkUrl}"></script>`, sdkUrl, EQUAL_SDK,
+    { timeoutMs: 1000, sourceHtml: EQUAL_SOURCE });
+  assert.deepEqual(claims.map((claim) => [claim.binding, claim.filled, claim.text]), [
+    ["package.price", false, null],
+    ["bundle.upsell-bundle.price", true, "$29.99"],
+  ], "the bundle price the SDK checked is its value; the package price it never touched stays a placeholder");
+});
+
+browserTest("on a 0.5 page a read of a price display by any other script does not mark it filled", async () => {
+  const otherUrl = "https://funnel.test/assets/savings.js";
+  const claims = await readServed(`${EQUAL_SOURCE}<script type="module" src="${otherUrl}"></script>`, otherUrl, EQUAL_SDK,
+    { timeoutMs: 800, sourceHtml: EQUAL_SOURCE });
+  assert.deepEqual(claims.map((claim) => claim.filled), [false, false]);
 });
 
 browserTest("scope follows the SDK, and repeated prices are one claim", async () => {
