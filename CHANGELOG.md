@@ -2,6 +2,17 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.7] - 2026-12-09
+
+### Removed
+
+- The `contribution-intake` skill is retired with no replacement. It filed proposals about the agent surface on this repository's tracker, which now takes pilot blockers only, so its trigger misled. It leaves `skills.json` and the bundle, `skills.json` records it under `retired_skills`, and `contracts/reserved-skill-names.json` reserves the name. `install-skills` removes this repository's installed copy from the Claude, Codex and shared agent skill directories (it leaves anything else under that name alone) and reports it as `retired` with no replacement, so `tooling status` lists the sweep as a refresh action. `AGENTS.md` no longer routes "the agent surface should…" to it.
+
+### Changed
+
+- `next-campaigns-sdk-bump` no longer says the developer approves each test order. Its opening now matches its Approval gates section and `next-campaigns-qa`: follow the developer's answer about test orders for this campaign, and if there is none, ask once before the first test order. Pushes and the pull request are still approved one by one.
+- Bundled skills carry revision 1.72.2+skills.3: an agent that loaded an earlier revision should start a fresh session.
+
 ## [1.72.2+agent.5] - 2026-12-06
 
 ### Fixed

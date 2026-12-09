@@ -8,6 +8,7 @@
     "next-bulk-fulfill": "Published bulk-operations skill.",
     "next-bulk-move": "Published bulk-operations skill.",
     "next-bulk-subscription": "Published bulk-operations skill.",
-    "next-ops-scan": "Published ops skill."
+    "next-ops-scan": "Published ops skill.",
+    "contribution-intake": "This repo's own skill, retired 2026-12-09 with no replacement (skills.json retired_skills). Reserved so the name is not reintroduced while install-skills still sweeps old installed copies."
   }
 }

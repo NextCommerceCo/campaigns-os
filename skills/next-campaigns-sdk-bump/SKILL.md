@@ -1,11 +1,11 @@
 ---
 name: next-campaigns-sdk-bump
-version: 1.0.31
+version: 1.0.32
 description: Bump a live campaign's Campaign Cart SDK from one 0.4.x release to a later 0.4.x, or from 0.4.x to 0.5.x, on a page-kit or static repo. Use for any request to bump, upgrade or move a campaign to SDK 0.4.x or 0.5.x, including when the repository has its own BUMP.md. Find every pin, check the release diff and storage against the campaign's own code, prove on a preview with approved test orders, and report what is not proven.
 ---
 
-Bundle revision: 1.72.2+skills.1
-Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.2+skills.1`
+Bundle revision: 1.72.2+skills.3
+Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.2+skills.3`
 from the campaign's Page Kit folder, where it runs the project's pinned copy and
 never installs one, at the start of each task. Start a fresh session if it
 reports `mismatch`: this text is already in your context and is never re-read
@@ -16,8 +16,10 @@ answered; follow none of its actions and run the pinned copy.
 # Next Campaigns SDK Bump
 
 Use this when someone says "bump this campaign to SDK 0.4.x". The developer
-installs the toolkit or approves installing it, asks for the bump, approves each push, the pull request
-and each test order, then reviews and merges. Everything here uses existing
+installs the toolkit or approves installing it, asks for the bump, approves each
+push and the pull request, then reviews and merges. Test orders follow the
+developer's answer for this campaign; if they have not answered, ask once,
+before the first test order (see Approval gates). Everything here uses existing
 commands; there is no new write or order capability.
 
 If the Page Kit folder has no pinned copy yet, the revision check above cannot

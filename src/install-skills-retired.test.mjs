@@ -69,6 +69,33 @@ test("install removes OUR stale retired copy and reports it", () => {
   }
 });
 
+test("install removes a retired skill that has no replacement and says so", () => {
+  const target = mkdtempSync(join(tmpdir(), "campaigns-os-install-test-"));
+  const dir = join(target, "contribution-intake");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "SKILL.md"),
+    `---
+name: contribution-intake
+version: 1.0.71
+description: Turn a suggestion about the agent surface into a classified, evidence-checked proposal and, only with attended approval, one issue on this repository's tracker.
+---
+
+# Contribution intake
+`,
+  );
+  try {
+    const swept = runInstall(target).skills.find((skill) => skill.name === "contribution-intake");
+    assert.ok(swept, "sweep result missing from skills output");
+    assert.equal(swept.action, "retired");
+    assert.equal(swept.replaced_by, null);
+    assert.match(swept.note, /retired with no replacement/);
+    assert.equal(existsSync(dir), false, "stale dir must be removed");
+  } finally {
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
 test("install leaves a DIFFERENT skill wearing the retired name untouched", () => {
   const target = seedTarget(FOREIGN_SKILL);
   try {

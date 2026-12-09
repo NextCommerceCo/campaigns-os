@@ -307,9 +307,8 @@ the standing example — is reported as unverified from here, not filled in.
 "Where does this run stand?" is `campaign-readback-classification`; a doctor
 result, a QA verdict or proof depth is `campaign-run-evidence`; placing Build
 Packet and Assembly Report language in the pipeline is
-`campaign-lifecycle-orientation`; "the agent surface should…" is
-`contribution-intake`. Lifecycle order, stage readiness and verdict authority
-hand off to Campaigns OS rather than opening a second authority here.
+`campaign-lifecycle-orientation`. Lifecycle order, stage readiness and verdict
+authority hand off to Campaigns OS rather than opening a second authority here.
 `skills.json` is the published set; read it rather than remembering a name.
 
 **Never widen capability inside a session.** What every supported invocation
