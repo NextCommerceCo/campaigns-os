@@ -62,6 +62,7 @@ test("install removes OUR stale retired copy and reports it", () => {
     assert.ok(swept, "sweep result missing from skills output");
     assert.equal(swept.action, "retired");
     assert.equal(swept.replaced_by, "next-campaigns-os-setup");
+    assert.equal(swept.note, "Stale retired skill removed (renamed to next-campaigns-os-setup).");
     assert.equal(existsSync(join(target, RETIRED_ID)), false, "stale dir must be removed");
     assert.equal(existsSync(join(target, "next-campaigns-os-setup", "SKILL.md")), true, "renamed skill installs");
   } finally {
@@ -89,7 +90,7 @@ description: Turn a suggestion about the agent surface into a classified, eviden
     assert.ok(swept, "sweep result missing from skills output");
     assert.equal(swept.action, "retired");
     assert.equal(swept.replaced_by, null);
-    assert.match(swept.note, /retired with no replacement/);
+    assert.equal(swept.note, "Stale retired skill removed (retired with no replacement).");
     assert.equal(existsSync(dir), false, "stale dir must be removed");
   } finally {
     rmSync(target, { recursive: true, force: true });
