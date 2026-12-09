@@ -74,3 +74,28 @@ test("the evaluate body refuses an input that omits the accepted fill colour", (
   assert.throws(() => body(withoutColour), /acceptedFillColor/);
   assert.throws(() => body({ ...withoutColour, acceptedFillColor: "" }), /acceptedFillColor/);
 });
+
+test("standalone SDK 0.5 data-next-option order bumps are included in toggleSelector and read packageId and active state (#847)", async () => {
+  assert.match(ORDER_BUMP_PROBE_INPUT.toggleSelector, /\[data-next-option\]:not\(\[data-next-selector\] \[data-next-option\]\):not\(\[data-next-upsell\] \[data-next-option\]\)/);
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const page = vmPage({
+    url: "https://campaign.example/checkout/",
+    body: [
+      {
+        tag: "div",
+        attrs: { "data-next-selector": "" },
+        children: [{ tag: "div", attrs: { "data-next-option": "tier-1", "data-next-items": "101x1" }, rect: { x: 0, y: 0, width: 200, height: 48 } }],
+      },
+      {
+        tag: "div",
+        attrs: { "data-next-option": "bump-warranty", "data-next-items": "4x1", "data-next-in-cart": "" },
+        rect: { x: 0, y: 60, width: 200, height: 48 },
+      },
+    ],
+  });
+  page.window.Element = Object;
+  const result = JSON.parse(JSON.stringify(await page.run(`(${orderBumpEvidenceScript()})(${JSON.stringify(ORDER_BUMP_PROBE_INPUT)})`)));
+  assert.equal(result.toggles.length, 1);
+  assert.equal(result.toggles[0].packageId, "4");
+  assert.equal(result.toggles[0].active, true);
+});

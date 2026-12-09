@@ -7525,6 +7525,117 @@
         }
       ],
       "entry_sha256": "365d7b44bccc71d94e000c49914dcece92125ca6e3ab0e507b6d347ed2aaec42"
+    },
+    {
+      "id": "RL-0404",
+      "sequence": 387,
+      "date": "2026-12-09",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.6",
+      "changelog_sha256": "72e0f663e08d46915aa19c585d7060bb6b79c3552cd01068116e7f4f70e9198a",
+      "agent_impact": "doctor built_output.upsell_selector_scope now inspects SDK 0.5 data-next-selector containers (blocking when data-next-defer is absent); doctor --built refuses built merchant sites bound to starter-template demo campaign keys while exempting raw _site/<family>/ starter renders; qa commercial parity reports incomplete coverage (commercial-parity:incomplete:sdk_05_query_price_not_compared) instead of pass when a page binds prices via SDK 0.5 data-next-query with zero governed data-next-display prices compared; and qa run recognizes SDK 0.5 selectors, standalone data-next-option bumps, option cards, data-next-query prices, and order.lines receipts. Bundled skills advance to 1.72.2+skills.2.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "cli_surface",
+          "path": "src/doctor/checks.mjs",
+          "surface_entry": null,
+          "summary": "Pass allowStarterFamilySlug into evaluateCampaignIdentity when validating built output identity."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/doctor/inspect.mjs",
+          "surface_entry": null,
+          "summary": "doctorBuiltOutput refuses starter-template demo keys on built merchant pages while allowing a raw starter family render (_site/<family>/) carrying that family's own demo key."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "Document demo_key_bound refusal on doctor --built for built merchant pages and SDK 0.5 data-next-selector / data-next-defer checking in built_output.upsell_selector_scope."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/qa-and-test-orders.md",
+          "surface_entry": "docs/qa-and-test-orders.md",
+          "summary": "Document sdk_05_query_price_not_compared incomplete commercial parity reporting and SDK 0.5 recognition across checkout selection probe, option cards, and price displays."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/skills-revision.md",
+          "surface_entry": "docs/skills-revision.md",
+          "summary": "Update bundle examples to 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills.json",
+          "surface_entry": "skills.json",
+          "summary": "Advance bundle to 1.72.2+skills.2 and bump each bundled skill by one patch."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-lifecycle-orientation/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-readback-classification/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-run-evidence/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/contribution-intake/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-build/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os-setup/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os/SKILL.md",
+          "surface_entry": null,
+          "summary": "Document SDK 0.5 data-next-selector / data-next-defer upsell check, bump skill one patch, and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-polish/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-qa/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-sdk-bump/SKILL.md",
+          "surface_entry": null,
+          "summary": "Bump skill one patch and stamp bundle 1.72.2+skills.2."
+        }
+      ],
+      "entry_sha256": "46ce5346285011d93576f0462b5071e9711172a4a74cd42e7d9f6f5626e62fc1"
     }
   ]
 }

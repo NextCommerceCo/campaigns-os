@@ -892,3 +892,27 @@ test("a primary-CTA inspection the page rejects reads manual_review at severity 
     assert.deepEqual([failed.status, failed.severity], ["fail", "warn"], reason);
   }
 });
+
+test("checkoutSelectionSurfaceScript counts SDK 0.5 data-next-selector unless deferred or inside cart.lines (#847)", async () => {
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const probe = checkoutSelectionSurfaceScript();
+
+  const liveSelector = vmPage({
+    url: "https://campaign.example/checkout/",
+    body: [{ tag: "div", attrs: { "data-next-selector": "" }, children: [{ tag: "div", attrs: { "data-next-option": "", "data-next-items": "101x1" } }] }],
+  });
+  const liveResult = JSON.parse(JSON.stringify(await liveSelector.run(`(${probe})()`)));
+  assert.equal(liveResult.count, 1);
+  assert.equal(liveResult.kinds.selector, 1);
+
+  const excludedSelector = vmPage({
+    url: "https://campaign.example/checkout/",
+    body: [
+      { tag: "div", attrs: { "data-next-selector": "", "data-next-defer": "" } },
+      { tag: "div", attrs: { "data-next-each": "cart.lines" }, children: [{ tag: "div", attrs: { "data-next-package-id": "101" } }] },
+    ],
+  });
+  const excludedResult = JSON.parse(JSON.stringify(await excludedSelector.run(`(${probe})()`)));
+  assert.equal(excludedResult.count, 0);
+  assert.equal(excludedResult.excluded, 1);
+});

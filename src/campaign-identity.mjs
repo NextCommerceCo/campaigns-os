@@ -43,7 +43,7 @@
 // hand them in. Nothing here touches the filesystem, so the packet doctor path
 // and the built-site-only path (`doctor --built`) drive the same evaluator.
 
-import { DEMO_CAMPAIGN_KEY_FIX, demoBoundPageMessage, isDemoCampaignKey } from "./demo-campaign-keys.mjs";
+import { DEMO_CAMPAIGN_KEY_FIX, demoBoundPageMessage, isDemoCampaignKey, isStarterFamilyDemoKey } from "./demo-campaign-keys.mjs";
 
 export const CAMPAIGN_IDENTITY = "built_output.campaign_identity";
 
@@ -292,7 +292,7 @@ function gateBase(subject) {
  *   file?: string|null, content: string, spec_page?: boolean,
  *   scripts?: Array<{ src: string, file?: string|null, content: string }> }> }} input
  */
-export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey = null, refuseDemoKeys = false } = {}) {
+export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey = null, refuseDemoKeys = false, allowStarterFamilySlug = null } = {}) {
   const all = Array.isArray(pages) ? pages : [];
   const skipped = all
     .filter((page) => isParkedPage(page.route ?? page.file ?? page.page_id))
@@ -348,11 +348,13 @@ export function evaluateCampaignIdentity({ subject, pages = [], expectedApiKey =
     }
   }
   // A page bound to a starter-template demo key runs against NEXT's demo
-  // campaign (#701). Only the packet path refuses it: a raw family render
-  // (`doctor --built`) carries the demo key on purpose. When every wrong key
-  // is a demo key, this finding is the whole story and the mismatch below is
-  // not repeated.
-  const demoObservations = refuseDemoKeys ? keyObservations.filter((observation) => isDemoCampaignKey(observation.value)) : [];
+  // campaign (#701). Packet doctor and `doctor --built` refuse it on merchant
+  // pages; a raw starter family render (`_site/<family>/`) carries its own
+  // family's demo key on purpose. When every wrong key is a demo key, this
+  // finding is the whole story and the mismatch below is not repeated.
+  const demoObservations = refuseDemoKeys
+    ? keyObservations.filter((observation) => isDemoCampaignKey(observation.value) && !isStarterFamilyDemoKey(observation.value, allowStarterFamilySlug))
+    : [];
   if (demoObservations.length) {
     const files = [...new Set(demoObservations.map((observation) => observation.where))];
     const first = demoObservations[0];

@@ -380,3 +380,31 @@ test("readBuiltPageTypeMetas lists each mentioned value once, first occurrence f
   assert.deepEqual(live, ["checkout", "checkout"]);
   assert.deepEqual(mentioned, ["checkout", "upsell"]);
 });
+
+// --- SDK 0.5 data-next-selector (#844) ---------------------------------------
+
+test("SDK 0.5 data-next-selector on an upsell page blocks unless scoped with data-next-defer (#844)", () => {
+  const unscoped05 = '<div data-next-selector data-next-selector-id="upsell-tiers"><div data-next-option data-next-items="201x1"></div></div>';
+  const deferred05 = '<div data-next-selector data-next-defer data-next-selector-id="upsell-tiers"><div data-next-option data-next-items="201x1"></div></div>';
+
+  const [scannedUnscoped] = collectBundleSelectors(unscoped05);
+  assert.equal(scannedUnscoped.upsell_scoped, false);
+  assert.equal(scannedUnscoped.writes_to_cart, true);
+
+  const blocked = gateFor([upsellPage(unscoped05)]);
+  assert.equal(blocked.status, "blocked");
+  assert.equal(blocked.code, UPSELL_SELECTOR_SCOPE);
+  assert.equal(blocked.selectors_scanned, 1);
+  assert.equal(blocked.findings.length, 1);
+  assert.equal(blocked.findings[0].selector_id, "upsell-tiers");
+  assert.match(blocked.reason, /data-next-defer/);
+  assert.ok(blocked.required_actions.some((action) => action.id === "repair_selectors" && /data-next-defer/.test(action.description)));
+
+  const passed = gateFor([upsellPage(deferred05)]);
+  assert.equal(passed.status, "pass");
+  assert.equal(passed.selectors_scanned, 1);
+
+  const landing = gateFor([{ page_id: "index", page_type: "landing", file: "_site/example-campaign/index.html", content: unscoped05 }]);
+  assert.equal(landing.status, "not_applicable");
+  assert.equal(landing.selectors_scanned, 0);
+});

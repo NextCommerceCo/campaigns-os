@@ -12,6 +12,7 @@ import {
   PACKAGE_PRICE_NOT_FILLED,
   PACKAGE_PRICE_NOT_RENDERED,
   PACKAGE_PRICE_UNRESOLVED,
+  SDK_05_QUERY_PRICE_NOT_COMPARED,
   CLAIM_CURRENCY_NOT_RUN_CURRENCY,
   STATIC_SOURCE_NOT_IN_RUN_CURRENCY,
   bundlePriceClaimCount,
@@ -513,6 +514,7 @@ const CLAIM_REASONS = Object.freeze({
   [PACKAGE_PRICE_NOT_RENDERED]: "not read from a rendered page",
   [PACKAGE_PRICE_NOT_FILLED]: "never filled by the SDK",
   [PACKAGE_PRICE_UNRESOLVED]: "no package id or no single exact row for it",
+  [SDK_05_QUERY_PRICE_NOT_COMPARED]: "SDK 0.5 data-next-query price binding is not compared",
   voucher_unpriced: "a voucher on the page the plan cannot price",
   page_total_not_exact: "no exact total for the page",
   more_than_one_price_binding: "one of several bound prices on the page",
@@ -655,11 +657,22 @@ function incompleteCauses(stopped, commercial, journey) {
     const named = claims.filter((claim) => claim.kind === "package_price" && claim.reason === code);
     causes.push(cause(code, `${PACKAGE_PRICE_CAUSES[code].summary(count)}${namedClaims(named, count)}`, PACKAGE_PRICE_CAUSES[code].fix, count, named));
   });
+  const uncomparedQueryPrices = commercial.uncompared_query_price_claims || 0;
+  if (uncomparedQueryPrices > 0) {
+    const named = claims.filter((claim) => claim.kind === "query_price" && claim.reason === SDK_05_QUERY_PRICE_NOT_COMPARED);
+    causes.push(cause(
+      SDK_05_QUERY_PRICE_NOT_COMPARED,
+      `${uncomparedQueryPrices} SDK 0.5 data-next-query price binding(s) were not compared with calculated totals (${commercial.compared_price_claims || 0} governed price claim(s) compared).${namedClaims(named, uncomparedQueryPrices)}`,
+      "Commercial parity compares data-next-display and data-next-bundle-display=\"price\" bindings only; check SDK 0.5 data-next-query prices against the approved offer or a test order.",
+      uncomparedQueryPrices,
+      named,
+    ));
+  }
   const unresolvedPrices = commercial.unresolved_price_claims - packagePrices.reduce((sum, [, count]) => sum + count, 0) - sumOf(moneyClaims.price);
   const unresolvedRecurring = commercial.unresolved_recurrence_claims - sumOf(moneyClaims.recurring);
   const unresolved = unresolvedPrices + unresolvedRecurring + commercial.unresolved_voucher_claims;
   if (unresolved > 0) {
-    const named = claims.filter((claim) => claim.kind !== "package_price" && !Object.hasOwn(CURRENCY_CAUSES, claim.reason));
+    const named = claims.filter((claim) => claim.kind !== "package_price" && claim.kind !== "query_price" && !Object.hasOwn(CURRENCY_CAUSES, claim.reason));
     causes.push(cause(
       "commercial_claims_unresolved",
       `${unresolved} claim(s) could not be tied to one calculated value (${unresolvedPrices} price, ${unresolvedRecurring} recurring, ${commercial.unresolved_voucher_claims} voucher).${namedClaims(named, unresolved)}`,
@@ -722,6 +735,7 @@ function compactReport(report, journey, plan, executed, issues, observedClaims, 
     compared_price_claims: report.compared_price_claims,
     unresolved_price_claims: report.unresolved_price_claims,
     package_price_claims: report.package_price_claims,
+    ...(report.uncompared_query_price_claims ? { uncompared_query_price_claims: report.uncompared_query_price_claims } : {}),
     extracted_recurrence_claims: report.extracted_recurrence_claims,
     compared_recurrence_claims: report.compared_recurrence_claims,
     unresolved_recurrence_claims: report.unresolved_recurrence_claims,

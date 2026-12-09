@@ -1338,7 +1338,7 @@ test("strict package selection reads bundle composition from rendered card marku
 });
 
 test("strict package selection clicks the quantity-matched bundle before checkout can submit", async () => {
-  const { selectPackageCard } = __qaBrowserTestHooks;
+  const { PACKAGE_CARD_QUERY, selectPackageCard } = __qaBrowserTestHooks;
   const cards = [
     { bundle_id: "bundle-1x", package_id: "1", items: [{ package_id: "1", quantity: 1 }] },
     { bundle_id: "bundle-2x", package_id: "1", items: [{ package_id: "1", quantity: 2 }] },
@@ -1346,7 +1346,7 @@ test("strict package selection clicks the quantity-matched bundle before checkou
   const clicks = [];
   let selectionState = "selected";
   let renderedCards = cards;
-  const candidateSelector = "[data-next-bundle-card], [data-next-selector-card], [data-next-package-id], [data-next-bundle-id]";
+  const candidateSelector = PACKAGE_CARD_QUERY;
   const page = {
     waitForTimeout: async () => {},
     locator(selector) {
@@ -1677,4 +1677,90 @@ test("browser QA names its own rerun command for a missing Playwright package or
   assert.match(browserMissing.message, /npm run qa:install-browser/);
   assert.match(browserMissing.message, /`--browser` or `--test-order`/);
   assert.equal(browserMissing.message.includes("/private/tmp"), false);
+});
+
+test("SDK 0.5 price selectors, option cards, and order.lines receipts are recognized by browser QA (#847)", async () => {
+  const {
+    PACKAGE_CARD_QUERY,
+    assessReceiptRendering,
+    receiptRenderingEvidence,
+    renderedPackageCardCandidates,
+    selectPackageCard,
+    withSdkPriceDisplaySelectors,
+  } = __qaBrowserTestHooks;
+
+  const priceSelectors = withSdkPriceDisplaySelectors([".price-wrapper"]);
+  assert.ok(priceSelectors.includes('[data-next-query="price" i]'));
+  assert.ok(priceSelectors.includes('[data-next-query$=".price" i]'));
+  assert.ok(priceSelectors.includes('[data-next-query][data-next-format="currency" i]'));
+
+  const selectorRoot = { getAttribute: (name) => (name === "data-next-selector" ? "tiers" : null) };
+  const makeOption = (items) => ({
+    closest(query) {
+      if (query.includes("[data-next-option]")) return this;
+      if (query === "[data-next-selector]") return selectorRoot;
+      return null;
+    },
+    hasAttribute(name) { return name === "data-next-option" || name === "data-next-items"; },
+    getAttribute(name) {
+      if (name === "data-next-option") return "";
+      if (name === "data-next-items") return items;
+      return null;
+    },
+    querySelector() { return null; },
+  });
+  const optionNodes = [makeOption("101x1"), makeOption("101x2")];
+  const clicks = [];
+  const page = {
+    waitForTimeout: async () => {},
+    locator(selector) {
+      if (selector === PACKAGE_CARD_QUERY) {
+        return { evaluateAll: async (collect, placement) => collect(optionNodes, placement) };
+      }
+      return {
+        first: () => ({
+          scrollIntoViewIfNeeded: async () => {},
+          click: async () => { clicks.push(selector); },
+          evaluate: async (fn) => fn({
+            closest() { return this; },
+            classList: { contains: () => false },
+            hasAttribute: (name) => name === "data-next-selected",
+            getAttribute: (name) => (name === "data-next-selected" ? "" : null),
+            querySelector: () => null,
+            querySelectorAll: () => [],
+          }),
+        }),
+      };
+    },
+  };
+
+  const candidates = await renderedPackageCardCandidates(page);
+  assert.equal(candidates.length, 2);
+  assert.deepEqual(candidates[1].items, [{ package_id: "101", quantity: 2 }]);
+  await selectPackageCard(page, { packageId: "101", quantity: 2, quantityExplicit: true });
+  assert.deepEqual(clicks, ['[data-next-selector="tiers"] [data-next-option][data-next-items="101x2"]']);
+
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const receiptVm = vmPage({
+    url: "https://campaign.example/receipt/",
+    body: [{
+      tag: "div",
+      attrs: { "data-next-each": "order.lines" },
+      rect: { x: 0, y: 0, width: 320, height: 120 },
+      children: [
+        { tag: "template", children: [{ tag: "div", text: "tpl" }] },
+        { tag: "div", text: "Starter Kit x 1", rect: { x: 0, y: 0, width: 320, height: 40 } },
+        { tag: "div", text: "Bonus Pack x 1", rect: { x: 0, y: 40, width: 320, height: 40 } },
+      ],
+    }],
+  });
+  receiptVm.window.Element = Object;
+  const receiptPage = {
+    waitForFunction: async (fn) => receiptVm.run(`(${fn})()`),
+    evaluate: async (fn, arg) => JSON.parse(JSON.stringify(await receiptVm.run(`(${fn})(${JSON.stringify(arg)})`))),
+  };
+  const renderedReceipt = await receiptRenderingEvidence(receiptPage);
+  assert.equal(renderedReceipt.visible_rendered_item_count, 2);
+  const receipt = assessReceiptRendering(2, renderedReceipt);
+  assert.equal(receipt.ok, true);
 });

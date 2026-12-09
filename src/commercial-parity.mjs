@@ -428,6 +428,34 @@ const PACKAGE_CONTEXT_ATTRIBUTES = Object.freeze(["data-next-package-id", "data-
 export const PACKAGE_PRICE_NOT_RENDERED = "package_price_not_rendered";
 export const PACKAGE_PRICE_NOT_FILLED = "package_price_not_filled";
 export const PACKAGE_PRICE_UNRESOLVED = "package_price_unresolved";
+export const SDK_05_QUERY_PRICE_NOT_COMPARED = "sdk_05_query_price_not_compared";
+
+const QUERY_PRICE_FIELDS = new Set(["price", "subtotal", "total", "total_before_shipping"]);
+
+function extractQueryPrices(nodeIndex, consumeClaim) {
+  const seen = new Set();
+  const claims = [];
+  nodeIndex.nodes.forEach((node) => {
+    const binding = String(node.attrs?.["data-next-query"] || "").trim();
+    if (!binding
+      || nodeIndex.hidden.get(node) === true
+      || nodeIndex.comparison.get(node) === true) return;
+    const format = String(node.attrs?.["data-next-format"] || "").trim().toLowerCase();
+    if (format && format !== "currency") return;
+    const firstPath = binding.split(/\s*[+-]\s*/)[0]?.trim() || "";
+    const parts = firstPath.split(".").filter(Boolean);
+    if (!parts.length || parts[0] === "order") return;
+    const field = parts.at(-1).toLowerCase();
+    if (!QUERY_PRICE_FIELDS.has(field) && format !== "currency") return;
+    const scope = parts[0] === "cart" || parts[0] === "shipping_method" ? "cart" : "offer";
+    const key = `${binding}\u0000${scope}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    consumeClaim();
+    claims.push({ binding, scope });
+  });
+  return claims;
+}
 
 function packageContextId(node) {
   for (let current = node; current; current = current.parent) {
@@ -608,6 +636,7 @@ export function extractCommercialClaims(html, options = {}) {
   };
   const priceClaims = extractPrices(nodeIndex, consumeClaim);
   const packagePriceClaims = extractPackagePrices(nodeIndex, consumeClaim);
+  const queryPriceClaims = extractQueryPrices(nodeIndex, consumeClaim);
   const recurrenceClaims = extractRecurrences(nodeIndex, extractionErrors, consumeClaim);
   const vouchers = extractVouchers(nodeIndex, extractionErrors, consumeClaim, { offerPage: options.pageType === "upsell" || options.pageType === "downsell" });
   const discountClaims = extractDiscountClaims(html);
@@ -619,6 +648,7 @@ export function extractCommercialClaims(html, options = {}) {
     vouchers,
     ...(discountClaims.length ? { discount_claims: discountClaims } : {}),
     ...(packagePriceClaims.length ? { package_price_claims: packagePriceClaims } : {}),
+    ...(queryPriceClaims.length ? { query_price_claims: queryPriceClaims } : {}),
     ...(extractionErrors.length ? { extraction_errors: extractionErrors } : {}),
   };
 }
@@ -666,9 +696,17 @@ function validRenderedBundlePrice(claim) {
     && (claim.text === null || typeof claim.text === "string");
 }
 
+function validQueryPriceClaim(claim) {
+  return record(claim)
+    && typeof claim.binding === "string"
+    && present(claim.binding)
+    && (claim.scope === undefined || claim.scope === "cart" || claim.scope === "offer");
+}
+
 function validCaptureEnvelope(capture) {
   if (!record(capture)) return false;
   if (capture.package_price_claims !== undefined && !Array.isArray(capture.package_price_claims)) return false;
+  if (capture.query_price_claims !== undefined && !Array.isArray(capture.query_price_claims)) return false;
   if (capture.rendered_package_prices !== undefined && !Array.isArray(capture.rendered_package_prices)) return false;
   if (capture.rendered_bundle_prices !== undefined && !Array.isArray(capture.rendered_bundle_prices)) return false;
   if (capture.page_id !== undefined
@@ -688,6 +726,7 @@ function validCapture(capture) {
     && capture.recurrence_claims.every(validRecurrenceClaim)
     && capture.vouchers.every(validVoucherClaim)
     && array(capture.package_price_claims).every(validPackagePriceClaim)
+    && array(capture.query_price_claims).every(validQueryPriceClaim)
     && array(capture.rendered_package_prices).every(validRenderedPackagePrice)
     && array(capture.rendered_bundle_prices).every(validRenderedBundlePrice);
 }
@@ -1542,6 +1581,20 @@ export function createCommercialParityReport(capturesValue, journey, options = {
       counts.unresolved += comparison.unresolved;
       return counts;
     }, { compared: 0, unresolved: 0 });
+  const uncomparedQueryClaims = countsOnly
+    ? []
+    : matched.flatMap(({ capture, page }) => {
+      const governedPricesOnPage = bundlePriceClaimCount(capture) + packagePriceClaimCount(capture);
+      return array(capture.query_price_claims)
+        .filter((claim) => governedPricesOnPage === 0 || claim.scope !== "cart")
+        .map((claim) => ({
+          page_id: findingPage(capture, page),
+          kind: "query_price",
+          binding: `data-next-query="${claim.binding}"`,
+          reason: SDK_05_QUERY_PRICE_NOT_COMPARED,
+        }));
+    });
+  uncomparedQueryClaims.forEach((claim) => unresolvedClaims.push(claim));
 
   return {
     schema_version: COMMERCIAL_PARITY_SCHEMA_VERSION,
@@ -1558,11 +1611,13 @@ export function createCommercialParityReport(capturesValue, journey, options = {
       && missingPages.length === 0
       && priceComparisonCounts.unresolved === 0
       && recurrenceComparisonCounts.unresolved === 0
-      && voucherComparisonCounts.unresolved === 0,
+      && voucherComparisonCounts.unresolved === 0
+      && uncomparedQueryClaims.length === 0,
     extracted_price_claims: extractedPriceClaims,
     compared_price_claims: priceComparisonCounts.compared,
     unresolved_price_claims: priceComparisonCounts.unresolved,
     package_price_claims: { ...packagePriceCounts, unresolved: packagePriceUnresolved },
+    ...(uncomparedQueryClaims.length ? { uncompared_query_price_claims: uncomparedQueryClaims.length } : {}),
     extracted_recurrence_claims: extractedRecurrenceClaims,
     compared_recurrence_claims: recurrenceComparisonCounts.compared,
     unresolved_recurrence_claims: recurrenceComparisonCounts.unresolved,

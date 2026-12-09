@@ -1637,3 +1637,39 @@ test("a funnel printing a non-base listed currency compares in that currency and
     assert.match(usd.assertions[0].actual, /package\.price/);
   }
 });
+
+test("pages pricing only through SDK 0.5 data-next-query bindings report incomplete coverage instead of passing (#846)", async () => {
+  const spec = {
+    schema_version: "4.3",
+    campaign: { campaigns_api_key: "campaign-secret", currency: "USD" },
+    funnels: [{ id: "default", pages: [{ id: "checkout", type: "checkout", order: 1, enabled: true, packages: [{ ref_id: "5", qty: 1 }] }] }],
+  };
+  const runPage = (html) => runCommercialParity({
+    resolved: { rawSpec: spec, spec, proxyBase: "https://proxy.example.test" },
+    captures: [captureCommercialClaims({ page_id: "checkout" }, html)],
+    fetchImpl: async (_url, options) => {
+      const { scenario } = JSON.parse(options.body);
+      return new Response(JSON.stringify(calculateBody(scenario)), { status: 200 });
+    },
+  });
+
+  const sdk05 = await runPage(`
+    <div data-next-selector>
+      <div data-next-option data-next-items="5x1">
+        <span data-next-query="package.5.price">$49.99</span>
+        <del data-next-query="package.5.compare_at_price">$79.99</del>
+      </div>
+    </div>
+    <span data-next-query="cart.total" data-next-format="currency">$49.99</span>
+  `);
+  assert.equal(sdk05.commercial.status, "incomplete");
+  assert.equal(sdk05.commercial.coverage_complete, false);
+  assert.equal(sdk05.commercial.compared_price_claims, 0);
+  assert.deepEqual(incompleteIds(sdk05), ["commercial-parity:incomplete:sdk_05_query_price_not_compared"]);
+  assert.match(sdk05.assertions[0].actual, /data-next-query/);
+  assert.match(sdk05.assertions[0].actual, /0 governed price claim\(s\) compared/);
+
+  const nonPriceOnly = await runPage('<del data-next-query="package.5.compare_at_price">$79.99</del><span data-next-query="order.total">$49.99</span>');
+  assert.equal(nonPriceOnly.commercial.status, "pass");
+  assert.equal(nonPriceOnly.commercial.coverage_complete, true);
+});

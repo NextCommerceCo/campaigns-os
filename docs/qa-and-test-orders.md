@@ -543,6 +543,11 @@ that these claims exist, so a run without `--browser` reports them as
 `package_price_not_rendered`. `verdict.commercial.package_price_claims` counts them.
 Under a `--currency` that is not the Map's they stay unresolved, like the source
 prices above, because the browser pass does not load pages in the run currency.
+Pages that bind prices through SDK 0.5 `data-next-query` (such as
+`package.<ref>.price`, `cart.total`, or `data-next-format="currency"`) without
+governed `data-next-display` price bindings on the page report incomplete
+coverage (`commercial-parity:incomplete:sdk_05_query_price_not_compared`,
+`coverage_complete: false`) rather than passing with zero prices compared.
 
 Only contract-governed claims are compared, and only against `Exact` normalized
 truth. Proven differences emit warn-severity `pricing` assertions named
@@ -1118,7 +1123,8 @@ Use the signals this runner already relies on instead:
   proof path the test-order flow uses. For an in-page check, read the
   `cart:updated` event payload (`items` / `summary.lines`).
 - **In-flight selection (pre-commit):** rendered DOM evidence —
-  `[data-next-bundle-card]` selected state and visible prices — or the bundle
+  `[data-next-bundle-card]` or SDK 0.5 `[data-next-option]` selected state and
+  visible prices (`data-next-display` or `data-next-query`) — or the bundle
   selector's `_getSelectedBundleItems()`. Subtotal/totals reflect the previewed
   selection and are not proof that a line committed.
 
@@ -1808,9 +1814,11 @@ because the SDK never posts an order for an empty cart.
 
 The step runs the **selector probe**: it loads the checkout once and reads it
 for a main-cart selection surface —
-`[data-next-bundle-selector]`, `[data-next-cart-selector]`, or a
+`[data-next-bundle-selector]`, `[data-next-cart-selector]`,
+`[data-next-selector]:not([data-next-defer])`, or a
 `[data-next-package-id]` card, **not** counting anything inside the rendered
-`[data-next-cart-summary]`, order-bump toggles, upsell-context selectors, or
+`[data-next-cart-summary]` or `[data-next-each="cart.lines"]`, order-bump
+toggles, upsell-context or deferred selectors, or
 unrendered `<template>` content. That load is the checkout's only load before
 the entry page, and the run remembers the answer per checkout URL: a
 `tiers:*` plan that drives the same checkout once per tier probes it on the
@@ -2020,17 +2028,18 @@ Two flags target funnels the default-tier drive cannot prove:
 
 - `--select-package <ref[:qty],...>` — **strict** package/bundle card selection.
   Each ref is matched against rendered selector/bundle cards
-  (`[data-next-package-id]`, `[data-next-bundle-card][data-next-bundle-id]`, and
-  the package a bundle card's `data-next-bundle-items` declares, so
+  (`[data-next-package-id]`, `[data-next-bundle-card][data-next-bundle-id]`,
+  SDK 0.5 `[data-next-option][data-next-items]`, and
+  the package a card's `data-next-bundle-items` or `data-next-items` declares, so
   `--select-package 1:2` finds the card declaring
-  `[{"packageId":1,"quantity":2}]` whether or not an inner node repeats the
+  `[{"packageId":1,"quantity":2}]` or `data-next-items="1x2"` whether or not an inner node repeats the
   package id) and clicked. An explicit quantity requires one unambiguous rendered card whose
-  `data-next-bundle-items` composition contains exactly that package and
+  `data-next-bundle-items` or `data-next-items` composition contains exactly that package and
   quantity; package identity alone is not enough. A card declaring several
   items matches by any one of them (`4:1` finds a kit declaring
   `[{"packageId":1,"quantity":2},{"packageId":4,"quantity":1}]`); a card
   declaring the item alone is preferred over one declaring it among others. The card must then expose a
-  selected-state marker (`data-next-selected="true"` / `.next-selected`) after
+  selected-state marker (`data-next-selected="true"`, bare `data-next-selected`, or `.next-selected`) after
   the click. A missing card, ambiguous composition, wrong quantity, or
   unverifiable/refused selection **fails the `selected_bundle` step** instead
   of silently driving the pre-selected default tier. A bundle ref remains an

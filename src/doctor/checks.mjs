@@ -2448,8 +2448,8 @@ function readBoundedScript(realSiteRoot, path, maxBytes) {
   }
 }
 
-function recordCampaignIdentityGate({ subject, pages, expectedApiKey = null, refuseDemoKeys = false, errors, ready, derived }) {
-  const gate = evaluateCampaignIdentity({ subject, pages, expectedApiKey, refuseDemoKeys });
+function recordCampaignIdentityGate({ subject, pages, expectedApiKey = null, refuseDemoKeys = false, allowStarterFamilySlug = null, errors, ready, derived }) {
+  const gate = evaluateCampaignIdentity({ subject, pages, expectedApiKey, refuseDemoKeys, allowStarterFamilySlug });
   if (Array.isArray(derived?.checkpoint_gates)) derived.checkpoint_gates.push(gate);
 
   if (gate.status === "blocked") {

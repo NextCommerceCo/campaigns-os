@@ -5,7 +5,7 @@ import { applyLocalPreviewToCheckpoint, applyLocalPreviewToPolishGate, applyPage
 import { assessEvidenceDebt } from "../evidence-debt.mjs";
 import { withHtmlScanSnapshot } from "../html-scan.mjs";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { shellToken } from "../shell-token.mjs";
 import { cmd } from "../install-invocation.mjs";
 import { commitAssemblyReport, recordProducerStageOutcome } from "../stage-ledger.mjs";
@@ -329,13 +329,17 @@ function inspectBuiltOutput(args) {
   // Cross-page campaign identity (#301). Same placement and the same reasons:
   // family-independent, needs no packet, and the borrowed-page defect it gates
   // is most often introduced on exactly the page-kit campaigns this path
-  // inspects.
+  // inspects. Refuses starter-template demo campaign keys on built merchant
+  // pages while letting raw starter family renders (`_site/<family>/`) pass.
+  const rawStarterFamilySlug = scope.slug || (scope.campaign_dir && basename(dirname(scope.campaign_dir)) === "_site" ? basename(scope.campaign_dir) : null);
   recordCampaignIdentityGate({
     subject: {
       public_route_slug: scope.slug || null,
       site_root: relFromDir(targetRepo, scope.campaign_dir),
     },
     pages: collectBuiltPageIdentityInputs(scope, targetRepo),
+    refuseDemoKeys: true,
+    allowStarterFamilySlug: rawStarterFamilySlug,
     errors,
     ready,
     derived,

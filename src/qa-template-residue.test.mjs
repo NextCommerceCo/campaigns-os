@@ -275,8 +275,17 @@ test("checkout pricing visibility: the cart-summary total is still checked when 
   assert.equal(absent.actual, "0 visible price row(s); 0 visible cart-summary total(s)");
 });
 
-test("pricing visibility: the SDK's data-next-bundle-display price counts on upsell and checkout bundle surfaces", async () => {
+test("pricing visibility: the SDK's data-next-bundle-display and data-next-query prices count on upsell and checkout bundle surfaces", async () => {
   const bundleDisplay = "[data-next-bundle-display*='price' i]";
+  const sdkQueryDisplays = [
+    '[data-next-query="price" i]',
+    '[data-next-query$=".price" i]',
+    '[data-next-query="total" i]',
+    '[data-next-query$=".total" i]',
+    '[data-next-query="subtotal" i]',
+    '[data-next-query$=".subtotal" i]',
+    '[data-next-query][data-next-format="currency" i]',
+  ];
   // A page whose only price is the SDK's bundle-display node: the probe finds
   // one visible element only when that selector is among the targets.
   const browserPage = { evaluate: async (_fn, { targets }) => (targets.includes(bundleDisplay) ? 1 : 0) };
@@ -284,7 +293,7 @@ test("pricing visibility: the SDK's data-next-bundle-display price counts on ups
   const [upsell] = await pricingVisibilityAssertions(browserPage, upsellPage, { brandContract: demeter });
   assert.equal(upsell.id, "pricing.upsell_price_visible:upsell-1");
   assert.equal(upsell.status, "pass");
-  assert.deepEqual(upsell.evidence.selectors, [...demeter.pricing_surfaces.surfaces.upsell.price_row_selectors, bundleDisplay]);
+  assert.deepEqual(upsell.evidence.selectors, [...demeter.pricing_surfaces.surfaces.upsell.price_row_selectors, bundleDisplay, ...sdkQueryDisplays]);
 
   // A checkout bundle surface that omits the attribute still reads it; the
   // total selectors match nothing here, so only the bundle row can pass it.
@@ -292,10 +301,10 @@ test("pricing visibility: the SDK's data-next-bundle-display price counts on ups
   const [checkout] = await pricingVisibilityAssertions(browserPage, checkoutPage, { brandContract });
   assert.equal(checkout.status, "pass");
   assert.equal(checkout.evidence.visible_count, 1);
-  assert.deepEqual(checkout.evidence.selectors, [".price-wrapper", bundleDisplay]);
-  // The shipped surface already lists it once; it is not added twice.
+  assert.deepEqual(checkout.evidence.selectors, [".price-wrapper", bundleDisplay, ...sdkQueryDisplays]);
+  // The shipped surface already lists bundleDisplay once; it is not added twice.
   const [shipped] = await pricingVisibilityAssertions(browserPage, checkoutPage, { brandContract: demeter });
-  assert.deepEqual(shipped.evidence.selectors, demeter.pricing_surfaces.surfaces.checkout_bundle.price_row_selectors);
+  assert.deepEqual(shipped.evidence.selectors, [...demeter.pricing_surfaces.surfaces.checkout_bundle.price_row_selectors, ...sdkQueryDisplays]);
 });
 
 test("checkout pricing visibility: total evidence is omitted when the cart-summary total was not read", () => {

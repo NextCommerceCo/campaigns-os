@@ -2,6 +2,16 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.6] - 2026-12-09
+
+### Fixed
+
+- `doctor` `built_output.upsell_selector_scope` inspects Campaign Cart SDK 0.5 `data-next-selector` containers on built upsell and downsell pages alongside 0.4 `data-next-bundle-selector` containers, blocking unscoped 0.5 selectors that omit `data-next-defer` (#844).
+- `qa` commercial parity explicitly reports `commercial-parity:incomplete:sdk_05_query_price_not_compared` (`status: "incomplete"`, `coverage_complete: false`) when a matched page binds prices through SDK 0.5 `data-next-query` with zero governed `data-next-display` prices compared, rather than reporting `pass` (#846).
+- `qa run` recognizes SDK 0.5 markup across its browser and test-order checks: `[data-next-selector]:not([data-next-defer])` on the checkout selection-surface probe, `data-next-query` price bindings on upsell and checkout price visibility checks, standalone `[data-next-option][data-next-items]` order bumps and selector option cards under `--cart` / `--select-package`, and `[data-next-each="order.lines"]` receipt line lists (#847).
+- `doctor --built` refuses built merchant pages bound to a starter-template demo campaign key (`built_output.campaign_identity.demo_key_bound`) while allowing raw starter family renders (`_site/<family>/`) carrying that family's own demo key (#701).
+- Bundled skills advance to `1.72.2+skills.2` with `data-next-selector` / `data-next-defer` upsell guidance in `next-campaigns-os`.
+
 ## [1.72.2+agent.5] - 2026-12-06
 
 ### Fixed

@@ -1,6 +1,7 @@
 // Starter-template demo campaign keys are refused where a run speaks for a
-// merchant campaign (#701): packet-mode doctor and qa run. `doctor --built` on
-// a raw family render is not refused; the certified-family goldens cover that.
+// merchant campaign (#701): packet-mode doctor, `doctor --built` on built
+// merchant pages, and qa run. `doctor --built` on a raw starter family render
+// (`_site/<family>/`) is not refused; the certified-family goldens cover that.
 
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { test } from "node:test";
 import { CAMPAIGN_IDENTITY_KINDS, evaluateCampaignIdentity } from "./campaign-identity.mjs";
 import { DEMO_CAMPAIGN_KEYS_PATH, demoCampaignKeys, isDemoCampaignKey, parseDemoCampaignKeys } from "./demo-campaign-keys.mjs";
 import { validateCampaignIdentity } from "./doctor/checks.mjs";
-import { doctorPacket } from "./doctor/inspect.mjs";
+import { doctorBuiltOutput, doctorPacket } from "./doctor/inspect.mjs";
 import { demoExpectedAssertion, expectedBinding, observeBinding, sentDemoKey, sentKeyAssertions } from "./qa-binding-evidence.mjs";
 import { __qaNodeTestHooks } from "./qa-node.mjs";
 
@@ -83,6 +84,35 @@ test("packet-mode doctor blocks a built page bound to a demo key", () => {
     assert.deepEqual(errors.map((issue) => issue.code), [CAMPAIGN_IDENTITY_KINDS.demo_key_bound]);
   } finally {
     rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("doctor --built blocks a built merchant site bound to a demo key while allowing a raw starter family render", () => {
+  const writeBuilt = (slug, key) => {
+    const repo = mkdtempSync(join(tmpdir(), `demo-key-built-${slug}-`));
+    mkdirSync(join(repo, "_site", slug, "checkout"), { recursive: true });
+    writeFileSync(join(repo, "_site", slug, "config.js"), `window.nextConfig = {\n  apiKey: "${key}",\n};\n`);
+    writeFileSync(join(repo, "_site", slug, "checkout", "index.html"), `<html><head><script src="/${slug}/config.js"></script><meta name="next-page-type" content="checkout"></head><body></body></html>`);
+    return repo;
+  };
+
+  const merchantRepo = writeBuilt(SLUG, DEMO_KEYS[0]);
+  const starterRepo = writeBuilt("apollo", DEMO_KEYS[0]);
+  try {
+    const withoutFamily = doctorBuiltOutput({ built: merchantRepo });
+    assert.equal(withoutFamily.ok, false);
+    assert.equal(withoutFamily.status, "blocked");
+    assert.ok(withoutFamily.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound));
+
+    const withFamily = doctorBuiltOutput({ built: merchantRepo, family: "apollo" });
+    assert.equal(withFamily.ok, false);
+    assert.ok(withFamily.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound));
+
+    const rawStarter = doctorBuiltOutput({ built: starterRepo, family: "apollo" });
+    assert.equal(rawStarter.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound), false);
+  } finally {
+    rmSync(merchantRepo, { recursive: true, force: true });
+    rmSync(starterRepo, { recursive: true, force: true });
   }
 });
 

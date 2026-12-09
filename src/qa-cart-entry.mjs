@@ -246,13 +246,15 @@ function describe(page, resolution) {
 // selectors, and <template> content the SDK has not rendered.
 export function checkoutSelectionSurfaceScript() {
   return () => {
-    const EXCLUDED_ANCESTORS = "[data-next-cart-summary], [data-next-toggle-card], [data-next-package-toggle], [data-next-bump], [data-next-upsell-context], [data-next-upsell], template";
-    const candidates = Array.from(document.querySelectorAll("[data-next-bundle-selector], [data-next-cart-selector], [data-next-package-id]"));
+    const EXCLUDED_ANCESTORS = '[data-next-cart-summary], [data-next-each="cart.lines"], [data-next-toggle-card], [data-next-package-toggle], [data-next-bump], [data-next-upsell-context], [data-next-upsell], template';
+    const candidates = Array.from(document.querySelectorAll("[data-next-bundle-selector], [data-next-cart-selector], [data-next-package-id], [data-next-selector]:not([data-next-defer])"));
     const counted = candidates.filter((element) => !element.closest(EXCLUDED_ANCESTORS));
+    const selector05 = counted.filter((element) => element.hasAttribute("data-next-selector")).length;
     const kinds = {
       bundle_selector: counted.filter((element) => element.hasAttribute("data-next-bundle-selector")).length,
       cart_selector: counted.filter((element) => element.hasAttribute("data-next-cart-selector")).length,
       package_card: counted.filter((element) => element.hasAttribute("data-next-package-id")).length,
+      ...(selector05 ? { selector: selector05 } : {}),
     };
     return { count: counted.length, kinds, excluded: candidates.length - counted.length };
   };
