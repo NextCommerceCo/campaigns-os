@@ -7533,10 +7533,10 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.2+agent.7",
-      "changelog_sha256": "6534417ec39fabf1bbb8b26e155cfc7b728b223fdc62765227121432ea892374",
-      "agent_impact": "The contribution-intake skill is retired with no replacement: it is gone from skills.json and the bundle, listed under retired_skills, and its name is reserved. install-skills removes this repository's installed copy and reports it as retired, so tooling status lists that sweep as a refresh action. AGENTS.md no longer routes agent-surface suggestions to it. next-campaigns-sdk-bump asks about test orders once (follow the developer's answer for this campaign, otherwise ask once before the first test order) instead of approving each one. Bundled skills carry revision 1.72.2+skills.3: an agent that loaded an earlier revision should start a fresh session.",
+      "changelog_sha256": "391cb3a7f897be211e74f8eb037e24528be678868b6ee09e38372ae4457cc4ba",
+      "agent_impact": "The contribution-intake skill is retired with no replacement: it is gone from skills.json and the bundle, listed under retired_skills, and its name is reserved. install-skills removes this repository's installed copy from each platform it is run for and reports it as retired; tooling status names the install-skills --platform command for each platform still holding a stale copy. AGENTS.md no longer routes agent-surface suggestions to it. next-campaigns-sdk-bump asks about test orders once throughout: an answer already given for the same live slugs and orders stands; otherwise it asks once, with the full list, before the first test order, and again only if the scope grows. Bundled skills carry revision 1.72.2+skills.3: an agent that loaded an earlier revision should start a fresh session.",
       "compatibility": "compatible",
-      "migration": "Run install-skills to get 1.72.2+skills.3; it also removes an installed contribution-intake copy. A copy in a directory install-skills does not manage (for example ~/.cursor/skills) must be deleted by hand.",
+      "migration": "Run tooling status and the install-skills --platform <platform> command its refresh action names for each platform with a stale copy (a bare install-skills refreshes Claude only); that installs 1.72.2+skills.3 and removes an installed contribution-intake copy. A copy in a directory install-skills does not manage must be deleted by hand.",
       "changes": [
         {
           "class": "documentation",
@@ -7614,7 +7614,7 @@
           "class": "skill",
           "path": "skills/next-campaigns-sdk-bump/SKILL.md",
           "surface_entry": null,
-          "summary": "The opening no longer has the developer approve each test order: follow their answer for this campaign, otherwise ask once before the first test order, as Approval gates says. Revision 1.72.2+skills.3, version one patch higher."
+          "summary": "Test orders are asked about once throughout (opening, Approval gates, step 1, the 3-D Secure order): an answer already given for the same live slugs and orders stands; otherwise ask once with the full list before the first test order, and again only if the scope grows. Revision 1.72.2+skills.3, version one patch higher."
         },
         {
           "class": "cli_surface",
@@ -7623,7 +7623,7 @@
           "summary": "install-skills' note for a swept retired skill says \"retired with no replacement\" when the record names none, instead of \"renamed to a new id\"."
         }
       ],
-      "entry_sha256": "f8c2249191878eb3b966c9442c62ad134b8ce88e25b36d8b92b2b02c3b204733"
+      "entry_sha256": "a9e3aa02a1c2391e376713a0c3f44b4339930fae7e7698cd49841a7dd1c6eaab"
     }
   ]
 }
