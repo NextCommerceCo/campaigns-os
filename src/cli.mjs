@@ -6879,9 +6879,9 @@ function sweepRetiredSkills({ retired, target, targetDir, dryRun }) {
         platform_label: target.platform_label,
         destination,
         replaced_by: record.replaced_by || null,
-        note: dryRun
-          ? `Stale retired skill would be removed (renamed to ${record.replaced_by || "a new id"}).`
-          : `Stale retired skill removed (renamed to ${record.replaced_by || "a new id"}).`,
+        note: `${dryRun ? "Stale retired skill would be removed" : "Stale retired skill removed"} (${
+          record.replaced_by ? `renamed to ${record.replaced_by}` : "retired with no replacement"
+        }).`,
       });
     } else {
       swept.push({

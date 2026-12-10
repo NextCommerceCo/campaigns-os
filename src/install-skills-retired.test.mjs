@@ -62,8 +62,36 @@ test("install removes OUR stale retired copy and reports it", () => {
     assert.ok(swept, "sweep result missing from skills output");
     assert.equal(swept.action, "retired");
     assert.equal(swept.replaced_by, "next-campaigns-os-setup");
+    assert.equal(swept.note, "Stale retired skill removed (renamed to next-campaigns-os-setup).");
     assert.equal(existsSync(join(target, RETIRED_ID)), false, "stale dir must be removed");
     assert.equal(existsSync(join(target, "next-campaigns-os-setup", "SKILL.md")), true, "renamed skill installs");
+  } finally {
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test("install removes a retired skill that has no replacement and says so", () => {
+  const target = mkdtempSync(join(tmpdir(), "campaigns-os-install-test-"));
+  const dir = join(target, "contribution-intake");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "SKILL.md"),
+    `---
+name: contribution-intake
+version: 1.0.71
+description: Turn a suggestion about the agent surface into a classified, evidence-checked proposal and, only with attended approval, one issue on this repository's tracker.
+---
+
+# Contribution intake
+`,
+  );
+  try {
+    const swept = runInstall(target).skills.find((skill) => skill.name === "contribution-intake");
+    assert.ok(swept, "sweep result missing from skills output");
+    assert.equal(swept.action, "retired");
+    assert.equal(swept.replaced_by, null);
+    assert.equal(swept.note, "Stale retired skill removed (retired with no replacement).");
+    assert.equal(existsSync(dir), false, "stale dir must be removed");
   } finally {
     rmSync(target, { recursive: true, force: true });
   }

@@ -7525,6 +7525,105 @@
         }
       ],
       "entry_sha256": "365d7b44bccc71d94e000c49914dcece92125ca6e3ab0e507b6d347ed2aaec42"
+    },
+    {
+      "id": "RL-0405",
+      "sequence": 387,
+      "date": "2026-12-09",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.7",
+      "changelog_sha256": "391cb3a7f897be211e74f8eb037e24528be678868b6ee09e38372ae4457cc4ba",
+      "agent_impact": "The contribution-intake skill is retired with no replacement: it is gone from skills.json and the bundle, listed under retired_skills, and its name is reserved. install-skills removes this repository's installed copy from each platform it is run for and reports it as retired; tooling status names the install-skills --platform command for each platform still holding a stale copy. AGENTS.md no longer routes agent-surface suggestions to it. next-campaigns-sdk-bump asks about test orders once throughout: an answer already given for the same live slugs and orders stands; otherwise it asks once, with the full list, before the first test order, and again only if the scope grows. Bundled skills carry revision 1.72.2+skills.3: an agent that loaded an earlier revision should start a fresh session.",
+      "compatibility": "compatible",
+      "migration": "Run tooling status and the install-skills --platform <platform> command its refresh action names for each platform with a stale copy (a bare install-skills refreshes Claude only); that installs 1.72.2+skills.3 and removes an installed contribution-intake copy. A copy in a directory install-skills does not manage must be deleted by hand.",
+      "changes": [
+        {
+          "class": "documentation",
+          "path": "AGENTS.md",
+          "surface_entry": "AGENTS.md",
+          "summary": "The charter's skill routing drops contribution-intake."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/skills-revision.md",
+          "surface_entry": "docs/skills-revision.md",
+          "summary": "Examples name 1.72.2+skills.3."
+        },
+        {
+          "class": "skill",
+          "path": "skills.json",
+          "surface_entry": "skills.json",
+          "summary": "bundle_revision 1.72.2+skills.3; contribution-intake removed from skills and recorded under retired_skills with no replacement; each remaining skill one patch higher."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-lifecycle-orientation/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-readback-classification/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-run-evidence/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-build/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os-setup/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-polish/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-qa/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.3; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/contribution-intake/SKILL.md",
+          "surface_entry": null,
+          "summary": "Deleted: the skill is retired with no replacement."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-sdk-bump/SKILL.md",
+          "surface_entry": null,
+          "summary": "Test orders are asked about once throughout (opening, Approval gates, step 1, the 3-D Secure order): an answer already given for the same live slugs and orders stands; otherwise ask once with the full list before the first test order, and again only if the scope grows. Revision 1.72.2+skills.3, version one patch higher."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/cli.mjs",
+          "surface_entry": null,
+          "summary": "install-skills' note for a swept retired skill says \"retired with no replacement\" when the record names none, instead of \"renamed to a new id\"."
+        }
+      ],
+      "entry_sha256": "a9e3aa02a1c2391e376713a0c3f44b4339930fae7e7698cd49841a7dd1c6eaab"
     }
   ]
 }
