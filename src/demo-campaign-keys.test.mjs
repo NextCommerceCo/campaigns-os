@@ -108,6 +108,11 @@ test("doctor --built blocks a built merchant site bound to a demo key while allo
     assert.equal(withFamily.ok, false);
     assert.ok(withFamily.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound));
 
+    const outsideSite = join(merchantRepo, "dist");
+    cpSync(join(starterRepo, "_site"), outsideSite, { recursive: true });
+    const explicitSlug = doctorBuiltOutput({ built: outsideSite, slug: "apollo" });
+    assert.ok(explicitSlug.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound));
+
     const rawStarter = doctorBuiltOutput({ built: starterRepo, family: "apollo" });
     assert.equal(rawStarter.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound), false);
   } finally {

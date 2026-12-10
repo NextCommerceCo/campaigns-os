@@ -3189,7 +3189,7 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
   const pageType = contractPageType(page);
   const settle = { timeoutMs: options.priceSettleTimeoutMs };
   if (["upsell", "downsell"].includes(pageType)) {
-    const selectors = withSdkPriceDisplaySelectors(surfaces.upsell?.price_row_selectors);
+    const selectors = withSdkPriceDisplaySelectors(surfaces.upsell?.price_row_selectors, { offer: true });
     if (!selectors.length) return [];
     const visibleCount = await settledVisiblePriceRows(browserPage, selectors, settle);
     // Nothing priced is visible. QA opens the upsell URL without the order
@@ -3432,25 +3432,25 @@ async function readRenderedPackagePrices(browserPage, { timeoutMs = DEFAULT_SETT
 // also counts that attribute; an empty list stays empty so a contract that
 // declares no rows keeps skipping the count.
 const SDK_BUNDLE_PRICE_DISPLAY_SELECTOR = "[data-next-bundle-display*='price' i]";
-const SDK_QUERY_PRICE_DISPLAY_SELECTORS = Object.freeze([
-  '[data-next-query="price" i]',
-  '[data-next-query$=".price" i]',
-  '[data-next-query="total" i]',
-  '[data-next-query$=".total" i]',
-  '[data-next-query="subtotal" i]',
-  '[data-next-query$=".subtotal" i]',
-  '[data-next-query][data-next-format="currency" i]',
-]);
-const SDK_TEXT_REQUIRED_PRICE_SELECTOR = [SDK_BUNDLE_PRICE_DISPLAY_SELECTOR, ...SDK_QUERY_PRICE_DISPLAY_SELECTORS].join(", ");
+const SDK_TEXT_REQUIRED_PRICE_SELECTOR = `${SDK_BUNDLE_PRICE_DISPLAY_SELECTOR}, [data-next-query]`;
 
-function withSdkPriceDisplaySelectors(selectors) {
-  const list = Array.isArray(selectors) ? selectors : [];
-  if (!list.length) return list;
-  const out = [...list];
-  for (const extra of [SDK_BUNDLE_PRICE_DISPLAY_SELECTOR, ...SDK_QUERY_PRICE_DISPLAY_SELECTORS]) {
-    if (!out.includes(extra)) out.push(extra);
+function withSdkPriceDisplaySelectors(selectors, { offer = false } = {}) {
+  if (!Array.isArray(selectors) || !selectors.length) return [];
+  const out = new Set([...selectors, SDK_BUNDLE_PRICE_DISPLAY_SELECTOR]);
+  const excluded = [":is(s, del, strike)", ":is(s, del, strike) *",
+    '[data-next-query*="compare_at" i]', '[data-next-query*="original_" i]', '[data-next-query^="order." i]'];
+  if (offer) excluded.push('[data-next-query^="cart." i]', '[data-next-query^="shipping_method." i]');
+  const sellingPrice = `:not(${excluded.join(", ")})`;
+  for (const field of ["price", "total", "subtotal", "total_before_shipping"]) {
+    out.add(`[data-next-query="${field}" i]${sellingPrice}`);
+    out.add(`[data-next-query$=".${field}" i]${sellingPrice}`);
   }
-  return out;
+  for (const format of ["currency", "currency_code", "currency_rounded", "amount"]) {
+    // A custom money field on an offer counts within the offer that owns it.
+    const scope = offer ? ":is([data-next-selector], [data-next-option], [data-next-upsell]) " : "";
+    out.add(`${scope}[data-next-query][data-next-format="${format}" i]${sellingPrice}`);
+  }
+  return [...out];
 }
 
 // Visible = non-zero bounding box, display != none, visibility != hidden. This
@@ -5271,13 +5271,16 @@ async function receiptRenderingEvidence(page) {
         ["data-next-line-item", Array.from(container.querySelectorAll("[data-next-line-item]"))],
         ["direct-listitem", Array.from(container.querySelectorAll(':scope > [role="listitem"]'))],
       ];
+      const template = isEachOrderLines ? Array.from(container.children).find((child) => child.tagName.toLowerCase() === "template") : null;
+      const templateWidth = template?.content?.children?.length || 0;
+      const completeCopies = templateWidth > 0 && directChildren.length % templateWidth === 0;
       const explicitItemGroup = explicitItemGroups.find(([, items]) => items.length > 0);
       const explicitItems = explicitItemGroup?.[1] || [];
       // OrderItemListEnhancer owns `order-has-items` on 0.4; SDK 0.5's
       // `data-next-each="order.lines"` clones its child <template> once per
       // order line and toggles `data-next-empty` when empty.
       const hasItemsState = isEachOrderLines
-        ? (!container.hasAttribute("data-next-empty") && directChildren.length > 0)
+        ? (completeCopies && !container.hasAttribute("data-next-empty") && directChildren.length > 0)
         : (container.classList.contains("order-has-items")
           && !container.classList.contains("order-loading")
           && !container.classList.contains("order-error")
@@ -5285,15 +5288,13 @@ async function receiptRenderingEvidence(page) {
       let itemCandidateCount = 0;
       let visibleItemCount = 0;
       let itemDetection = "none";
-      if (explicitItems.length) {
+      if (explicitItems.length && !isEachOrderLines) {
         itemCandidateCount = explicitItems.length;
         visibleItemCount = explicitItems.filter(visible).length;
         itemDetection = explicitItemGroup[0];
       } else if (isEachOrderLines && hasItemsState) {
-        const template = container.querySelector(":scope > template");
-        const perLine = Math.max(1, template?.content?.children?.length || 1);
-        for (let start = 0; start < directChildren.length; start += perLine) {
-          const group = directChildren.slice(start, start + perLine);
+        for (let start = 0; start < directChildren.length; start += templateWidth) {
+          const group = directChildren.slice(start, start + templateWidth);
           itemCandidateCount += 1;
           if (group.some(visible)) visibleItemCount += 1;
         }
@@ -5559,6 +5560,7 @@ async function applyCartBesideSelection(page, cart, { selectedPackages, selected
         continue;
       }
     }
+    if (target.toggle && target.option_id !== undefined && target.selected) continue;
     const control = page.locator(PACKAGE_CARD_QUERY).nth(target.element_index);
     const perpetual = await scrollControlIntoView(control);
     await clickControl(control, { timeout: 5000, forceFallback: false, perpetual }).catch(() => {});
@@ -5570,7 +5572,7 @@ async function applyCartBesideSelection(page, cart, { selectedPackages, selected
 // selection alone, and reconciliation reports the quantity the order carried.
 async function selectCartBundleCard(page, bundleCards, item) {
   const ref = String(item.packageId);
-  const { selected_bundle_items: selected = [] } = await checkoutDisplayEvidence(page);
+  const { selected_bundle_items: selected = [], active_toggle_package_ids: active = [] } = await checkoutDisplayEvidence(page);
   if (selected.some((card) => card.items?.some((entry) => entry.package_id === ref && entry.quantity === item.quantity))) return;
   let candidate;
   try {
@@ -5578,6 +5580,7 @@ async function selectCartBundleCard(page, bundleCards, item) {
   } catch {
     return;
   }
+  if (candidate.standalone_option && active.includes(ref)) return;
   const target = page.locator(packageCardClickSelector(candidate)).first();
   if (await target.count().catch(() => 0)) {
     const perpetual = await scrollControlIntoView(target);
@@ -5631,6 +5634,17 @@ async function selectPackageCard(page, item, cards = []) {
 
 const PACKAGE_CARD_QUERY = "[data-next-bundle-card], [data-next-selector-card], [data-next-package-id], [data-next-bundle-id], [data-next-option]";
 
+function sdkOptionItems({ rawItems, quantity, min, max }) {
+  const multiplier = Math.min(Math.max(Math.round(Number(quantity) || 1), Number(min) || 1), Number(max) || 999);
+  const items = String(rawItems || "").split(",").flatMap((part) => {
+    const match = /^\s*(\d+)\s*(?:x\s*(\d+))?\s*$/i.exec(part);
+    if (!match) return [];
+    const units = Number(match[2] ?? 1) * multiplier;
+    return Number(match[1]) > 0 && Number.isFinite(units) && units > 0 ? [{ package_id: String(Number(match[1])), quantity: units }] : [];
+  });
+  return items.length ? items : null;
+}
+
 // `placement` adds where each card sits: its selector group (an index valid
 // for this read only, null for a card in no recognised selector container,
 // whose own wrapper says nothing about which cards it swaps with), whether it
@@ -5638,7 +5652,7 @@ const PACKAGE_CARD_QUERY = "[data-next-bundle-card], [data-next-selector-card], 
 // style toggle rather than a selector card, and the index of its element in
 // PACKAGE_CARD_QUERY so that one exact element can be clicked.
 async function renderedPackageCardCandidates(page, { placement = false } = {}) {
-  return page.locator(PACKAGE_CARD_QUERY).evaluateAll((elements, withPlacement) => {
+  const candidates = await page.locator(PACKAGE_CARD_QUERY).evaluateAll((elements, withPlacement) => {
     const esc = (value) => (typeof CSS !== "undefined" && typeof CSS.escape === "function"
       ? CSS.escape(String(value))
       : String(value).replace(/["\\]/g, "\\$&"));
@@ -5671,16 +5685,6 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         return null;
       }
     };
-    const parseSdk05Items = (value) => {
-      if (!value) return null;
-      const items = String(value)
-        .split(",")
-        .map((part) => /^\s*(\d+)\s*(?:x\s*(\d+))?\s*$/i.exec(part))
-        .filter(Boolean)
-        .map((match) => ({ package_id: String(Number(match[1])), quantity: Number(match[2] ?? 1) }))
-        .filter((entry) => Number(entry.package_id) > 0 && Number.isFinite(entry.quantity) && entry.quantity > 0);
-      return items.length ? items : null;
-    };
     for (const [index, element] of elements.entries()) {
       const card = element.closest("[data-next-bundle-card], [data-next-selector-card], [data-next-option]") || element;
       if (seen.has(card)) continue;
@@ -5695,9 +5699,8 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         : card.querySelector("[data-next-package-id]");
       const packageId = packageNode?.getAttribute("data-next-package-id") || null;
       let items = parseItems(card.getAttribute("data-next-bundle-items"));
-      if (!items && isOptionCard) items = parseSdk05Items(card.getAttribute("data-next-items"));
       const declaredQuantity = Number(card.getAttribute("data-next-quantity"));
-      if (!items && packageId && Number.isFinite(declaredQuantity) && declaredQuantity > 0) {
+      if (!items && !(isOptionCard && card.getAttribute("data-next-items")) && packageId && Number.isFinite(declaredQuantity) && declaredQuantity > 0) {
         items = [{ package_id: packageId, quantity: declaredQuantity }];
       }
       const candidate = { bundle_id: bundleId, package_id: packageId, items };
@@ -5711,10 +5714,23 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         const inUpsell = Boolean(upsellParent && upsellParent !== card);
         standaloneOption = !inSelector && !inUpsell;
         candidate.option_id = optionId;
+        if (standaloneOption) candidate.standalone_option = true;
+        if (!items && rawItems) candidate.option = {
+          rawItems,
+          quantity: inSelector ? declaredQuantity : 1,
+          min: inSelector ? card.getAttribute("data-next-min-quantity") : null,
+          max: inSelector ? card.getAttribute("data-next-max-quantity") : null,
+        };
         if (!bundleId && !packageId) {
-          const optionAttr = optionId ? `[data-next-option="${esc(optionId)}"]` : "[data-next-option]";
+          const optionAttr = `[data-next-option="${esc(optionId)}"]`;
           const itemsAttr = rawItems ? `[data-next-items="${esc(rawItems)}"]` : "";
-          const optionSelector = optionId || rawItems ? `${optionAttr}${itemsAttr}` : null;
+          let quantityAttr = "";
+          if (!optionId && inSelector) {
+            quantityAttr = card.hasAttribute("data-next-quantity")
+              ? `[data-next-quantity="${esc(card.getAttribute("data-next-quantity"))}"]`
+              : ":not([data-next-quantity])";
+          }
+          const optionSelector = optionId || rawItems ? `${optionAttr}${itemsAttr}${quantityAttr}` : null;
           if (optionSelector) {
             if (inSelector) {
               const selectorId = selectorParent.getAttribute("data-next-selector") || "";
@@ -5731,7 +5747,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         const isLegacyToggle = Boolean(!isOptionCard && legacyToggleParent && (legacyToggleParent !== element || element.hasAttribute("data-next-package-toggle") || element.hasAttribute("data-next-toggle-card") || element.hasAttribute("data-next-bump")));
         Object.assign(candidate, {
           group: standaloneOption ? null : groupOf(card),
-          selected: isSelected(card),
+          selected: isSelected(card) || (standaloneOption && card.hasAttribute("data-next-in-cart") && card.getAttribute("data-next-in-cart") !== "false"),
           toggle: Boolean(isLegacyToggle || standaloneOption),
           element_index: index,
         });
@@ -5740,6 +5756,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
     }
     return cards;
   }, placement).catch(() => []);
+  return candidates.map(({ option, ...candidate }) => option ? { ...candidate, items: sdkOptionItems(option) } : candidate);
 }
 
 function packageCardIdentity(candidate) {
@@ -5788,9 +5805,11 @@ function resolvePackageCardCandidate(candidates, item) {
     throw new Error(`--select-package ${ref}: no rendered card exposes that package or bundle identity`);
   }
 
+  const packageRequest = matchingRef.some((candidate) =>
+    candidate.package_id === ref || candidate.items?.some((entry) => entry.package_id === ref));
   const exactBundle = matchingRef.filter((candidate) => (
     String(candidate?.bundle_id || "") === ref
-    || (ref && String(candidate?.option_id || "") === ref)
+    || (!packageRequest && ref && String(candidate?.option_id || "") === ref)
   ));
   if (exactBundle.length === 1) return exactBundle[0];
   if (exactBundle.length > 1) {
@@ -6769,7 +6788,7 @@ function checkoutTotalSelectors() {
 }
 
 async function checkoutDisplayEvidence(browserPage) {
-  return browserPage.evaluate(async (totalSelectors) => {
+  const display = await browserPage.evaluate(async (totalSelectors) => {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
     const ID_ATTRIBUTES = ["data-package-id", "data-next-package-id", "data-next-bundle-id"];
     const readId = (element) => {
@@ -6871,17 +6890,6 @@ async function checkoutDisplayEvidence(browserPage) {
         return null;
       }
     };
-    const parseSdk05OptionItems = (card) => {
-      const raw = card.getAttribute("data-next-items");
-      if (!raw) return null;
-      const items = String(raw)
-        .split(",")
-        .map((part) => /^\s*(\d+)\s*(?:x\s*(\d+))?\s*$/i.exec(part))
-        .filter(Boolean)
-        .map((match) => ({ package_id: String(Number(match[1])), quantity: Number(match[2] ?? 1) }))
-        .filter((entry) => Number(entry.package_id) > 0 && Number.isFinite(entry.quantity) && entry.quantity > 0);
-      return items.length ? items : null;
-    };
     const isCardSelected = (card) => (
       card.classList.contains("next-selected")
       || (card.hasAttribute("data-next-selected") && card.getAttribute("data-next-selected") !== "false")
@@ -6903,37 +6911,30 @@ async function checkoutDisplayEvidence(browserPage) {
       ));
     // A card whose data-next-bundle-items is malformed or empty is kept with
     // items: null, so reconciliation knows a selected card declared nothing.
-    const selectedBundleItems = [
-      ...selectedBundleCards
-        .filter((card) => card.hasAttribute("data-next-bundle-items"))
-        .map((card) => ({ bundle_id: card.getAttribute("data-next-bundle-id") || null, items: declaredItems(card) })),
-      ...selectedSdk05Options
-        .filter((card) => card.hasAttribute("data-next-items"))
-        .map((card) => ({ bundle_id: card.getAttribute("data-next-option") || null, items: parseSdk05OptionItems(card) })),
-      ...activeSdk05Bumps
-        .filter((card) => card.hasAttribute("data-next-items"))
-        .map((card) => ({ bundle_id: card.getAttribute("data-next-option") || null, items: parseSdk05OptionItems(card) })),
-    ];
-    const selectedBundles = [
-      ...selectedBundleCards
-        .flatMap((card) => declaredItems(card)?.map((item) => item.package_id) || [idOf(card)]),
-      ...selectedSdk05Options
-        .flatMap((card) => parseSdk05OptionItems(card)?.map((item) => item.package_id) || [idOf(card)]),
-    ].filter(Boolean);
+    const selectedBundleItems = selectedBundleCards
+      .filter((card) => card.hasAttribute("data-next-bundle-items"))
+      .map((card) => ({ bundle_id: card.getAttribute("data-next-bundle-id") || null, items: declaredItems(card) }));
+    const selectedBundles = selectedBundleCards
+      .flatMap((card) => declaredItems(card)?.map((item) => item.package_id) || [idOf(card)])
+      .filter(Boolean);
+    const optionData = (card) => ({
+      bundle_id: card.getAttribute("data-next-option") || null,
+      rawItems: card.getAttribute("data-next-items"),
+      quantity: card.getAttribute("data-next-quantity"),
+      min: card.getAttribute("data-next-min-quantity"),
+      max: card.getAttribute("data-next-max-quantity"),
+    });
 
-    const activeToggles = [
-      ...Array.from(document.querySelectorAll("[data-next-package-toggle], [data-next-toggle-card], [data-next-bump]"))
-        .filter((toggle) => (
-          toggle.classList.contains("next-active")
-          || toggle.classList.contains("next-in-cart")
-          || toggle.classList.contains("next-selected")
-          || toggle.getAttribute("aria-pressed") === "true"
-          || toggle.querySelector('input[type="checkbox"]')?.checked === true
-        ))
-        .map(idOf),
-      ...activeSdk05Bumps
-        .flatMap((toggle) => parseSdk05OptionItems(toggle)?.map((item) => item.package_id) || [idOf(toggle)]),
-    ].filter(Boolean);
+    const activeToggles = Array.from(document.querySelectorAll("[data-next-package-toggle], [data-next-toggle-card], [data-next-bump]"))
+      .filter((toggle) => (
+        toggle.classList.contains("next-active")
+        || toggle.classList.contains("next-in-cart")
+        || toggle.classList.contains("next-selected")
+        || toggle.getAttribute("aria-pressed") === "true"
+        || toggle.querySelector('input[type="checkbox"]')?.checked === true
+      ))
+      .map(idOf)
+      .filter(Boolean);
 
     const discountRows = summaries.flatMap((summary) => (
       renderedChildren(summary, "[data-next-discounts]")
@@ -6953,6 +6954,8 @@ async function checkoutDisplayEvidence(browserPage) {
       // Uncapped, like selected_bundle_package_ids: every selected card's
       // items are reconciled.
       selected_bundle_items: selectedBundleItems,
+      options: selectedSdk05Options.map(optionData),
+      bumps: activeSdk05Bumps.map((card) => ({ rawItems: card.getAttribute("data-next-items") })),
       active_toggle_package_ids: [...new Set(activeToggles)],
       discount_rows: discountRows.slice(0, 20),
       total_text: totalNode ? clean(totalNode.textContent) : null,
@@ -6967,6 +6970,15 @@ async function checkoutDisplayEvidence(browserPage) {
     total_text: null,
     collector_error: error instanceof Error ? error.message : String(error),
   }));
+  if (!display.options && !display.bumps) return display;
+  const { options = [], bumps = [], ...evidence } = display;
+  const optionCards = options.map((option) => ({ bundle_id: option.bundle_id, items: sdkOptionItems(option) }));
+  const bumpItems = bumps.flatMap((option) => sdkOptionItems(option) || []);
+  const selectedIds = optionCards.flatMap((card) => (card.items || []).map((item) => item.package_id));
+  evidence.selected_bundle_items.push(...optionCards);
+  evidence.selected_bundle_package_ids = [...new Set([...evidence.selected_bundle_package_ids, ...selectedIds])];
+  evidence.active_toggle_package_ids = [...new Set([...evidence.active_toggle_package_ids, ...bumpItems.map((item) => item.package_id)])];
+  return evidence;
 }
 
 function parseDisplayedMoney(text) {

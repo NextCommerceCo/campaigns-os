@@ -908,11 +908,11 @@ test("checkoutSelectionSurfaceScript counts SDK 0.5 data-next-selector unless de
   const excludedSelector = vmPage({
     url: "https://campaign.example/checkout/",
     body: [
-      { tag: "div", attrs: { "data-next-selector": "", "data-next-defer": "" } },
+      { tag: "div", attrs: { "data-next-selector": "", "data-next-defer": "" }, children: [{ tag: "div", attrs: { "data-next-package-id": "102" } }] },
       { tag: "div", attrs: { "data-next-each": "cart.lines" }, children: [{ tag: "div", attrs: { "data-next-package-id": "101" } }] },
     ],
   });
   const excludedResult = JSON.parse(JSON.stringify(await excludedSelector.run(`(${probe})()`)));
   assert.equal(excludedResult.count, 0);
-  assert.equal(excludedResult.excluded, 1);
+  assert.equal(excludedResult.excluded, 2);
 });

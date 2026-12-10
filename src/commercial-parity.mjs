@@ -441,12 +441,14 @@ function extractQueryPrices(nodeIndex, consumeClaim) {
       || nodeIndex.hidden.get(node) === true
       || nodeIndex.comparison.get(node) === true) return;
     const format = String(node.attrs?.["data-next-format"] || "").trim().toLowerCase();
-    if (format && format !== "currency") return;
-    const firstPath = binding.split(/\s*[+-]\s*/)[0]?.trim() || "";
+    const moneyFormat = ["currency", "currency_code", "currency_rounded", "amount"].includes(format);
+    if (format && !moneyFormat) return;
+    const firstPath = binding.split(/\s*[-+*/]\s*/)[0]?.trim() || "";
     const parts = firstPath.split(".").filter(Boolean);
     if (!parts.length || parts[0] === "order") return;
     const field = parts.at(-1).toLowerCase();
-    if (!QUERY_PRICE_FIELDS.has(field) && format !== "currency") return;
+    if (/^(?:compare_at|original)_/.test(field)) return;
+    if (!QUERY_PRICE_FIELDS.has(field) && !moneyFormat) return;
     const scope = parts[0] === "cart" || parts[0] === "shipping_method" ? "cart" : "offer";
     const key = `${binding}\u0000${scope}`;
     if (seen.has(key)) return;

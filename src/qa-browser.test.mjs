@@ -1679,23 +1679,17 @@ test("browser QA names its own rerun command for a missing Playwright package or
   assert.equal(browserMissing.message.includes("/private/tmp"), false);
 });
 
-test("SDK 0.5 price selectors, option cards, and order.lines receipts are recognized by browser QA (#847)", async () => {
+test("SDK 0.5 option cards and order.lines receipts are recognized by browser QA (#847)", async () => {
   const {
     PACKAGE_CARD_QUERY,
     assessReceiptRendering,
     receiptRenderingEvidence,
     renderedPackageCardCandidates,
     selectPackageCard,
-    withSdkPriceDisplaySelectors,
   } = __qaBrowserTestHooks;
 
-  const priceSelectors = withSdkPriceDisplaySelectors([".price-wrapper"]);
-  assert.ok(priceSelectors.includes('[data-next-query="price" i]'));
-  assert.ok(priceSelectors.includes('[data-next-query$=".price" i]'));
-  assert.ok(priceSelectors.includes('[data-next-query][data-next-format="currency" i]'));
-
   const selectorRoot = { getAttribute: (name) => (name === "data-next-selector" ? "tiers" : null) };
-  const makeOption = (items) => ({
+  const makeOption = (items, id, multiplier = "1") => ({
     closest(query) {
       if (query.includes("[data-next-option]")) return this;
       if (query === "[data-next-selector]") return selectorRoot;
@@ -1703,13 +1697,14 @@ test("SDK 0.5 price selectors, option cards, and order.lines receipts are recogn
     },
     hasAttribute(name) { return name === "data-next-option" || name === "data-next-items"; },
     getAttribute(name) {
-      if (name === "data-next-option") return "";
+      if (name === "data-next-option") return id;
+      if (name === "data-next-quantity") return multiplier;
       if (name === "data-next-items") return items;
       return null;
     },
     querySelector() { return null; },
   });
-  const optionNodes = [makeOption("101x1"), makeOption("101x2")];
+  const optionNodes = [makeOption("101", "101"), makeOption("101", "double", "2"), makeOption("103x3", "")];
   const clicks = [];
   const page = {
     waitForTimeout: async () => {},
@@ -1735,10 +1730,11 @@ test("SDK 0.5 price selectors, option cards, and order.lines receipts are recogn
   };
 
   const candidates = await renderedPackageCardCandidates(page);
-  assert.equal(candidates.length, 2);
+  assert.equal(candidates.length, 3);
+  assert.deepEqual(candidates[2].items, [{ package_id: "103", quantity: 3 }]);
   assert.deepEqual(candidates[1].items, [{ package_id: "101", quantity: 2 }]);
   await selectPackageCard(page, { packageId: "101", quantity: 2, quantityExplicit: true });
-  assert.deepEqual(clicks, ['[data-next-selector="tiers"] [data-next-option][data-next-items="101x2"]']);
+  assert.deepEqual(clicks, ['[data-next-selector="tiers"] [data-next-option="double"][data-next-items="101"]']);
 
   const { vmPage } = await import("./readability-harness.test.mjs");
   const receiptVm = vmPage({
@@ -1748,12 +1744,13 @@ test("SDK 0.5 price selectors, option cards, and order.lines receipts are recogn
       attrs: { "data-next-each": "order.lines" },
       rect: { x: 0, y: 0, width: 320, height: 120 },
       children: [
-        { tag: "template", children: [{ tag: "div", text: "tpl" }] },
+        { key: "lineTemplate", tag: "template", children: [{ tag: "div", text: "tpl" }] },
         { tag: "div", text: "Starter Kit x 1", rect: { x: 0, y: 0, width: 320, height: 40 } },
         { tag: "div", text: "Bonus Pack x 1", rect: { x: 0, y: 40, width: 320, height: 40 } },
       ],
     }],
   });
+  receiptVm.byKey.lineTemplate.content = { children: receiptVm.byKey.lineTemplate.children };
   receiptVm.window.Element = Object;
   const receiptPage = {
     waitForFunction: async (fn) => receiptVm.run(`(${fn})()`),
@@ -1763,4 +1760,66 @@ test("SDK 0.5 price selectors, option cards, and order.lines receipts are recogn
   assert.equal(renderedReceipt.visible_rendered_item_count, 2);
   const receipt = assessReceiptRendering(2, renderedReceipt);
   assert.equal(receipt.ok, true);
+  const loading = vmPage({ url: "https://campaign.example/receipt/", body: [{
+    tag: "div", attrs: { "data-next-each": "order.lines" },
+    rect: { width: 200, height: 40 },
+    children: [{ tag: "p", text: "Loading your order…", rect: { width: 200, height: 40 } }],
+  }] });
+  loading.window.Element = Object;
+  const stalled = await receiptRenderingEvidence({
+    waitForFunction: async () => {},
+    evaluate: async (fn, arg) => loading.run(`(${fn})(${JSON.stringify(arg)})`),
+  });
+  assert.equal(stalled.visible_rendered_item_count, 0);
+  assert.equal(assessReceiptRendering(1, stalled).ok, false);
+});
+
+test("upsell visibility requires a selling price when comparison and order totals are visible", async () => {
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const rect = { x: 0, y: 0, width: 100, height: 24 };
+  const url = "https://campaign.example/upsell/?ref_id=test";
+  const sellingStyle = { display: "none" };
+  const dom = vmPage({ url, body: [{
+    tag: "div", attrs: { "data-next-option": "offer" }, children: [
+      { tag: "span", attrs: { "data-next-query": "price" }, style: sellingStyle, text: "$20", rect },
+      { tag: "del", children: [{ tag: "span", attrs: { "data-next-query": "subtotal" }, text: "$30", rect }] },
+      { tag: "span", attrs: { "data-next-query": "package.5.compare_at_price", "data-next-format": "currency" }, text: "$30", rect },
+      { tag: "span", attrs: { "data-next-query": "order.total" }, text: "$40", rect },
+    ],
+  }] });
+  const page = { url: () => url, evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`) };
+  const check = async () => (await __qaBrowserTestHooks.pricingVisibilityAssertions(page, { page_type: "upsell", url }, {
+    priceSettleTimeoutMs: 0,
+    brandContract: { pricing_surfaces: { surfaces: { upsell: { price_row_selectors: [".offer-price"] } } } },
+  }))[0];
+  assert.equal((await check()).status, "fail");
+  sellingStyle.display = "block";
+  assert.equal((await check()).status, "pass");
+});
+
+test("an active SDK bump is reconciled against its requested quantity independently of the selected tier", async () => {
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const dom = vmPage({ body: [
+    { tag: "div", attrs: { "data-next-selector": "main" }, children: [
+      { tag: "button", attrs: { "data-next-option": "base", "data-next-items": "1", "data-next-selected": "" } },
+    ] },
+    { tag: "button", attrs: { "data-next-option": "bump", "data-next-items": "4", "data-next-in-cart": "" } },
+    { tag: "aside", attrs: { "data-next-cart-summary": "" }, children: [
+      { tag: "div", attrs: { "data-summary-lines": "" }, children: [
+        { tag: "div", attrs: { "data-package-id": "1" }, text: "Base" },
+      ] },
+    ] },
+  ] });
+  const display = await __qaBrowserTestHooks.checkoutDisplayEvidence({
+    evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`),
+  });
+  const refs = [1, 4];
+  const events = { responses: [{ body: { packages: refs.map((id) => ({ ref_id: id, qty: 1, product_id: id, product_sku: `SKU-${id}` })) } }] };
+  const lines = refs.map((id) => ({ quantity: 1, product_id: id, sku: `SKU-${id}`, is_upsell: id === 4 }));
+  const reconcile = (quantity) => __qaBrowserTestHooks.reconcileOrderAgainstDisplay({
+    display, lines, events, selected_packages: [{ packageId: "1", quantity: 1 }],
+    requested_cart: [{ packageId: "4", quantity, quantityExplicit: true }],
+  });
+  assert.equal(reconcile(1).ok, true);
+  assert.equal(reconcile(2).quantity_mismatches[0].package_ref_id, "4");
 });

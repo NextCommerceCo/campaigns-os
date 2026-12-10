@@ -1669,6 +1669,11 @@ test("pages pricing only through SDK 0.5 data-next-query bindings report incompl
   assert.match(sdk05.assertions[0].actual, /data-next-query/);
   assert.match(sdk05.assertions[0].actual, /0 governed price claim\(s\) compared/);
 
+  for (const binding of ['data-next-query="total / 30"', 'data-next-query="total" data-next-format="currency_code"']) {
+    const result = await runPage(`<span ${binding}>$1.00</span>`);
+    assert.equal(result.commercial.coverage_complete, false, binding);
+    assert.deepEqual(incompleteIds(result), ["commercial-parity:incomplete:sdk_05_query_price_not_compared"]);
+  }
   const nonPriceOnly = await runPage('<del data-next-query="package.5.compare_at_price">$79.99</del><span data-next-query="order.total">$49.99</span>');
   assert.equal(nonPriceOnly.commercial.status, "pass");
   assert.equal(nonPriceOnly.commercial.coverage_complete, true);

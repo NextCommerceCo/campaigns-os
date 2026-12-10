@@ -331,7 +331,7 @@ function inspectBuiltOutput(args) {
   // is most often introduced on exactly the page-kit campaigns this path
   // inspects. Refuses starter-template demo campaign keys on built merchant
   // pages while letting raw starter family renders (`_site/<family>/`) pass.
-  const rawStarterFamilySlug = scope.slug || (scope.campaign_dir && basename(dirname(scope.campaign_dir)) === "_site" ? basename(scope.campaign_dir) : null);
+  const rawStarterFamilySlug = scope.campaign_dir && basename(dirname(scope.campaign_dir)) === "_site" ? basename(scope.campaign_dir) : null;
   recordCampaignIdentityGate({
     subject: {
       public_route_slug: scope.slug || null,

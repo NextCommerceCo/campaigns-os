@@ -137,7 +137,13 @@ export function collectBundleSelectors(html) {
     selectors.push({
       occurrence: occurrence++,
       selector_id: attributeValue(attrs, "data-next-selector-id") || (hasSdk05Selector ? attributeValue(attrs, "data-next-selector") || null : null),
-      ...(hasSdk05Selector ? { attribute: "data-next-selector" } : {}),
+      ...(hasSdk05Selector ? {
+        attribute: "data-next-selector",
+        missing_guards: [
+          ...(!hasBareAttribute(attrs, "data-next-upsell-context") && selectionMode !== "select" ? ["data-next-upsell-context"] : []),
+          ...(sdk05Writes ? ["data-next-defer"] : []),
+        ],
+      } : {}),
       upsell_scoped: upsellScoped,
       // Absent selection-mode means "swap" — the SDK's default, and the reason
       // this defect is so easy to introduce by omission.
@@ -334,6 +340,7 @@ export function evaluateUpsellSelectorScope({ subject, pages = [], waivers = nul
         hidden: selector.hidden,
         ...(selector.attribute === "data-next-selector" ? { attribute: "data-next-selector" } : {}),
       };
+      if (selector.missing_guards?.length) record.missing_guards = selector.missing_guards;
       if (selector.writes_to_cart) findings.push(record);
       else warned.push(record);
     }
@@ -394,26 +401,17 @@ export function evaluateUpsellSelectorScope({ subject, pages = [], waivers = nul
   const detail = findings
     .map((finding) => `${describeSelector(finding)} on page "${finding.page_id}"${finding.hidden ? " (hidden)" : ""}`)
     .join("; ");
-  const has04 = findings.some((finding) => finding.attribute !== "data-next-selector");
-  const has05 = findings.some((finding) => finding.attribute === "data-next-selector");
-  const lacks = has04 && has05
-    ? 'Each lacks its post-purchase guard (data-next-upsell-context on data-next-bundle-selector; data-next-defer on data-next-selector) and is in the default "swap" selection mode.'
-    : has05
-      ? 'Each data-next-selector lacks data-next-defer and is in the default "swap" selection mode when opened without an order ref_id.'
-      : 'Each lacks data-next-upsell-context and is in the default "swap" selection mode.';
-  const symptom = has05 && !has04
-    ? "Loading the page without an order ref_id adds that selector's picked option to the shopper's LIVE CART with no click, and a checkout opened afterwards in the same tab includes it in the total."
-    : "Loading the page adds that selector's package to the shopper's LIVE CART with no click, and it is charged at the next checkout without appearing in that checkout's rendered order summary.";
-  const remedy = has04 && has05
-    ? "Add data-next-upsell-context to each data-next-bundle-selector and data-next-defer to each data-next-selector listed, or delete the selector if it exists only to display a price."
-    : has05
-      ? "Add data-next-defer to each data-next-selector listed, or delete the selector if it exists only to display a price."
-      : "Add data-next-upsell-context to each selector listed (the post-purchase basket, and upsell pricing), or delete the selector if it exists only to display a price.";
-  const repairDescription = has04 && has05
-    ? `Add data-next-upsell-context (for data-next-bundle-selector) or data-next-defer (for data-next-selector) to ${detail}, or remove the selector, then rebuild and re-run doctor.`
-    : has05
-      ? `Add data-next-defer to ${detail}, or remove the selector, then rebuild and re-run doctor.`
-      : `Add data-next-upsell-context to ${detail}, or remove the selector, then rebuild and re-run doctor.`;
+  const repairs = findings.map((finding) => {
+    const guards = finding.missing_guards || [finding.attribute === "data-next-selector" ? "data-next-defer" : "data-next-upsell-context"];
+    return `Add ${guards.join(" and ")} to ${describeSelector(finding)} on page "${finding.page_id}".`;
+  }).join(" ");
+  const hasSdk05 = findings.some((finding) => finding.attribute === "data-next-selector");
+  const repairDescription = hasSdk05
+    ? `${repairs} Alternatively, remove a selector used only to display a price. Rebuild and re-run doctor.`
+    : `Add data-next-upsell-context to ${detail}, or remove the selector, then rebuild and re-run doctor.`;
+  const explanation = hasSdk05
+    ? `Opening the page without an order ref_id adds the picked option to the shopper's LIVE CART without a click. ${repairDescription}`
+    : `Each lacks data-next-upsell-context and is in the default "swap" selection mode. Loading the page adds that selector's package to the shopper's LIVE CART with no click, and it is charged at the next checkout without appearing in that checkout's rendered order summary. Add data-next-upsell-context to each selector listed (the post-purchase basket, and upsell pricing), or delete the selector if it exists only to display a price.`;
 
   return {
     id: UPSELL_SELECTOR_SCOPE,
@@ -422,7 +420,7 @@ export function evaluateUpsellSelectorScope({ subject, pages = [], waivers = nul
     code: waiver ? "built_output.upsell_selector_scope.waived" : UPSELL_SELECTOR_SCOPE,
     reason: waiver
       ? `${findings.length} cart-writing bundle selector(s) on built post-purchase page(s) are accepted under an exact named-human decision: ${detail}.`
-      : `${findings.length} bundle selector(s) on built post-purchase page(s) sell into the live cart: ${detail}. ${lacks} ${symptom} ${remedy}${warningNote}`,
+      : `${findings.length} bundle selector(s) on built post-purchase page(s) sell into the live cart: ${detail}. ${explanation}${warningNote}`,
     waivable: true,
     subject: resolvedSubject,
     state,

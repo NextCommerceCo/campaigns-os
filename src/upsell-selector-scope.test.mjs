@@ -408,3 +408,15 @@ test("SDK 0.5 data-next-selector on an upsell page blocks unless scoped with dat
   assert.equal(landing.status, "not_applicable");
   assert.equal(landing.selectors_scanned, 0);
 });
+
+test("dual-marked selector repairs name the missing guards", () => {
+  for (const [present, missing] of [
+    ["data-next-defer", "data-next-upsell-context"],
+    ["data-next-upsell-context", "data-next-defer"],
+    ["", "data-next-upsell-context and data-next-defer"],
+  ]) {
+    const gate = gateFor([upsellPage(`<div data-next-selector data-next-bundle-selector ${present}></div>`)]);
+    assert.equal(gate.status, "blocked");
+    assert.ok(gate.required_actions.find((action) => action.id === "repair_selectors").description.includes(`Add ${missing} to`));
+  }
+});
