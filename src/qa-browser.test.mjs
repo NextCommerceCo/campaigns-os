@@ -1806,6 +1806,27 @@ test("upsell visibility requires a selling price when comparison and order total
   }
 });
 
+test("SDK price expressions count on checkout and upsell, but discount-only displays do not", async () => {
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const surfaces = { upsell: { price_row_selectors: [".price"] }, checkout_bundle: { price_row_selectors: [".price"] } };
+  for (const type of ["checkout", "upsell"]) {
+    const url = `https://campaign.example/${type}/?ref_id=test`;
+    for (const [query, expected] of [
+      ["total / 30", "pass"], ["price * 1", "pass"], ["(selector.main-tier.options.three.price * 2)", "pass"],
+      ["cart.total / 2", type === "checkout" ? "pass" : "fail"],
+      ["discount.total", "fail"], ["total_discount / 30", "fail"], ["discount.total * 1", "fail"], ["price > 0", "fail"],
+    ]) {
+      const dom = vmPage({ url, body: [{ tag: "span", attrs: { "data-next-query": query, "data-next-format": "currency" },
+        text: "$5", rect: { width: 100, height: 24 } }] });
+      const page = { url: () => url, evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`) };
+      const [row] = await __qaBrowserTestHooks.pricingVisibilityAssertions(page, { page_type: type, url }, {
+        priceSettleTimeoutMs: 0, brandContract: { pricing_surfaces: { surfaces } },
+      });
+      assert.equal(row.status, expected, `${type}: ${query}`);
+    }
+  }
+});
+
 test("an active SDK bump is reconciled against its requested quantity independently of the selected tier", async () => {
   const { vmPage } = await import("./readability-harness.test.mjs");
   const dom = vmPage({ body: [

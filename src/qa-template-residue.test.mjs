@@ -284,7 +284,7 @@ test("pricing visibility: the SDK's data-next-bundle-display and data-next-query
   const [upsell] = await pricingVisibilityAssertions(browserPage, upsellPage, { brandContract: demeter });
   assert.equal(upsell.id, "pricing.upsell_price_visible:upsell-1");
   assert.equal(upsell.status, "pass");
-  assert.ok(upsell.evidence.selectors.some((selector) => selector.startsWith('[data-next-query="price"')));
+  assert.ok(upsell.evidence.selectors.some((selector) => selector.startsWith("[data-next-query]")));
 
   // A checkout bundle surface that omits the attribute still reads it; the
   // total selectors match nothing here, so only the bundle row can pass it.

@@ -3189,32 +3189,17 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
   const pageType = contractPageType(page);
   const settle = { timeoutMs: options.priceSettleTimeoutMs };
   if (["upsell", "downsell"].includes(pageType)) {
-    const selectors = withSdkPriceDisplaySelectors(surfaces.upsell?.price_row_selectors, { offer: true });
+    const selectors = withSdkPriceDisplaySelectors(surfaces.upsell?.price_row_selectors);
     if (!selectors.length) return [];
-    const visibleCount = await settledVisiblePriceRows(browserPage, selectors, settle);
+    const visibleCount = await settledVisiblePriceRows(browserPage, selectors, { ...settle, offer: true });
     // Nothing priced is visible. QA opens the upsell URL without the order
     // reference a buyer always arrives with, and the SDK keeps an upsell
     // offer `next-hidden` until an order exists. When the URL carries no
     // ref_id and the price rows sit inside a `next-hidden` container, the
     // page shows a state no buyer reaches.
     const orderlessEntry = visibleCount === 0 && !refIdFromUrl(browserPage.url())
-      ? await browserPage.evaluate(({ targets }) => {
-        const matched = new Set();
-        for (const selector of targets) {
-          try {
-            for (const element of document.querySelectorAll(selector)) matched.add(element);
-          } catch {
-            // invalid selector: contract bug surfaced elsewhere
-          }
-        }
-        // One price row per outermost match: a bundle-display node nested in
-        // a matched price wrapper is the same row.
-        const rows = [...matched].filter((element) => ![...matched].some((other) => other !== element && other.contains(element)));
-        return {
-          price_rows: rows.length,
-          next_hidden_price_rows: rows.filter((element) => element.closest(".next-hidden")).length,
-        };
-      }, { targets: selectors }).catch((error) => ({ probe_error: trim(error?.message || String(error)).slice(0, 200) }))
+      ? await inspectPriceRows(browserPage, selectors, { offer: true, orderless: true })
+        .catch((error) => ({ probe_error: trim(error?.message || String(error)).slice(0, 200) }))
       : null;
     return [upsellPriceVisibilityAssertion({ page, selectors, visibleCount, orderlessEntry })];
   }
@@ -3434,53 +3419,50 @@ async function readRenderedPackagePrices(browserPage, { timeoutMs = DEFAULT_SETT
 const SDK_BUNDLE_PRICE_DISPLAY_SELECTOR = "[data-next-bundle-display*='price' i]";
 const SDK_TEXT_REQUIRED_PRICE_SELECTOR = `${SDK_BUNDLE_PRICE_DISPLAY_SELECTOR}, [data-next-query]`;
 
-function withSdkPriceDisplaySelectors(selectors, { offer = false } = {}) {
+const SDK_QUERY_PRICE_CANDIDATES = '[data-next-query]:not(s, del, strike, :is(s, del, strike) *)';
+
+function withSdkPriceDisplaySelectors(selectors) {
   if (!Array.isArray(selectors) || !selectors.length) return [];
-  const out = new Set([...selectors, SDK_BUNDLE_PRICE_DISPLAY_SELECTOR]);
-  const sellingPrice = ':not(s, del, strike, :is(s, del, strike) *)';
-  for (const field of ["price", "total", "subtotal", "total_before_shipping"]) {
-    out.add(`[data-next-query="${field}" i]${sellingPrice}`);
-    for (const root of ["package", "selector"]) {
-      out.add(`[data-next-query^="${root}." i][data-next-query$=".${field}" i]${sellingPrice}`);
-    }
-    if (!offer) out.add(`[data-next-query="cart.${field}" i]${sellingPrice}`);
-  }
-  return [...out];
+  return [...new Set([...selectors, SDK_BUNDLE_PRICE_DISPLAY_SELECTOR, SDK_QUERY_PRICE_CANDIDATES])];
 }
 
-// Visible = non-zero bounding box, display != none, visibility != hidden. This
-// is what caught nothing in the dogfood run: a campaign CSS rule display:none'd
-// the only price row on a full-price upsell and 48/48 checks still passed.
-// A bundle-display or data-next-query node is the price text itself, so it also
-// needs non-whitespace text: a sized but empty node is a price the SDK never filled.
-// The rule follows the node's attribute, not the selector that reached it
-// first, so a bundle-display node that also carries `.price-wrapper` still
-// needs text.
-async function countVisiblePriceRows(browserPage, selectors) {
-  return browserPage.evaluate(({ targets, textRequiredSelector }) => {
-    const textRequired = (element) => element.matches(textRequiredSelector);
-    const visible = (element) => {
-      const rect = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
+async function inspectPriceRows(browserPage, selectors, { offer = false, orderless = false } = {}) {
+  return browserPage.evaluate(({ targets, queryCandidates, textRequiredSelector, offer, orderless }) => {
+    // SDK 0.5 formats arithmetic using its first referenced field. Hyphens
+    // inside selector IDs are part of the path; a spaced minus subtracts.
+    const sellingQuery = (element) => {
+      const query = element.getAttribute("data-next-query") || "";
+      if (/[^\w.\s()+*/-]/.test(query)) return false;
+      const firstPath = query.match(/[A-Za-z_][\w.-]*/)?.[0] || "";
+      const price = /^(?:(?:package\.\d+|selector\.[\w-]+(?:\.options\.[\w-]+)?)\.)?(?:price|subtotal|total|total_before_shipping)$/i;
+      return price.test(firstPath) || (!offer && /^cart\.(?:price|subtotal|total|total_before_shipping)$/i.test(firstPath));
     };
-    const seen = new Set();
-    let count = 0;
+    const matched = new Set();
     for (const selector of targets) {
       try {
         for (const element of document.querySelectorAll(selector)) {
-          if (seen.has(element)) continue;
-          seen.add(element);
-          if (!visible(element)) continue;
-          if (textRequired(element) && !(element.textContent || "").trim()) continue;
-          count += 1;
+          if (selector !== queryCandidates || sellingQuery(element)) matched.add(element);
         }
       } catch {
-        // invalid selector: contract bug surfaced elsewhere
+        // Invalid contract selectors are reported separately.
       }
     }
-    return count;
-  }, { targets: selectors, textRequiredSelector: SDK_TEXT_REQUIRED_PRICE_SELECTOR }).catch(() => 0);
+    if (orderless) {
+      const all = [...matched];
+      const rows = all.filter((element) => !all.some((other) => other !== element && other.contains(element)));
+      return { price_rows: rows.length, next_hidden_price_rows: rows.filter((row) => row.closest(".next-hidden")).length };
+    }
+    return [...matched].filter((element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden"
+        && (!element.matches(textRequiredSelector) || Boolean(element.textContent?.trim()));
+    }).length;
+  }, { targets: selectors, queryCandidates: SDK_QUERY_PRICE_CANDIDATES, textRequiredSelector: SDK_TEXT_REQUIRED_PRICE_SELECTOR, offer, orderless });
+}
+
+function countVisiblePriceRows(browserPage, selectors, offer = false) {
+  return inspectPriceRows(browserPage, selectors, { offer }).catch(() => 0);
 }
 
 // The SDK fills bundle-display prices a moment after it reports ready, so a
@@ -3489,13 +3471,14 @@ async function countVisiblePriceRows(browserPage, selectors) {
 // settle window (the same bound the rendered package-price read uses) runs
 // out; a page that never shows a price still reads 0 at the deadline.
 async function settledVisiblePriceRows(browserPage, selectors, {
+  offer = false,
   timeoutMs = DEFAULT_SETTLE_TIMEOUT_MS,
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   const until = Date.now() + timeoutMs;
   let previous = null;
   for (;;) {
-    const count = await countVisiblePriceRows(browserPage, selectors);
+    const count = await countVisiblePriceRows(browserPage, selectors, offer);
     if ((count > 0 && count === previous) || Date.now() >= until) return count;
     previous = count;
     await wait(Math.min(PAGE_READ_POLL_MS, Math.max(0, until - Date.now())));
