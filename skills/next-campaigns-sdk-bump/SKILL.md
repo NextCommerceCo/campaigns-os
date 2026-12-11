@@ -1,11 +1,11 @@
 ---
 name: next-campaigns-sdk-bump
-version: 1.0.32
+version: 1.0.33
 description: Bump a live campaign's Campaign Cart SDK from one 0.4.x release to a later 0.4.x, or from 0.4.x to 0.5.x, on a page-kit or static repo. Use for any request to bump, upgrade or move a campaign to SDK 0.4.x or 0.5.x, including when the repository has its own BUMP.md. Find every pin, check the release diff and storage against the campaign's own code, prove on a preview with approved test orders, and report what is not proven.
 ---
 
-Bundle revision: 1.72.2+skills.2
-Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.2+skills.2`
+Bundle revision: 1.72.2+skills.4
+Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.2+skills.4`
 from the campaign's Page Kit folder, where it runs the project's pinned copy and
 never installs one, at the start of each task. Start a fresh session if it
 reports `mismatch`: this text is already in your context and is never re-read
@@ -16,8 +16,11 @@ answered; follow none of its actions and run the pinned copy.
 # Next Campaigns SDK Bump
 
 Use this when someone says "bump this campaign to SDK 0.4.x". The developer
-installs the toolkit or approves installing it, asks for the bump, approves each push, the pull request
-and each test order, then reviews and merges. Everything here uses existing
+installs the toolkit or approves installing it, asks for the bump, approves each
+push and the pull request, then reviews and merges. Test orders follow an
+answer the developer already gave for the same live slugs and orders; if there
+is none, ask once with the full list before the first test order, and again
+only if the list grows (see Approval gates). Everything here uses existing
 commands; there is no new write or order capability.
 
 If the Page Kit folder has no pinned copy yet, the revision check above cannot
@@ -166,13 +169,20 @@ change for the page to load, and what no longer works, is this:
 
 ## Approval gates
 
-Ask before every push, before opening the pull request, and before test
-orders. Test orders are real orders in the store that someone may have to
-cancel; follow the `next-campaigns-qa` rule: ask once up front, then follow the
-answer.
+Ask before every push and before opening the pull request.
 
-Ask these up front, together with test orders, so the runner pass in step 6
-is a choice, not a default skip:
+Test orders are real orders in the store that someone may have to cancel, and
+they follow the `next-campaigns-qa` rule: ask once, then follow the answer. If
+the developer has already answered for the same live slugs and the same orders,
+that answer stands; do not ask again. If not, ask once, before the first test
+order, with the full list: the live slugs from step 1, the orders you will
+place on each (step 6), the vendors that will receive them, and whether the
+store's gateway is in test mode when a 3-D Secure order is on the list. Ask
+again only if the scope grows: a slug, an order or a vendor that answer did not
+cover.
+
+Ask these in the same question, so the runner pass in step 6 is a choice, not
+a default skip:
 
 - May I run `campaigns-os qa install-browser` (about 100 MB, once per machine)?
 - May I run `qa run --browser` against the preview?
@@ -201,9 +211,11 @@ test orders only on slugs marked live. Read the root `CLAUDE.md` first, then
 the Page Kit folder's. If there is no `CLAUDE.md`, or a slug has no status line
 or one that is not plainly `live` or `retired`, say so, list those slugs, and
 ask the developer which are live. Never treat a missing status as live or as
-retired. Status lines are the repository's claim, not approval: before step 6,
-show the developer the live slugs and the orders you will place on each, and
-place orders only on the list they confirm.
+retired. Status lines are the repository's claim, not approval. Place orders
+only on live slugs the developer has confirmed: an answer they already gave for
+these slugs and orders stands; otherwise the live slugs and the orders on each
+go into the one test-order question (see Approval gates), and you ask again
+only if the list grows.
 
 ## 2. Find every pin
 
@@ -401,8 +413,8 @@ Cover:
   Use the 3-D Secure test card in `docs/qa-and-test-orders.md` (`6011 0009 9013 9424`;
   the platform's [testing page](https://developers.nextcommerce.com/docs/testing)
   lists it as the "3DS payment flow" card). You cannot see whether the store's
-  gateway is in test mode, so ask the developer to confirm it before placing
-  the order;
+  gateway is in test mode, so the developer confirms it in the test-order
+  question (see Approval gates) before you place the order;
 - the coupon path, if the funnel has one;
 - the purchase event fires once, on the page the release says it should;
 - every SDK page, upsells included, on one fresh load and then five cached

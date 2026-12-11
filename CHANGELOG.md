@@ -2,7 +2,7 @@
 
 Notable supported-surface changes are recorded here.
 
-## [1.72.2+agent.6] - 2026-12-09
+## [1.72.2+agent.8] - 2026-12-11
 
 ### Fixed
 
@@ -10,7 +10,18 @@ Notable supported-surface changes are recorded here.
 - `qa` commercial parity explicitly reports `commercial-parity:incomplete:sdk_05_query_price_not_compared` (`status: "incomplete"`, `coverage_complete: false`) when a matched page binds prices through SDK 0.5 `data-next-query` with zero governed `data-next-display` prices compared, rather than reporting `pass` (#846).
 - `qa run` recognizes SDK 0.5 markup across its browser and test-order checks: `[data-next-selector]:not([data-next-defer])` on the checkout selection-surface probe, `data-next-query` price bindings on upsell and checkout price visibility checks, standalone `[data-next-option][data-next-items]` order bumps and selector option cards under `--cart` / `--select-package`, and `[data-next-each="order.lines"]` receipt line lists (#847).
 - `doctor --built` refuses built merchant pages bound to a starter-template demo campaign key (`built_output.campaign_identity.demo_key_bound`) while allowing raw starter family renders (`_site/<family>/`) carrying that family's own demo key (#701).
-- Bundled skills advance to `1.72.2+skills.2` with `data-next-selector` / `data-next-defer` upsell guidance in `next-campaigns-os`.
+- Bundled skills advance to `1.72.2+skills.4` with `data-next-selector` / `data-next-defer` upsell guidance in `next-campaigns-os`.
+
+## [1.72.2+agent.7] - 2026-12-09
+
+### Removed
+
+- The `contribution-intake` skill is retired with no replacement. It filed proposals about the agent surface on this repository's tracker, which now takes pilot blockers only, so its trigger misled. It leaves `skills.json` and the bundle, `skills.json` records it under `retired_skills`, and `contracts/reserved-skill-names.json` reserves the name. `install-skills` removes this repository's installed copy from each platform directory it is run for (it leaves anything else under that name alone) and reports it as `retired` with no replacement. A bare `install-skills` covers Claude only, so run `tooling status` and use the `install-skills --platform <platform>` command its refresh action names for each platform that still holds a stale copy. `AGENTS.md` no longer routes "the agent surface should…" to it.
+
+### Changed
+
+- `next-campaigns-sdk-bump` asks about test orders once, the same way throughout, as `next-campaigns-qa` does. Its opening, Approval gates, step 1 and the 3-D Secure order all follow an answer the developer already gave for the same live slugs and orders. If there is none, the skill asks once before the first test order, with the full list: live slugs, the orders on each, the vendors that receive them, and the gateway test-mode check when a 3-D Secure order is planned. It asks again only if a slug, order or vendor is added. Pushes and the pull request are still approved one by one.
+- Bundled skills carry revision 1.72.2+skills.3: an agent that loaded an earlier revision should start a fresh session.
 
 ## [1.72.2+agent.5] - 2026-12-06
 

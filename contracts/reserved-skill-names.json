@@ -1,6 +1,6 @@
 {
-  "_note": "Skill ids this repo must never publish under. skills.sh installs into shared per-machine skill directories (~/.claude/skills, ~/.codex/skills, ~/.agents/skills) keyed on name — one name, one slot, last writer wins silently. Each id below is already published to that slot by another repo, so a skills.json entry reusing it would silently overwrite (or be overwritten by) a different skill wearing the same name. That happened once: this repo's Build-Packet setup skill shipped as next-campaigns-setup, colliding with the published page-kit scaffolder of the same name, and was renamed to next-campaigns-os-setup in 2026-08. check-skill-versions.mjs fails the build if a skills.json id reappears here — add to this list when a new externally published next-* skill name becomes load-bearing.",
-  "source": "NextCommerceCo/skills skills.json — the published install route documented on developers.nextcommerce.com",
+  "_note": "Skill ids this repo must never publish under. skills.sh installs into shared per-machine skill directories (~/.claude/skills, ~/.codex/skills, ~/.agents/skills) keyed on name — one name, one slot, last writer wins silently. Most ids below are already published to that slot by another repo, so a skills.json entry reusing it would silently overwrite (or be overwritten by) a different skill wearing the same name. The list also carries this repo's own retired skill names (skills.json retired_skills), which check-skill-versions.mjs requires to be reserved so a retired name is never silently reintroduced. That happened once: this repo's Build-Packet setup skill shipped as next-campaigns-setup, colliding with the published page-kit scaffolder of the same name, and was renamed to next-campaigns-os-setup in 2026-08. check-skill-versions.mjs fails the build if a skills.json id reappears here — add to this list when a new externally published next-* skill name becomes load-bearing.",
+  "source": "NextCommerceCo/skills skills.json — the published install route documented on developers.nextcommerce.com; this repo's own skills.json retired_skills for retired names",
   "reserved": {
     "next-campaigns-setup": "Published page-kit scaffolder (campaign-init --non-interactive route). This repo's former skill of this name is now next-campaigns-os-setup.",
     "next-theme-figma": "Published theme skill.",
@@ -8,6 +8,7 @@
     "next-bulk-fulfill": "Published bulk-operations skill.",
     "next-bulk-move": "Published bulk-operations skill.",
     "next-bulk-subscription": "Published bulk-operations skill.",
-    "next-ops-scan": "Published ops skill."
+    "next-ops-scan": "Published ops skill.",
+    "contribution-intake": "This repo's own skill, retired 2026-12-09 with no replacement (skills.json retired_skills). Reserved so the name is not reintroduced while install-skills still sweeps old installed copies."
   }
 }
