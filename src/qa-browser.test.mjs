@@ -1338,7 +1338,7 @@ test("strict package selection reads bundle composition from rendered card marku
 });
 
 test("strict package selection clicks the quantity-matched bundle before checkout can submit", async () => {
-  const { selectPackageCard } = __qaBrowserTestHooks;
+  const { PACKAGE_CARD_QUERY, selectPackageCard } = __qaBrowserTestHooks;
   const cards = [
     { bundle_id: "bundle-1x", package_id: "1", items: [{ package_id: "1", quantity: 1 }] },
     { bundle_id: "bundle-2x", package_id: "1", items: [{ package_id: "1", quantity: 2 }] },
@@ -1346,7 +1346,7 @@ test("strict package selection clicks the quantity-matched bundle before checkou
   const clicks = [];
   let selectionState = "selected";
   let renderedCards = cards;
-  const candidateSelector = "[data-next-bundle-card], [data-next-selector-card], [data-next-package-id], [data-next-bundle-id]";
+  const candidateSelector = PACKAGE_CARD_QUERY;
   const page = {
     waitForTimeout: async () => {},
     locator(selector) {
@@ -1677,4 +1677,179 @@ test("browser QA names its own rerun command for a missing Playwright package or
   assert.match(browserMissing.message, /npm run qa:install-browser/);
   assert.match(browserMissing.message, /`--browser` or `--test-order`/);
   assert.equal(browserMissing.message.includes("/private/tmp"), false);
+});
+
+test("SDK 0.5 option cards and order.lines receipts are recognized by browser QA (#847)", async () => {
+  const {
+    PACKAGE_CARD_QUERY,
+    assessReceiptRendering,
+    receiptRenderingEvidence,
+    renderedPackageCardCandidates,
+    selectPackageCard,
+  } = __qaBrowserTestHooks;
+
+  const selectorRoot = { getAttribute: (name) => (name === "data-next-selector" ? "tiers" : null) };
+  const makeOption = (items, id, multiplier = "1") => ({
+    closest(query) {
+      if (query.includes("[data-next-option]")) return this;
+      if (query === "[data-next-selector]") return selectorRoot;
+      return null;
+    },
+    hasAttribute(name) { return name === "data-next-option" || name === "data-next-items"; },
+    getAttribute(name) {
+      if (name === "data-next-option") return id;
+      if (name === "data-next-quantity") return multiplier;
+      if (name === "data-next-items") return items;
+      return null;
+    },
+    querySelector() { return null; },
+  });
+  const optionNodes = [makeOption("101", "101"), makeOption("101", "double", "2"), makeOption("103x3", "")];
+  const clicks = [];
+  const page = {
+    waitForTimeout: async () => {},
+    locator(selector) {
+      if (selector === PACKAGE_CARD_QUERY) {
+        return { evaluateAll: async (collect, placement) => collect(optionNodes, placement) };
+      }
+      return {
+        first: () => ({
+          scrollIntoViewIfNeeded: async () => {},
+          click: async () => { clicks.push(selector); },
+          evaluate: async (fn) => fn({
+            closest() { return this; },
+            classList: { contains: () => false },
+            hasAttribute: (name) => name === "data-next-selected",
+            getAttribute: (name) => (name === "data-next-selected" ? "" : null),
+            querySelector: () => null,
+            querySelectorAll: () => [],
+          }),
+        }),
+      };
+    },
+  };
+
+  const candidates = await renderedPackageCardCandidates(page);
+  assert.equal(candidates.length, 3);
+  assert.deepEqual(candidates[2].items, [{ package_id: "103", quantity: 3 }]);
+  assert.deepEqual(candidates[1].items, [{ package_id: "101", quantity: 2 }]);
+  await selectPackageCard(page, { packageId: "101", quantity: 2, quantityExplicit: true });
+  assert.deepEqual(clicks, ['[data-next-selector="tiers"] [data-next-option="double"][data-next-items="101"]']);
+
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const receiptVm = vmPage({
+    url: "https://campaign.example/receipt/",
+    body: [{
+      tag: "div",
+      attrs: { "data-next-each": "order.lines" },
+      rect: { x: 0, y: 0, width: 320, height: 120 },
+      children: [
+        { key: "lineTemplate", tag: "template", children: [{ tag: "div", text: "tpl" }] },
+        { tag: "div", text: "Starter Kit x 1", rect: { x: 0, y: 0, width: 320, height: 40 } },
+        { tag: "div", text: "Bonus Pack x 1", rect: { x: 0, y: 40, width: 320, height: 40 } },
+      ],
+    }],
+  });
+  receiptVm.byKey.lineTemplate.content = { children: receiptVm.byKey.lineTemplate.children };
+  receiptVm.window.Element = Object;
+  const receiptPage = {
+    waitForFunction: async (fn) => receiptVm.run(`(${fn})()`),
+    evaluate: async (fn, arg) => JSON.parse(JSON.stringify(await receiptVm.run(`(${fn})(${JSON.stringify(arg)})`))),
+  };
+  const renderedReceipt = await receiptRenderingEvidence(receiptPage);
+  assert.equal(renderedReceipt.visible_rendered_item_count, 2);
+  const receipt = assessReceiptRendering(2, renderedReceipt);
+  assert.equal(receipt.ok, true);
+  const loading = vmPage({ url: "https://campaign.example/receipt/", body: [{
+    tag: "div", attrs: { "data-next-each": "order.lines" },
+    rect: { width: 200, height: 40 },
+    children: [{ tag: "p", text: "Loading your order…", rect: { width: 200, height: 40 } }],
+  }] });
+  loading.window.Element = Object;
+  const stalled = await receiptRenderingEvidence({
+    waitForFunction: async () => {},
+    evaluate: async (fn, arg) => loading.run(`(${fn})(${JSON.stringify(arg)})`),
+  });
+  assert.equal(stalled.visible_rendered_item_count, 0);
+  assert.equal(assessReceiptRendering(1, stalled).ok, false);
+});
+
+test("upsell visibility requires a selling price when comparison and order totals are visible", async () => {
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const rect = { x: 0, y: 0, width: 100, height: 24 };
+  const url = "https://campaign.example/upsell/?ref_id=test";
+  const sellingStyle = { display: "none" };
+  const dom = vmPage({ url, body: [{
+    tag: "div", attrs: { "data-next-option": "offer" }, children: [
+      { tag: "span", attrs: { "data-next-query": "price" }, style: sellingStyle, text: "$20", rect },
+      { tag: "del", children: [{ tag: "span", attrs: { "data-next-query": "subtotal" }, text: "$30", rect }] },
+      { tag: "span", attrs: { "data-next-query": "package.5.compare_at_price", "data-next-format": "currency" }, text: "$30", rect },
+      ...["discount.total", "tax.total", "shipping.total", "cart.shipping_method.price", "total_discount"].map((path) => ({
+        tag: "span", attrs: { "data-next-query": path, "data-next-format": "currency" }, text: "$10", rect,
+      })),
+      { tag: "span", attrs: { "data-next-query": "order.total" }, text: "$40", rect },
+    ],
+  }] });
+  const page = { url: () => url, evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`) };
+  const check = async (type) => (await __qaBrowserTestHooks.pricingVisibilityAssertions(page, { page_type: type, url }, {
+    priceSettleTimeoutMs: 0,
+    brandContract: { pricing_surfaces: { surfaces: {
+      upsell: { price_row_selectors: [".offer-price"] },
+      checkout_bundle: { price_row_selectors: [".offer-price"] },
+    } } },
+  }))[0];
+  for (const type of ["upsell", "checkout"]) {
+    sellingStyle.display = "none";
+    assert.equal((await check(type)).status, "fail", type);
+    sellingStyle.display = "block";
+    assert.equal((await check(type)).status, "pass", type);
+  }
+});
+
+test("SDK price expressions count on checkout and upsell, but discount-only displays do not", async () => {
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const surfaces = { upsell: { price_row_selectors: [".price"] }, checkout_bundle: { price_row_selectors: [".price"] } };
+  for (const type of ["checkout", "upsell"]) {
+    const url = `https://campaign.example/${type}/?ref_id=test`;
+    for (const [query, expected] of [
+      ["total / 30", "pass"], ["price * 1", "pass"], ["(selector.main-tier.options.three.price * 2)", "pass"],
+      ["cart.total / 2", type === "checkout" ? "pass" : "fail"],
+      ["discount.total", "fail"], ["total_discount / 30", "fail"], ["discount.total * 1", "fail"], ["price > 0", "fail"],
+    ]) {
+      const dom = vmPage({ url, body: [{ tag: "span", attrs: { "data-next-query": query, "data-next-format": "currency" },
+        text: "$5", rect: { width: 100, height: 24 } }] });
+      const page = { url: () => url, evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`) };
+      const [row] = await __qaBrowserTestHooks.pricingVisibilityAssertions(page, { page_type: type, url }, {
+        priceSettleTimeoutMs: 0, brandContract: { pricing_surfaces: { surfaces } },
+      });
+      assert.equal(row.status, expected, `${type}: ${query}`);
+    }
+  }
+});
+
+test("an active SDK bump is reconciled against its requested quantity independently of the selected tier", async () => {
+  const { vmPage } = await import("./readability-harness.test.mjs");
+  const dom = vmPage({ body: [
+    { tag: "div", attrs: { "data-next-selector": "main" }, children: [
+      { tag: "button", attrs: { "data-next-option": "base", "data-next-items": "1", "data-next-selected": "" } },
+    ] },
+    { tag: "button", attrs: { "data-next-option": "bump", "data-next-items": "4", "data-next-in-cart": "" } },
+    { tag: "aside", attrs: { "data-next-cart-summary": "" }, children: [
+      { tag: "div", attrs: { "data-summary-lines": "" }, children: [
+        { tag: "div", attrs: { "data-package-id": "1" }, text: "Base" },
+      ] },
+    ] },
+  ] });
+  const display = await __qaBrowserTestHooks.checkoutDisplayEvidence({
+    evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`),
+  });
+  const refs = [1, 4];
+  const events = { responses: [{ body: { packages: refs.map((id) => ({ ref_id: id, qty: 1, product_id: id, product_sku: `SKU-${id}` })) } }] };
+  const lines = refs.map((id) => ({ quantity: 1, product_id: id, sku: `SKU-${id}`, is_upsell: id === 4 }));
+  const reconcile = (quantity) => __qaBrowserTestHooks.reconcileOrderAgainstDisplay({
+    display, lines, events, selected_packages: [{ packageId: "1", quantity: 1 }],
+    requested_cart: [{ packageId: "4", quantity, quantityExplicit: true }],
+  });
+  assert.equal(reconcile(1).ok, true);
+  assert.equal(reconcile(2).quantity_mismatches[0].package_ref_id, "4");
 });

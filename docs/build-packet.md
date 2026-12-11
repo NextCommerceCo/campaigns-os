@@ -1021,13 +1021,15 @@ intended) when:
 - a `setAttribution({ funnel })` string disagrees with the `next-funnel` of the
   page that calls it, or with the campaign's tag when that page has none
   (`…attribution_drift`);
-- on the packet path only, any page binds a starter-template demo campaign key
-  (`…demo_key_bound`). The keys are listed in
-  `contracts/demo-campaign-keys.v0.json`. A page bound to one runs against
-  NEXT's demo campaign, so nothing doctor or QA sees on it is about the
+- any built merchant page binds a starter-template demo campaign key
+  (`…demo_key_bound`), on both the packet path and `doctor --built`. The keys
+  are listed in `contracts/demo-campaign-keys.v0.json`. A page bound to one runs
+  against NEXT's demo campaign, so nothing doctor or QA sees on it is about the
   merchant's. Bind the merchant's campaign with `npm run config`, then rebuild.
-  `doctor --built` on a raw family render does not refuse it, because the
-  starter renders carry the demo key on purpose.
+  `doctor --built` allows a family's own demo key in the toolkit's certified
+  fixtures and in the starter catalog's `_site/<family>/` render when its
+  verification manifest and family source are present. A merchant build with
+  the same route or `--family` value still requires a merchant key.
 
 A packet or packet-local CampaignSpec that names a demo key as the campaign's
 key is its own blocker, `campaign.api_key_demo`, naming the field.
@@ -1064,8 +1066,10 @@ Every doctor run that sees built output also runs the static SDK markup
 family: seven shapes of `data-next-*` markup that the Campaign Cart SDK binds
 without complaint and that then either do nothing (a field that never reaches
 the order, a button that never enables) or write the cart twice. They sit
-beside `built_output.upsell_selector_scope`, which is the same kind of check
-for one shape. The first six codes are the ones a partner Campaign Cart kit
+beside `built_output.upsell_selector_scope`, which checks upsell and downsell
+pages for unscoped selectors — both SDK 0.4 `data-next-bundle-selector`
+(requiring `data-next-upsell-context`) and SDK 0.5 `data-next-selector`
+(requiring `data-next-defer`). The first six codes are the ones a partner Campaign Cart kit
 used, kept so the two vocabularies line up; each doctor issue is
 `built_output.sdk_markup.` plus the code lower-cased, and its message leads
 with the code.

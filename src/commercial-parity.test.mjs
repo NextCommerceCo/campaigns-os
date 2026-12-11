@@ -70,6 +70,25 @@ test("nested governed price nodes select only the terminal contract field", () =
   assert.deepEqual(capture.price_claims, [{ binding: "bundle.terminal.price", value: "10.00" }]);
 });
 
+test("mixed SDK bindings report query coverage per page using successful comparisons", () => {
+  const display = (id) => `<span data-next-display="bundle.${id}.price" data-next-format="currency">$10.00</span>`;
+  const capture = (pageId, html) => extractCommercialClaims(html, { pageId });
+  const page = (page_id) => ({ page_id, state: "Exact", representative_total: { state: "Exact", value: "10.00" }, rows: [], offers: [] });
+  const compared = capture("checkout", display("main") + '<span data-next-query="selector.main.price">$10.00</span>');
+  const checkout = page("checkout");
+  const covered = createCommercialParityReport([compared], { pages: [checkout] });
+  assert.equal(covered.compared_price_claims, 1);
+  assert.equal(covered.coverage_complete, true);
+
+  const ambiguous = capture("landing", display("main") + display("other") + '<span data-next-query="cart.total">$10.00</span>');
+  const mixed = createCommercialParityReport([compared, ambiguous], { pages: [checkout, page("landing")] });
+  assert.equal(mixed.compared_price_claims, 1);
+  assert.equal(mixed.coverage_complete, false);
+  assert.deepEqual(mixed.unresolved_claims.filter((claim) => claim.kind === "query_price"), [{
+    page_id: "landing", kind: "query_price", binding: 'data-next-query="cart.total"', reason: "sdk_05_query_price_not_compared",
+  }]);
+});
+
 test("malformed package markers invalidate recurrence extraction instead of borrowing a sibling binding", () => {
   const capture = extractCommercialClaims(`
     <div data-next-package-toggle>

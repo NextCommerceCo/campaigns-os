@@ -19,12 +19,34 @@ import { fileURLToPath } from "node:url";
 export const DEMO_CAMPAIGN_KEYS_PATH = join(dirname(fileURLToPath(import.meta.url)), "..", "contracts", "demo-campaign-keys.v0.json");
 
 let cached = null;
+let cachedFamiliesByKey = null;
+
+function loadDemoCampaignKeyContract() {
+  if (!cached) {
+    const raw = JSON.parse(readFileSync(DEMO_CAMPAIGN_KEYS_PATH, "utf8"));
+    cached = parseDemoCampaignKeys(raw);
+    cachedFamiliesByKey = parseDemoCampaignKeyFamilies(raw);
+  }
+}
 
 export function demoCampaignKeys() {
-  if (!cached) {
-    cached = parseDemoCampaignKeys(JSON.parse(readFileSync(DEMO_CAMPAIGN_KEYS_PATH, "utf8")));
-  }
+  loadDemoCampaignKeyContract();
   return cached;
+}
+
+export function parseDemoCampaignKeyFamilies(contract) {
+  parseDemoCampaignKeys(contract);
+  const byKey = new Map();
+  for (const entry of contract.keys) {
+    const key = entry.key.trim();
+    const families = Array.isArray(entry.families)
+      ? entry.families.map((family) => String(family || "").trim().toLowerCase()).filter(Boolean)
+      : [];
+    const set = byKey.get(key) || new Set();
+    for (const family of families) set.add(family);
+    byKey.set(key, set);
+  }
+  return byKey;
 }
 
 // The file is hand-edited, so a malformed edit fails loudly here instead of
@@ -42,6 +64,16 @@ export function parseDemoCampaignKeys(contract) {
 
 export function isDemoCampaignKey(value) {
   return typeof value === "string" && demoCampaignKeys().has(value.trim());
+}
+
+// Raw starter-template renders (`_site/<family>/`) carry their family's demo
+// key intentionally; built merchant campaigns under any other route do not.
+export function isStarterFamilyDemoKey(value, familySlug) {
+  if (typeof value !== "string" || typeof familySlug !== "string") return false;
+  const slug = familySlug.trim().toLowerCase();
+  if (!slug) return false;
+  loadDemoCampaignKeyContract();
+  return cachedFamiliesByKey.get(value.trim())?.has(slug) === true;
 }
 
 // The how-to-fix sentence every refusal ends with.

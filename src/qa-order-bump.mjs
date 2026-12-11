@@ -56,8 +56,9 @@
 // as checked and not as unchecked. The harness cannot read that page's state
 // vocabulary, and saying so is honest; claiming a disagreement is not.
 
-// Bump toggle roots. Matches the SDK's toggle card and the older bump root.
-export const ORDER_BUMP_TOGGLE_SELECTOR = "[data-next-toggle-card], [data-next-bump]";
+// Bump toggle roots. Matches the SDK's toggle card, the older bump root, and
+// an SDK 0.5 standalone data-next-option outside any selector or upsell offer.
+export const ORDER_BUMP_TOGGLE_SELECTOR = "[data-next-toggle-card], [data-next-bump], [data-next-option]:not([data-next-selector] [data-next-option]):not([data-next-upsell] [data-next-option])";
 
 // State-marker families, most specific first. Tried in order, so a generic
 // match can never outrank a dedicated one just by appearing earlier in the
@@ -364,13 +365,16 @@ export function orderBumpEvidenceScript() {
       const active = toggle.classList.contains("next-active")
         || toggle.classList.contains("next-in-cart")
         || toggle.classList.contains("next-selected")
-        || toggle.getAttribute("aria-pressed") === "true";
+        || toggle.getAttribute("aria-pressed") === "true"
+        || (toggle.hasAttribute("data-next-in-cart") && toggle.getAttribute("data-next-in-cart") !== "false")
+        || (toggle.hasAttribute("data-next-selected") && toggle.getAttribute("data-next-selected") !== "false");
       const inputChecked = input ? input.checked : null;
       const inputAgrees = inputChecked === null || inputChecked === active;
       const markerAgrees = !markerReadable || markerChecked === active;
+      const sdk05ItemMatch = /^\s*(\d+)(?:\s*x\s*\d+)?\s*$/i.exec(toggle.getAttribute("data-next-items") || "");
       return {
         index,
-        packageId: toggle.getAttribute("data-next-package-id") || null,
+        packageId: toggle.getAttribute("data-next-package-id") || (sdk05ItemMatch ? sdk05ItemMatch[1] : null),
         active,
         inputChecked,
         // Was a marker element found at all. Unchanged in meaning: whether the

@@ -5,7 +5,8 @@ import { applyLocalPreviewToCheckpoint, applyLocalPreviewToPolishGate, applyPage
 import { assessEvidenceDebt } from "../evidence-debt.mjs";
 import { withHtmlScanSnapshot } from "../html-scan.mjs";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { basename, dirname, join, resolve } from "node:path";
 import { shellToken } from "../shell-token.mjs";
 import { cmd } from "../install-invocation.mjs";
 import { commitAssemblyReport, recordProducerStageOutcome } from "../stage-ledger.mjs";
@@ -34,6 +35,7 @@ import {
   isObject,
   isNonEmptyString,
   optionalString,
+  filesystemPathsMatch,
   readJsonIfExists,
   relFromDir,
   isLocalAbsolutePath,
@@ -221,6 +223,27 @@ export function doctorBuiltOutput(args) {
   return withHtmlScanSnapshot(() => inspectBuiltOutput(args));
 }
 
+// A family name is also a valid merchant route. Only exempt renders from
+// the toolkit's certified fixture tree or the starter catalog's source tree.
+function rawStarterFamily(campaignDir) {
+  const site = dirname(campaignDir);
+  if (basename(site) !== "_site") return null;
+  const root = dirname(site);
+  const family = basename(campaignDir);
+  const certifiedFixtures = fileURLToPath(new URL("../../fixtures/certified-families", import.meta.url));
+  if (filesystemPathsMatch(root, certifiedFixtures)) return family;
+  if (!existsSync(join(root, "src", family, "assets", "config.js"))) return null;
+  try {
+    const manifest = readJsonIfExists(join(root, "template-verification.json"));
+    if (manifest?.schema_version === "template-verification-manifest/v1"
+      && manifest.repository === "NextCommerceCo/campaign-cart-starter-templates"
+      && Object.hasOwn(manifest.families || {}, family)) return family;
+  } catch {
+    // Unreadable provenance cannot establish a raw starter render.
+  }
+  return null;
+}
+
 function inspectBuiltOutput(args) {
   const targetRepo = resolve(String(args.built || args.site));
   const errors = [];
@@ -329,13 +352,16 @@ function inspectBuiltOutput(args) {
   // Cross-page campaign identity (#301). Same placement and the same reasons:
   // family-independent, needs no packet, and the borrowed-page defect it gates
   // is most often introduced on exactly the page-kit campaigns this path
-  // inspects.
+  // inspects. Refuses starter-template demo campaign keys on built merchant
+  // pages while letting raw starter family renders (`_site/<family>/`) pass.
   recordCampaignIdentityGate({
     subject: {
       public_route_slug: scope.slug || null,
       site_root: relFromDir(targetRepo, scope.campaign_dir),
     },
     pages: collectBuiltPageIdentityInputs(scope, targetRepo),
+    refuseDemoKeys: true,
+    allowStarterFamilySlug: rawStarterFamily(scope.campaign_dir),
     errors,
     ready,
     derived,
