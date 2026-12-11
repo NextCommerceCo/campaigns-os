@@ -3437,18 +3437,13 @@ const SDK_TEXT_REQUIRED_PRICE_SELECTOR = `${SDK_BUNDLE_PRICE_DISPLAY_SELECTOR}, 
 function withSdkPriceDisplaySelectors(selectors, { offer = false } = {}) {
   if (!Array.isArray(selectors) || !selectors.length) return [];
   const out = new Set([...selectors, SDK_BUNDLE_PRICE_DISPLAY_SELECTOR]);
-  const excluded = [":is(s, del, strike)", ":is(s, del, strike) *",
-    '[data-next-query*="compare_at" i]', '[data-next-query*="original_" i]', '[data-next-query^="order." i]'];
-  if (offer) excluded.push('[data-next-query^="cart." i]', '[data-next-query^="shipping_method." i]');
-  const sellingPrice = `:not(${excluded.join(", ")})`;
+  const sellingPrice = ':not(s, del, strike, :is(s, del, strike) *)';
   for (const field of ["price", "total", "subtotal", "total_before_shipping"]) {
     out.add(`[data-next-query="${field}" i]${sellingPrice}`);
-    out.add(`[data-next-query$=".${field}" i]${sellingPrice}`);
-  }
-  for (const format of ["currency", "currency_code", "currency_rounded", "amount"]) {
-    // A custom money field on an offer counts within the offer that owns it.
-    const scope = offer ? ":is([data-next-selector], [data-next-option], [data-next-upsell]) " : "";
-    out.add(`${scope}[data-next-query][data-next-format="${format}" i]${sellingPrice}`);
+    for (const root of ["package", "selector"]) {
+      out.add(`[data-next-query^="${root}." i][data-next-query$=".${field}" i]${sellingPrice}`);
+    }
+    if (!offer) out.add(`[data-next-query="cart.${field}" i]${sellingPrice}`);
   }
   return [...out];
 }

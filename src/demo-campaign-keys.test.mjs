@@ -113,6 +113,20 @@ test("doctor --built blocks a built merchant site bound to a demo key while allo
     const explicitSlug = doctorBuiltOutput({ built: outsideSite, slug: "apollo" });
     assert.ok(explicitSlug.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound));
 
+    // A merchant can keep both the family route and its source config layout.
+    const assets = join(starterRepo, "src", "apollo", "assets");
+    mkdirSync(assets, { recursive: true });
+    cpSync(join(starterRepo, "_site", "apollo", "config.js"), join(assets, "config.js"));
+    for (const family of [undefined, "apollo"]) {
+      const merchant = doctorBuiltOutput({ built: starterRepo, slug: "apollo", family });
+      assert.ok(merchant.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound));
+    }
+
+    writeFileSync(join(starterRepo, "template-verification.json"), JSON.stringify({
+      schema_version: "template-verification-manifest/v1",
+      repository: "NextCommerceCo/campaign-cart-starter-templates",
+      families: { apollo: { campaigns_os_status: "certified" } },
+    }));
     const rawStarter = doctorBuiltOutput({ built: starterRepo, family: "apollo" });
     assert.equal(rawStarter.errors.some((issue) => issue.code === CAMPAIGN_IDENTITY_KINDS.demo_key_bound), false);
   } finally {

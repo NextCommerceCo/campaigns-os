@@ -1026,9 +1026,10 @@ intended) when:
   are listed in `contracts/demo-campaign-keys.v0.json`. A page bound to one runs
   against NEXT's demo campaign, so nothing doctor or QA sees on it is about the
   merchant's. Bind the merchant's campaign with `npm run config`, then rebuild.
-  `doctor --built` on a raw starter family render (`_site/<family>/`) does not
-  refuse that family's own demo key, because the starter renders carry it on
-  purpose.
+  `doctor --built` allows a family's own demo key in the toolkit's certified
+  fixtures and in the starter catalog's `_site/<family>/` render when its
+  verification manifest and family source are present. A merchant build with
+  the same route or `--family` value still requires a merchant key.
 
 A packet or packet-local CampaignSpec that names a demo key as the campaign's
 key is its own blocker, `campaign.api_key_demo`, naming the field.

@@ -1546,6 +1546,7 @@ export function createCommercialParityReport(capturesValue, journey, options = {
   const tallyCurrency = (kind) => (claim) => {
     if (CURRENCY_REASONS.has(claim.reason)) currencyUnresolved[kind][claim.reason] = (currencyUnresolved[kind][claim.reason] || 0) + 1;
   };
+  const pagesWithComparedPrices = new Set();
   const priceComparisonCounts = countsOnly || moneyReason
     ? { compared: 0, unresolved: extractedPriceClaims }
     : matched.reduce((counts, { capture, page }) => {
@@ -1560,7 +1561,9 @@ export function createCommercialParityReport(capturesValue, journey, options = {
       packagePrices.unresolved.forEach(tallyCurrency("price"));
       comparison.unresolvedClaims.forEach(nameOn(capture, page));
       packagePrices.unresolved.forEach(nameOn(capture, page));
-      counts.compared += comparison.compared.length + packagePrices.compared.length;
+      const compared = comparison.compared.length + packagePrices.compared.length;
+      if (compared > 0) pagesWithComparedPrices.add(page);
+      counts.compared += compared;
       counts.unresolved += comparison.unresolved + packagePrices.unresolved.length;
       return counts;
     }, { compared: 0, unresolved: 0 });
@@ -1586,9 +1589,8 @@ export function createCommercialParityReport(capturesValue, journey, options = {
   const uncomparedQueryClaims = countsOnly
     ? []
     : matched.flatMap(({ capture, page }) => {
-      const governedPricesOnPage = bundlePriceClaimCount(capture) + packagePriceClaimCount(capture);
+      if (pagesWithComparedPrices.has(page)) return [];
       return array(capture.query_price_claims)
-        .filter((claim) => governedPricesOnPage === 0 || claim.scope !== "cart")
         .map((claim) => ({
           page_id: findingPage(capture, page),
           kind: "query_price",

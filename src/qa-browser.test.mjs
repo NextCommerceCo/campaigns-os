@@ -1784,17 +1784,26 @@ test("upsell visibility requires a selling price when comparison and order total
       { tag: "span", attrs: { "data-next-query": "price" }, style: sellingStyle, text: "$20", rect },
       { tag: "del", children: [{ tag: "span", attrs: { "data-next-query": "subtotal" }, text: "$30", rect }] },
       { tag: "span", attrs: { "data-next-query": "package.5.compare_at_price", "data-next-format": "currency" }, text: "$30", rect },
+      ...["discount.total", "tax.total", "shipping.total", "cart.shipping_method.price", "total_discount"].map((path) => ({
+        tag: "span", attrs: { "data-next-query": path, "data-next-format": "currency" }, text: "$10", rect,
+      })),
       { tag: "span", attrs: { "data-next-query": "order.total" }, text: "$40", rect },
     ],
   }] });
   const page = { url: () => url, evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`) };
-  const check = async () => (await __qaBrowserTestHooks.pricingVisibilityAssertions(page, { page_type: "upsell", url }, {
+  const check = async (type) => (await __qaBrowserTestHooks.pricingVisibilityAssertions(page, { page_type: type, url }, {
     priceSettleTimeoutMs: 0,
-    brandContract: { pricing_surfaces: { surfaces: { upsell: { price_row_selectors: [".offer-price"] } } } },
+    brandContract: { pricing_surfaces: { surfaces: {
+      upsell: { price_row_selectors: [".offer-price"] },
+      checkout_bundle: { price_row_selectors: [".offer-price"] },
+    } } },
   }))[0];
-  assert.equal((await check()).status, "fail");
-  sellingStyle.display = "block";
-  assert.equal((await check()).status, "pass");
+  for (const type of ["upsell", "checkout"]) {
+    sellingStyle.display = "none";
+    assert.equal((await check(type)).status, "fail", type);
+    sellingStyle.display = "block";
+    assert.equal((await check(type)).status, "pass", type);
+  }
 });
 
 test("an active SDK bump is reconciled against its requested quantity independently of the selected tier", async () => {
