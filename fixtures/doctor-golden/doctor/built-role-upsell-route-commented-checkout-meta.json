@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "628ab2117469e3e8fb7d171e6a254e4cdea59472",
   "case": "role-upsell-route-commented-checkout-meta",
   "entry": "built",
   "description": "conflicting role: a checkout meta inside a comment is not read (blocked)",

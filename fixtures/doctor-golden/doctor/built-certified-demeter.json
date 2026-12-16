@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "628ab2117469e3e8fb7d171e6a254e4cdea59472",
   "case": "certified-demeter",
   "entry": "built",
   "description": "certified family demeter rendered fixture, read in place with --family demeter",
@@ -31,7 +31,7 @@
       "SDK markup: 3 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 8 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with demeter at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 7 candidate family script(s), 7 identical, 0 diverged; generated configuration not compared: _site/demeter/config.js.",
+      "Family scripts compared with demeter at NextCommerceCo/campaign-cart-starter-templates@25ec181 (SDK 0.5.3) (advisory): 7 candidate family script(s), 7 identical, 0 diverged; generated configuration not compared: _site/demeter/config.js.",
       "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
@@ -231,10 +231,10 @@
             "page": "_site/demeter/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:084126c1eaff4818afb27a0f39526439a505f08c00f497c1981127ff3d75a206",
+          "state_fingerprint": "sha256:e8f969a7f89ab72a5e5803a1255494db88e42b91494875c4d0eb078fe5b27f83",
           "observation": {
             "page": "_site/demeter/checkout/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -265,10 +265,10 @@
             "page": "_site/demeter/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:7fb52f75779521538bce83ed8c07c7a8bc5bad82d02804bc1b8e23cef2c1c4e2",
+          "state_fingerprint": "sha256:18399cd7d99abe0b71533c99877bb6313f4bcdc5ce0807cc92383b591fbcd3da",
           "observation": {
             "page": "_site/demeter/landing/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -299,10 +299,10 @@
             "page": "_site/demeter/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:c8f09a40ca5001603b448b1a98b28094f4b76a28cf1bc5a43f77440173e1f1da",
+          "state_fingerprint": "sha256:fadf4009a1bf4a15f6498b360bb65b142500060311d6eac649cc797f89e43d69",
           "observation": {
             "page": "_site/demeter/presell/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -333,10 +333,10 @@
             "page": "_site/demeter/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:47891f46eb1c91efc4e543b1b8a52641a086791659250998c0124a74be0b45dd",
+          "state_fingerprint": "sha256:8d41ced0c78fe323efd0d574df16dc44952d9a728370fc273a89c58b6ff01e00",
           "observation": {
             "page": "_site/demeter/receipt/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -367,10 +367,10 @@
             "page": "_site/demeter/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b6bbeb6beb677a7072b6069824652059daa6d0f79f519a376b7624be628099dc",
+          "state_fingerprint": "sha256:886bc5a3acd928fe904bd791fef7afd95a3b93a075fc4eca949339d397f2cc7a",
           "observation": {
             "page": "_site/demeter/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -401,10 +401,10 @@
             "page": "_site/demeter/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:ff926b8d18d3cd281d66541811b5c70ab441ef32fcc4850b8b2fe10516bbd372",
+          "state_fingerprint": "sha256:e96b5c0ecfcd4e5288b73cafab045ce1908623a17523b9b414faa5bd7852b0a8",
           "observation": {
             "page": "_site/demeter/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -435,10 +435,10 @@
             "page": "_site/demeter/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:9f817acf96426e1d1abd1c23d243742ebc0adb9db92befbc4d0effc521d348de",
+          "state_fingerprint": "sha256:c589e2de1b81bd270b3845effbaaaae032f838018bdeda1e3639f250d1f96db3",
           "observation": {
             "page": "_site/demeter/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -469,10 +469,10 @@
             "page": "_site/demeter/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:8072db26311e351dcb856788decc25f7df0de26ac626d819e65ddb1da377ae88",
+          "state_fingerprint": "sha256:6a79fe3d5f5e9e324582ffc546fbf9e09694bbeb1b0a8ee0c346a18e3b510d26",
           "observation": {
             "page": "_site/demeter/upsell-single/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -503,10 +503,10 @@
             "page": "_site/demeter/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:5098374712ad290deb6ffc7f3548f50055383e86375fd0b6199c7edbb983f290",
+          "state_fingerprint": "sha256:89f2c73f46ab8e19530cebb11f6ee772fe24b96f98c82469b0143cb43e59b914",
           "observation": {
             "page": "_site/demeter/upsell-vsl/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -3002,9 +3002,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
-          "sdk_version": "0.5.2",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
+          "sha": "25ec1816dad80bb98114a3f49278cac011032b37",
+          "sdk_version": "0.5.3",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@25ec181 (SDK 0.5.3)"
         },
         "status": "compared",
         "reason": null,

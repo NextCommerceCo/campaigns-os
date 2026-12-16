@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "628ab2117469e3e8fb7d171e6a254e4cdea59472",
   "case": "certified-olympus-mv-single-step",
   "entry": "built",
   "description": "certified family olympus-mv-single-step rendered fixture, read in place with --family olympus-mv-single-step",
@@ -19,7 +19,7 @@
       },
       {
         "code": "template_contract.literal_residue",
-        "message": "Built output contains generic starter/template placeholders: target:checkout/index.html:86 \"XXCODE\"; target:js/promo-timer.js:305 \"XXCODE\"; target:upsell-bundle-stepper/index.html:153 \"Product Title\"; target:upsell-bundle-tier-cards/index.html:151 \"Product Title\"; target:upsell-bundle-tier-pills/index.html:193 \"Product Title\"; target:upsell-mv/index.html:208 \"Product Title\"; target:upsell-single/index.html:153 \"Product Title\". Replace these from CampaignSpec/API or remove dead template references."
+        "message": "Built output contains generic starter/template placeholders: target:checkout/index.html:86 \"XXCODE\"; target:js/promo-timer.js:305 \"XXCODE\"; target:upsell-bundle-stepper/index.html:153 \"Product Title\"; target:upsell-bundle-tier-cards/index.html:151 \"Product Title\"; target:upsell-bundle-tier-pills/index.html:193 \"Product Title\"; target:upsell-mv/index.html:209 \"Product Title\"; target:upsell-single/index.html:153 \"Product Title\". Replace these from CampaignSpec/API or remove dead template references."
       }
     ],
     "ready": [
@@ -30,8 +30,8 @@
       "All 11 built page(s) agree on campaign identity (next-funnel \"Olympus MV Single Step\", API key consistent)",
       "SDK markup: 5 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-bind, data-next-catalog-component, data-next-content, data-next-modal-close, data-next-skeleton",
       "SDK markup checks passed on 11 built page(s)",
-      "All 11 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with olympus-mv-single-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 10 candidate family script(s), 10 identical, 0 diverged; generated configuration not compared: _site/olympus-mv-single-step/config.js.",
+      "All 12 campaign-owned script(s) loaded by built pages parse",
+      "Family scripts compared with olympus-mv-single-step at NextCommerceCo/campaign-cart-starter-templates@25ec181 (SDK 0.5.3) (advisory): 11 candidate family script(s), 11 identical, 0 diverged; generated configuration not compared: _site/olympus-mv-single-step/config.js.",
       "Cart placeholder check on 11 built page(s): 11 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
@@ -232,9 +232,9 @@
           "waiver": null,
           "status": "pass",
           "code": "built_output.script_syntax.pass",
-          "reason": "All 11 campaign-owned script(s) loaded by 11 built page(s) parse.",
+          "reason": "All 12 campaign-owned script(s) loaded by 11 built page(s) parse.",
           "findings": [],
-          "scripts_scanned": 11,
+          "scripts_scanned": 12,
           "scripts_unresolved": [],
           "scripts_outside_site": [],
           "warned": [],
@@ -255,16 +255,16 @@
             "page": "_site/olympus-mv-single-step/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:aacf4b5e5a38300bde3612d34f4f674e4f4e1c09c93d6cfa6a4a39e74f6d1c6a",
+          "state_fingerprint": "sha256:3b0501eba9c047d0e41e11873c92db05bc0cd4c0c8172df1a00b6f912f3bd651",
           "observation": {
             "page": "_site/olympus-mv-single-step/checkout/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 106000,
+            "bytes": 106281,
             "candidates": 30
           },
           "members": [],
@@ -289,10 +289,10 @@
             "page": "_site/olympus-mv-single-step/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:47aa2c194480698b8907b16f459704ae385cd9c8810531ad9cbb2329317b818b",
+          "state_fingerprint": "sha256:5070311ac8314676dd0e2817ac9bb0770e76aa199dc1729981bacdc2add37eca",
           "observation": {
             "page": "_site/olympus-mv-single-step/landing/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -323,10 +323,10 @@
             "page": "_site/olympus-mv-single-step/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b033e0ae2338dfb6120df120a1a58b895a9091e3a046f940f5831c495c7def6e",
+          "state_fingerprint": "sha256:fe6d42b8b9603c335bdf7768cf12b1f2ec28bdf170f6728d943bd78a8e24bb02",
           "observation": {
             "page": "_site/olympus-mv-single-step/presell/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -357,10 +357,10 @@
             "page": "_site/olympus-mv-single-step/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:5ca77449231f12fe48f7f776b3da872d4d8822db8fbab31f35b7acabfd9833c6",
+          "state_fingerprint": "sha256:cac528c01aae34e42e7d0a1a2a640b1bf3df8aec8b7d8634744db21d16b8baf6",
           "observation": {
             "page": "_site/olympus-mv-single-step/receipt/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -391,10 +391,10 @@
             "page": "_site/olympus-mv-single-step/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:d1abcf7c1f45f141f95a8f29e206e9e21ef0d0642e983421003599ccad1a97f1",
+          "state_fingerprint": "sha256:5cee6202ecf73cbbd27b4fdf5ceabc3c0d0e93a1a481d7de08face478ea7ec4a",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -425,10 +425,10 @@
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:4ca9e8cb32beb13e619615e016d057cc4a63de23b64d9aaf809bad1e316381af",
+          "state_fingerprint": "sha256:32437e067efde82d047f136a6e96c602ce53e13f807cd8070b7a4a411994a219",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -459,10 +459,10 @@
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:2d793b001d79ef9503c5739d351eb8c955314f7d84e778eb96c22d613637a242",
+          "state_fingerprint": "sha256:5e3b156a9b4ec6892237658c97ba827af16a6f89829b69b9119f55589cfd018f",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -493,16 +493,16 @@
             "page": "_site/olympus-mv-single-step/upsell-mv/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:210be9072adcbfec7156da01679b060d97dfa23b0618235ecf2ff3f4c5b0d424",
+          "state_fingerprint": "sha256:d38651e782cd1cd1e0130e24425d159f7eb078515950d797052692aaa8d7b04a",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-mv/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 27766,
+            "bytes": 28000,
             "candidates": 1
           },
           "members": [],
@@ -527,10 +527,10 @@
             "page": "_site/olympus-mv-single-step/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:1ea9ff32848ee37dcf32a165ce002fa7b6efed5afd83e1626e4fbf883c73eadb",
+          "state_fingerprint": "sha256:471c309406202bb24368bc176d2dda042d9261561be014e7cc3e8d3b2799e1c4",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-single/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -561,10 +561,10 @@
             "page": "_site/olympus-mv-single-step/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:e89487b2d25140f15973e6629e82d035f55e4a68bb1a041ec14e1d7d5e8cb601",
+          "state_fingerprint": "sha256:40eb72abac7cb239784f12944ec41f8fd224ada6c748b3dbaf0149a5917512e0",
           "observation": {
             "page": "_site/olympus-mv-single-step/upsell-vsl/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -595,10 +595,10 @@
             "page": "_site/olympus-mv-single-step/variant-picker/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:fd1d289dbd00f1ceb4b8d276720fe0010a8d8c0ee55a541208761b3ae74355c1",
+          "state_fingerprint": "sha256:3a45ba7ca51f76b00eb467de0abdd4b336548cab5d6f64b2ca4e480270daa19f",
           "observation": {
             "page": "_site/olympus-mv-single-step/variant-picker/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -3612,9 +3612,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
-          "sdk_version": "0.5.2",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
+          "sha": "25ec1816dad80bb98114a3f49278cac011032b37",
+          "sdk_version": "0.5.3",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@25ec181 (SDK 0.5.3)"
         },
         "status": "compared",
         "reason": null,
@@ -3656,6 +3656,18 @@
             "ancestry": "candidate",
             "reference_path": "js/payment-logos.js",
             "source_path": "src/olympus-mv-single-step/assets/js/payment-logos.js",
+            "result": "identical"
+          },
+          {
+            "file": "_site/olympus-mv-single-step/js/mv-variant-swatches.js",
+            "pages": [
+              "checkout",
+              "upsell-mv"
+            ],
+            "match": "path",
+            "ancestry": "candidate",
+            "reference_path": "js/mv-variant-swatches.js",
+            "source_path": "src/olympus-mv-single-step/assets/js/mv-variant-swatches.js",
             "result": "identical"
           },
           {
