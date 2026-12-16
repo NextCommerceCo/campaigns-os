@@ -191,6 +191,9 @@
         "max_quantity",
         "tier_count",
         "variant_labels",
+        "products",
+        "combined_attribute",
+        "carry_attribute",
         "price_rows",
         "show_rating",
         "retail_label",
@@ -869,9 +872,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -882,7 +885,7 @@
         "id": "template-reference-apollo",
         "family": "apollo",
         "version": "sdk-0.5.2-usd-2026-12-01",
-        "source_commit": "4e9ab75f10990a68b9f3733f8498e499fd61a161",
+        "source_commit": "800a8b8fc59332402e932d41c3b22b56cee09dcc",
         "provenance_url": "https://raw.githubusercontent.com/NextCommerceCo/campaign-cart-starter-templates/main/docs/template-references/apollo/README.md",
         "contract_path": "contracts/commerce-surface-catalog.json",
         "standard_viewport_refs": [
@@ -1313,9 +1316,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -1644,9 +1647,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -1966,9 +1969,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -2061,6 +2064,7 @@
           "optionalWhenSupported": [
             "variant_slots[].vouchers",
             "checkout_step.selector_layout",
+            "checkout_step.swatches",
             "swiper_slides",
             "swiper_thumbs",
             "variant_slots[].label_text",
@@ -2085,6 +2089,7 @@
             "shipping_methods.*",
             "variant_slots[].shipping_method",
             "variant_slots[].vouchers",
+            "checkout_step.swatches",
             "upsell_offer.*",
             "upsell_mv_tiers[].vouchers_json",
             "slot_personalization",
@@ -2327,9 +2332,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -2435,6 +2440,7 @@
           "optionalWhenSupported": [
             "variant_slots[].vouchers",
             "checkout_step.selector_layout",
+            "checkout_step.swatches",
             "selector_order_bump_variant",
             "order_bump_variant",
             "checkout_reveal",
@@ -2472,6 +2478,7 @@
             "shipping_methods.*",
             "variant_slots[].shipping_method",
             "variant_slots[].vouchers",
+            "checkout_step.swatches",
             "upsell_offer.*",
             "upsell_mv_tiers[].vouchers_json",
             "slot_personalization",
@@ -2786,9 +2793,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -2883,6 +2890,7 @@
             "variant_slots[].vouchers",
             "checkout_step.selector_id",
             "select_step.selector_layout",
+            "select_step.swatches",
             "swiper_slides",
             "swiper_thumbs",
             "upsell_offer",
@@ -2906,6 +2914,7 @@
             "shipping_methods.*",
             "variant_slots[].shipping_method",
             "variant_slots[].vouchers",
+            "select_step.swatches",
             "upsell_offer.*",
             "upsell_mv_tiers[].vouchers_json",
             "slot_personalization",
@@ -3162,9 +3171,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3461,9 +3470,9 @@
         }
       },
       "verification": {
-        "sdk_version": "0.5.2",
-        "verified_at": "2026-12-02T01:23:20Z",
-        "evidence": "sdk-0.5.2-2026-12-02",
+        "sdk_version": "0.5.3",
+        "verified_at": "2026-12-15T23:17:15Z",
+        "evidence": "sdk-0.5.3-2026-12-15",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3653,5 +3662,5 @@
   },
   "_synced_from_repo": "NextCommerceCo/campaign-cart-starter-templates",
   "_synced_from_ref": "main",
-  "_synced_from_sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e"
+  "_synced_from_sha": "25ec1816dad80bb98114a3f49278cac011032b37"
 }

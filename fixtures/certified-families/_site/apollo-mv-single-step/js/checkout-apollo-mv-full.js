@@ -2,11 +2,14 @@
  * Bundle-slot variants (data-next-bundle-slots-for): the SDK first renders native <select>s so it
  * can own cart state. This file immediately replaces the *visible* UI with the same pattern as
  * the Apollo MV checkout — a <button class="os-card__variant-dropdown-toggle"> plus
- * os-dropdown-menu / os-dropdown-item rows (swatches in the menu for color). You cannot put
- * swatches inside a real <select>’s dropdown; the button/menu approach matches the legacy template.
+ * os-dropdown-menu / os-dropdown-item rows. You cannot put swatches inside a real <select>’s
+ * dropdown; the button/menu approach matches the legacy template.
  *
- * Extend colors: assign window.BUNDLE_SLOT_COLOR_STYLES before next:initialized, or edit the
- * default map below (same key style as the MV TierController: slug from label).
+ * VARIANT SWATCHES
+ *   Text is the default. A swatch shows only for a value the page front matter names under
+ *   checkout_step.swatches (select_step.swatches on a two-step select page; reference:
+ *   mv-swatches-config.html). The reader is mv-variant-swatches.js: load it before this file.
+ *   No value names or colours live in JS, and there is no window global to set.
  *
  * VARIANT SELECTOR APPROACHES
  * ─────────────────────────────────────────────────────────────────────────────
@@ -17,27 +20,21 @@
  *   To use: comment out setupBundleSlotVariantDropdowns() call below.
  *
  * Custom os-dropdown UI (active — setupBundleSlotVariantDropdowns):
- *   Wraps SDK-injected native selects with the os-dropdown button UI (color swatch support).
+ *   Wraps SDK-injected native selects with the os-dropdown button UI.
  *   MutationObserver re-runs on slot re-render (qty card change → new slots injected).
  * ─────────────────────────────────────────────────────────────────────────────
  */
-var BUNDLE_SLOT_COLOR_STYLES = {
-  white: '#FFFFFF',
-  gray: '#808080',
-  grey: '#808080',
-  black: '#000000',
-};
-
-function bundleSlotColorKey(token) {
-  return String(token || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, '-');
-}
-
-function setupBundleSlotVariantDropdowns() {
+function setupBundleSlotVariantDropdowns(sdk) {
+  // A queued nextReady callback runs before the SDK assigns window.next, so prefer the instance it passes.
+  var nextApi = sdk || window.next;
   var stage = document.getElementById('bundle-slots-stage');
   if (!stage) return;
+
+  // Variant swatches: checkout_step.swatches / select_step.swatches, read by mv-variant-swatches.js
+  // (shared with the MV upsell). Without that file on the page every option shows text.
+  var fillOptionInfo = typeof window.mvVariantSwatches === 'function'
+    ? window.mvVariantSwatches({ sdk: nextApi, configId: 'mv-swatches-config', key: 'checkout_step.swatches' })
+    : function (info, nameEl) { info.replaceChildren(nameEl); };
 
   /** SDK 0.4.x uses data-next-variant-code + .next-slot-variant-select; older builds used data-variant-code. */
   function variantSelectInField(field) {
@@ -63,31 +60,17 @@ function setupBundleSlotVariantDropdowns() {
     );
   }
 
-  function getColorSwatch(value) {
-    var s = String(value || '').trim();
-    if (!s) return '';
-    var merged = Object.assign({}, BUNDLE_SLOT_COLOR_STYLES, window.BUNDLE_SLOT_COLOR_STYLES || {});
-    var fromMap = merged[bundleSlotColorKey(s)];
-    if (fromMap) return fromMap;
-    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)) return s;
-    if (/^(rgb|hsla?)\(/i.test(s)) return s;
-    return s;
-  }
-
   function refreshVariantFieldUI(field, selectEl) {
     var dropdown = field.querySelector('os-dropdown.os-variant-dropdown');
     if (!dropdown || !selectEl) return;
-    var code = variantCodeFromSelect(selectEl).toLowerCase();
+    var code = variantCodeFromSelect(selectEl);
     var opt = selectEl.selectedOptions[0];
     var text = opt ? String(opt.textContent || '').trim() : '';
     var toggle = dropdown.querySelector('.os-card__variant-dropdown-toggle');
     var toggleName = toggle && toggle.querySelector('.os-card__variant-toggle-name');
+    var toggleInfo = toggle && toggle.querySelector('.os-card__variant-toggle-info');
     if (toggleName) toggleName.textContent = text || selectEl.value;
-    var swatch = toggle && toggle.querySelector('.os-card__option-swatch');
-    if (swatch && code === 'color') {
-      var col = getColorSwatch(text || selectEl.value);
-      swatch.style.backgroundColor = col || '';
-    }
+    if (toggleInfo && toggleName) fillOptionInfo(toggleInfo, toggleName, code, selectEl.value, text);
     dropdown.setAttribute('value', selectEl.value);
     var menu = dropdown.querySelector('[os-element="dropdown-menu"]');
     if (menu) {
@@ -133,19 +116,10 @@ function setupBundleSlotVariantDropdowns() {
         var toggleInfo = document.createElement('div');
         toggleInfo.className = 'os-card__variant-toggle-info';
 
-        if (code.toLowerCase() === 'color') {
-          var swatch = document.createElement('div');
-          swatch.className = 'os-card__option-swatch';
-          swatch.setAttribute('data-swatch', 'color');
-          var swatchColor = getColorSwatch(selectedText || selectEl.value);
-          if (swatchColor) swatch.style.backgroundColor = swatchColor;
-          toggleInfo.appendChild(swatch);
-        }
-
         var toggleName = document.createElement('div');
         toggleName.className = 'os-card__variant-toggle-name';
         toggleName.textContent = selectedText || selectEl.value;
-        toggleInfo.appendChild(toggleName);
+        fillOptionInfo(toggleInfo, toggleName, code, selectEl.value, selectedText);
         toggleOption.appendChild(toggleInfo);
 
         var icon = document.createElement('div');
@@ -173,18 +147,10 @@ function setupBundleSlotVariantDropdowns() {
           var itemInfo = document.createElement('div');
           itemInfo.className = 'os-card__variant-toggle-info';
 
-          if (code.toLowerCase() === 'color') {
-            var itemSwatch = document.createElement('div');
-            itemSwatch.className = 'os-card__option-swatch';
-            var optionColor = getColorSwatch(option.textContent || option.value);
-            if (optionColor) itemSwatch.style.backgroundColor = optionColor;
-            itemInfo.appendChild(itemSwatch);
-          }
-
           var itemName = document.createElement('div');
           itemName.className = 'os-card__variant-toggle-name';
           itemName.textContent = option.textContent || option.value;
-          itemInfo.appendChild(itemName);
+          fillOptionInfo(itemInfo, itemName, code, option.value, option.textContent);
           itemToggle.appendChild(itemInfo);
           item.appendChild(itemToggle);
           menu.appendChild(item);
@@ -290,8 +256,8 @@ function setupBundleSlotVariantDropdowns() {
 
   scheduleRender();
 
-  if (window.next && typeof window.next.on === 'function') {
-    window.next.on('bundle:selection-changed', function () {
+  if (nextApi && typeof nextApi.on === 'function') {
+    nextApi.on('bundle:selection-changed', function () {
       scheduleRender();
       setTimeout(scheduleRender, 250);
       setTimeout(scheduleRender, 500);
@@ -299,9 +265,14 @@ function setupBundleSlotVariantDropdowns() {
   }
 }
 
-window.addEventListener('next:initialized', function () {
-  setupBundleSlotVariantDropdowns(); // comment out to use barebones native <select> UI instead
+// window.nextReady, not a next:initialized listener: this script is deferred, and if the SDK booted first the
+// event is gone and the dropdowns never build. nextReady runs the callback once either way.
+window.nextReady = window.nextReady || [];
+window.nextReady.push(function (sdk) {
+  setupBundleSlotVariantDropdowns(sdk); // comment out to use barebones native <select> UI instead
+});
 
+window.addEventListener('next:initialized', function () {
   // Image-only exit intent — replace with your own image URL
   // Coupon must exist on the campaign (Campaigns app → discount code offer, e.g. EXIT10)
   initExitIntentImage('https://placehold.co/600x400', async () => {

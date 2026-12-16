@@ -38,7 +38,7 @@
     "source": "campaign-cart-starter-templates agent fixture"
   },
   "global_config": {
-    "sdk_version": "0.5.2"
+    "sdk_version": "0.5.3"
   },
   "funnels": [
     {

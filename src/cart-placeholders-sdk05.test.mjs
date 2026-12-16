@@ -19,8 +19,9 @@ const rowsOf = (pin, body) => evaluateCartPlaceholders({ pages: [page(pin, body)
   .map((row) => ({ key: row.subject.key, result: row.result, reason_code: row.reason_code }));
 const PASS = [{ key: "page", result: "pass", reason_code: null }];
 
-test("the 0.5 set is verified for 0.5.1 and 0.5.2 only; 0.4 pins keep the 0.4 set", () => {
-  assert.deepEqual([...SDK_TEMPLATE_PLACEHOLDERS_05_VERIFIED_PINS], ["0.5.1", "0.5.2"]);
+test("the 0.5 set is verified for 0.5.1 through 0.5.3 only; 0.4 pins keep the 0.4 set", () => {
+  assert.deepEqual([...SDK_TEMPLATE_PLACEHOLDERS_05_VERIFIED_PINS], ["0.5.1", "0.5.2", "0.5.3"]);
+  assert.equal(sdkTemplatePlaceholdersFor("0.5.3"), SDK_TEMPLATE_PLACEHOLDERS_05);
   assert.equal(sdkTemplatePlaceholdersFor("0.5.2"), SDK_TEMPLATE_PLACEHOLDERS_05);
   assert.equal(sdkTemplatePlaceholdersFor("0.5.1"), SDK_TEMPLATE_PLACEHOLDERS_05);
   assert.equal(sdkTemplatePlaceholdersFor("0.4.43"), SDK_TEMPLATE_PLACEHOLDERS);

@@ -117,8 +117,8 @@ test("a certified family read with its own --family: every candidate identical, 
     kind: "bundled",
     repo: "NextCommerceCo/campaign-cart-starter-templates",
     sha: catalog._synced_from_sha,
-    sdk_version: "0.5.2",
-    label: `NextCommerceCo/campaign-cart-starter-templates@${catalog._synced_from_sha.slice(0, 7)} (SDK 0.5.2)`,
+    sdk_version: "0.5.3",
+    label: `NextCommerceCo/campaign-cart-starter-templates@${catalog._synced_from_sha.slice(0, 7)} (SDK 0.5.3)`,
   });
   assert.ok(record.scripts.length > 0);
   assert.ok(record.scripts.every((entry) => entry.result === "identical" && entry.match === "path" && entry.ancestry === "candidate"));

@@ -7729,6 +7729,93 @@
         }
       ],
       "entry_sha256": "9e6de710e2cadb985a1ef599f0fe9a60218b37ad4f972dda7a57f5669e8641d6"
+    },
+    {
+      "id": "RL-0407",
+      "sequence": 389,
+      "date": "2026-12-16",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.9",
+      "changelog_sha256": "52fded7fc5db709381eadcc4ec26497aed139842f69f1f1aefe1a0630ee1d46d",
+      "agent_impact": "The vendored starter catalog, family script reference and certified-family fixtures follow the starter templates to Campaign Cart SDK 0.5.3, and the SDK support policy records 0.5.3 as latest_known_release, so template freshness names 0.5.3 as the current SDK. On a built page pinned to 0.5.3, doctor's built_output.cart_placeholders check now passes or warns by the 0.5 placeholder list instead of reading unexercised (sdk_pin_unverified), and the family script comparison uses the current starter scripts. No check id or severity changes. Bundled skills carry revision 1.72.2+skills.5: an agent that loaded an earlier revision should start a fresh session.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "The raw cart placeholder section says the 0.5 list is verified for 0.5.1 through 0.5.3."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/skills-revision.md",
+          "surface_entry": "docs/skills-revision.md",
+          "summary": "Examples name 1.72.2+skills.5."
+        },
+        {
+          "class": "skill",
+          "path": "skills.json",
+          "surface_entry": "skills.json",
+          "summary": "bundle_revision 1.72.2+skills.5; each skill one patch higher."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-sdk-bump/SKILL.md",
+          "surface_entry": null,
+          "summary": "A 0.5.3 known-changes row (AppLovin ids and the page URL on cart and order metadata, two Campaigns API headers, URL-decoded pixel cookies); the open-cart note is checked to 0.5.3; revision 1.72.2+skills.5."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-lifecycle-orientation/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-readback-classification/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-run-evidence/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-build/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os-setup/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-polish/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-qa/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
+        }
+      ],
+      "entry_sha256": "8374c7369a4ac9a676644add8b091b62b1eda4aa16c57978e65202db4f9f08d2"
     }
   ]
 }

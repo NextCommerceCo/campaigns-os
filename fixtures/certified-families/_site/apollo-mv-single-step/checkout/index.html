@@ -45,7 +45,7 @@
     
 
     
-    <script src="https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v0.5.2/dist/loader.js" type="module"></script>
+    <script src="https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v0.5.3/dist/loader.js" type="module"></script>
 
     
 
@@ -421,6 +421,11 @@
                             <div class="checkout-selectors" data-next-await="">
                               
 <div data-next-catalog-component="mv-configurable-selector">
+  
+<script type="application/json" id="mv-swatches-config" data-swatches-key="checkout_step.swatches">
+{"color":{"1":{"hex":"#FFFFFF"},"2":{"hex":"#808080"},"3":{"hex":"#000000"}}}
+</script>
+
   <div class="form-section form-section--first">
     <h2 class="form-section__title">Choose your package</h2>
     <div data-next-bundle-selector data-next-selector-id="main" data-next-selection-mode="swap" data-next-bundle-slot-template-id="mv-slot-template" class="os-option">
@@ -1537,6 +1542,8 @@
     <script defer src="/apollo-mv-single-step/js/checkout.js"></script>
     
     <script defer src="/apollo-mv-single-step/js/payment-logos.js"></script>
+    
+    <script defer src="/apollo-mv-single-step/js/mv-variant-swatches.js"></script>
     
     <script defer src="/apollo-mv-single-step/js/checkout-apollo-mv-full.js"></script>
     

@@ -31,6 +31,10 @@
  *       plus on prospect-cart creation (deduped per identifier per page load); the prospect cart alone
  *       waits for first + last name + a cart line and, in the default emailEntry mode, rarely carries
  *       phone. See README.
+ *       contactOnOrder: true — one more Contact after the order, from the order's own email and phone
+ *       (dl_purchase's user_properties). An express wallet shopper (Apple Pay, Google Pay, PayPal) may
+ *       never type into the checkout form, so this is the only Contact that order gets. It is sent even
+ *       when dl_purchase is blocked for this adapter (Shop Sync stores) and sends no purchase.
  *
  * Debug: ?nfdebug=true or localhost, then window.NextForwarder.getStatus(). QA with a REAL browser +
  * the TW Pixel Helper (it does not beacon in headless browsers).
@@ -94,7 +98,8 @@
 
       if (name === 'Purchase') {
         // MUST be the function-call form (object form doesn't register on headless). No PII here —
-        // identity comes from the Contact event (field entry / prospect cart) + TW's in-session cookie.
+        // identity comes from the Contact event (field entry / prospect cart / the order) + TW's
+        // in-session cookie.
         TP('Purchase', { orderId: ec.transaction_id, value: ec.value, currency: ec.currency, lineItems: lineItems(ec.items) });
         return;
       }
@@ -108,11 +113,12 @@
   };
 
   // Identity: only opt in when enabled, so the core's contact listeners / PII path stay off otherwise.
-  // Fires on field entry + prospect cart, NOT gated on accepts_marketing (attribution, see header);
-  // the core dedupes per email/phone per page load.
+  // Fires on field entry + prospect cart + once from the order after it is placed, NOT gated on
+  // accepts_marketing (attribution, see header); the core dedupes per email/phone per page load.
   if (CONTACT_ENABLED) {
     reg.contactRequiresMarketingConsent = false;
     reg.contactOnFieldEntry = true;
+    reg.contactOnOrder = true;
     reg.onContact = function (c) {
       var p = {};
       if (c.email) p.email = c.email;
