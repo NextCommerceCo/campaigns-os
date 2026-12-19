@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "certified-olympus",
   "entry": "built",
   "description": "certified family olympus rendered fixture, read in place with --family olympus",
@@ -31,7 +31,7 @@
       "SDK markup: 3 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 8 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with olympus at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 7 candidate family script(s), 7 identical, 0 diverged; generated configuration not compared: _site/olympus/config.js.",
+      "Family scripts compared with olympus at NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3) (advisory): 7 candidate family script(s), 7 identical, 0 diverged; generated configuration not compared: _site/olympus/config.js.",
       "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
@@ -231,10 +231,10 @@
             "page": "_site/olympus/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a509ac478d18f0ce7c723e1d5c740e6273a6f62ef7a7508c45c43ca8d3d015a1",
+          "state_fingerprint": "sha256:d210fa475c2f2594e8993c009738044fe68272675871ec9eac8ecada8cda669f",
           "observation": {
             "page": "_site/olympus/checkout/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -265,10 +265,10 @@
             "page": "_site/olympus/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:68b62338cb7d09ebcd881605bdcf006e32a901285fc8a1371997a22fdb77a66c",
+          "state_fingerprint": "sha256:28461d585393cc828ca877e8c2e7c8adccecccbe797b09f812142b42b2379909",
           "observation": {
             "page": "_site/olympus/landing/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -299,10 +299,10 @@
             "page": "_site/olympus/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:27e941fea90d589c6f67177e6c446e3b3a5df1fd1d57ae395b56ae18f9eda238",
+          "state_fingerprint": "sha256:10a2b9ba571d054d98ff418a5eb6ae5a0781b1ebfb19803fb3ef423c543d53b3",
           "observation": {
             "page": "_site/olympus/presell/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -333,10 +333,10 @@
             "page": "_site/olympus/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:7b0158db008e5a48da87cb886735f018d80cbd7c59fabbac2be0daf57369a81a",
+          "state_fingerprint": "sha256:cc7b0df49be8e38a841ea0bca8d289911df8d1e2f1bfd5c3d5bb2744a0dc499c",
           "observation": {
             "page": "_site/olympus/receipt/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -367,10 +367,10 @@
             "page": "_site/olympus/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:55405c21d7598a7c18b912c4d47bc0c990aac205bc482db5e69e2217425dea28",
+          "state_fingerprint": "sha256:7b79af6292febeecb793593f1a0b30498020c23a6a364a6dd34d41c2749ff3e9",
           "observation": {
             "page": "_site/olympus/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -401,10 +401,10 @@
             "page": "_site/olympus/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:9c086874bf9a31357a974060c957a5b17f9c7376ba9d7e94e0c6ba9172426a35",
+          "state_fingerprint": "sha256:3ca2171bc0fddbf9fb4faa23b46cde9d508f99788b62ad6154223004329c661a",
           "observation": {
             "page": "_site/olympus/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -435,10 +435,10 @@
             "page": "_site/olympus/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:f6d3ff17c9d67fb493200711c2c060ab9ea3e2346e2286853a67e0e5d8b5384a",
+          "state_fingerprint": "sha256:0b173737bdbbd826f6aaec9431d8c358da866eb2160ffdddc8a06b2c5adcf2ca",
           "observation": {
             "page": "_site/olympus/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -469,10 +469,10 @@
             "page": "_site/olympus/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:6c086d1b37d9b96ab3369f99526c72d16d9aa377795c9d1ac853b45f2b628b21",
+          "state_fingerprint": "sha256:d63590c01aca7627a7ace6d6cfe70e6c253d7d1fb42206ed0af25cbf02ac262a",
           "observation": {
             "page": "_site/olympus/upsell-single/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -503,10 +503,10 @@
             "page": "_site/olympus/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:5ebbf8b264d4fee1d745b1d492520aa85d7927f277121363bc4e916589e05b2b",
+          "state_fingerprint": "sha256:43a547bfc670bcd72d2df493a71841b6a19a393d9e41584b1908edc3343408f3",
           "observation": {
             "page": "_site/olympus/upsell-vsl/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -3002,9 +3002,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
-          "sdk_version": "0.5.2",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
+          "sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1",
+          "sdk_version": "0.5.3",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3)"
         },
         "status": "compared",
         "reason": null,

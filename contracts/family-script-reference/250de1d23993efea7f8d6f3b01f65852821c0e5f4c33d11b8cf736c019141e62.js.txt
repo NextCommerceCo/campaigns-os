@@ -104,15 +104,33 @@
     return /^\+\d{7,15}$/.test(s) ? s.slice(1) : '';
   }
 
+  // The checkout input for a field, by its 0.4 page name. Reads both spellings: data-next-checkout-field
+  // (0.4 pages, and every field the SDK builds inside a data-next-address block) and data-next-field
+  // (pages written with the SDK 0.5 names, where name and address keys are the API names). Inside a
+  // data-next-address="billing" block a data-next-field key is the billing field, so those are skipped.
+  var V2_KEYS = { fname: 'first_name', lname: 'last_name', province: 'state', postal: 'postcode' };
+  function fieldEl(name, extra) {
+    extra = extra || '';
+    var el = document.querySelector('[data-next-checkout-field="' + name + '"]' + extra);
+    if (el || typeof document.querySelectorAll !== 'function') return el;
+    var sel = '[data-next-field="' + name + '"]' + extra;
+    if (V2_KEYS[name]) sel += ', [data-next-field="' + V2_KEYS[name] + '"]' + extra;
+    var els = document.querySelectorAll(sel);
+    for (var i = 0; i < els.length; i++) {
+      if (typeof els[i].closest !== 'function' || !els[i].closest('[data-next-address="billing"]')) return els[i];
+    }
+    return null;
+  }
+
   // Checkout form value by SDK field name ('' when absent).
   function field(name) {
-    var el = document.querySelector('[data-next-checkout-field="' + name + '"]');
+    var el = fieldEl(name);
     return el ? clean(el.value) : '';
   }
 
   // Phone as digits incl. country code, only from the SDK's E.164 (data-next-phone-e164). '' otherwise.
   function formPhone() {
-    var el = document.querySelector('[data-next-checkout-field="phone"][data-next-phone-e164]');
+    var el = fieldEl('phone', '[data-next-phone-e164]');
     return el ? digitsE164(el.getAttribute('data-next-phone-e164')) : '';
   }
 

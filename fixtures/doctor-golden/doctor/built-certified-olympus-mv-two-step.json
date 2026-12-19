@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "certified-olympus-mv-two-step",
   "entry": "built",
   "description": "certified family olympus-mv-two-step rendered fixture, read in place with --family olympus-mv-two-step",
@@ -11,7 +11,7 @@
     "warnings": [
       {
         "code": "template_contract.placeholder_text_residue",
-        "message": "Assembly is recorded complete, but built output still contains literal template placeholder text (Product Name, Lorem, lorem ipsum): target:checkout/index.html:166 \"Product Name\"; target:checkout/index.html:855 \"Product Name\"; target:select/index.html:155 \"Product Name\"; target:select/index.html:451 \"Product Name\"; target:upsell-bundle-stepper/index.html:166 \"Lorem\"; target:upsell-bundle-stepper/index.html:166 \"lorem ipsum\"; target:upsell-bundle-stepper/index.html:170 \"Lorem\"; target:upsell-bundle-stepper/index.html:170 \"lorem ipsum\"; plus 28 more. Replace with CampaignSpec/design copy; browser QA blocks on these terms."
+        "message": "Assembly is recorded complete, but built output still contains literal template placeholder text (Product Name, Lorem, lorem ipsum): target:checkout/index.html:166 \"Product Name\"; target:checkout/index.html:855 \"Product Name\"; target:select/index.html:155 \"Product Name\"; target:select/index.html:456 \"Product Name\"; target:upsell-bundle-stepper/index.html:166 \"Lorem\"; target:upsell-bundle-stepper/index.html:166 \"lorem ipsum\"; target:upsell-bundle-stepper/index.html:170 \"Lorem\"; target:upsell-bundle-stepper/index.html:170 \"lorem ipsum\"; plus 28 more. Replace with CampaignSpec/design copy; browser QA blocks on these terms."
       },
       {
         "code": "template_contract.demo_asset_residue",
@@ -19,7 +19,7 @@
       },
       {
         "code": "template_contract.literal_residue",
-        "message": "Built output contains generic starter/template placeholders: target:checkout/index.html:84 \"XXCODE\"; target:js/promo-timer.js:305 \"XXCODE\"; target:select/index.html:84 \"XXCODE\"; target:upsell-bundle-stepper/index.html:153 \"Product Title\"; target:upsell-bundle-tier-cards/index.html:151 \"Product Title\"; target:upsell-bundle-tier-pills/index.html:193 \"Product Title\"; target:upsell-mv/index.html:205 \"Product Title\"; target:upsell-single/index.html:153 \"Product Title\". Replace these from CampaignSpec/API or remove dead template references."
+        "message": "Built output contains generic starter/template placeholders: target:checkout/index.html:84 \"XXCODE\"; target:js/promo-timer.js:305 \"XXCODE\"; target:select/index.html:84 \"XXCODE\"; target:upsell-bundle-stepper/index.html:153 \"Product Title\"; target:upsell-bundle-tier-cards/index.html:151 \"Product Title\"; target:upsell-bundle-tier-pills/index.html:193 \"Product Title\"; target:upsell-mv/index.html:206 \"Product Title\"; target:upsell-single/index.html:153 \"Product Title\". Replace these from CampaignSpec/API or remove dead template references."
       }
     ],
     "ready": [
@@ -30,8 +30,8 @@
       "All 12 built page(s) agree on campaign identity (next-funnel \"Olympus MV Two Step\", API key consistent)",
       "SDK markup: 5 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-bind, data-next-catalog-component, data-next-content, data-next-modal-close, data-next-skeleton",
       "SDK markup checks passed on 12 built page(s)",
-      "All 12 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with olympus-mv-two-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 11 candidate family script(s), 11 identical, 0 diverged; generated configuration not compared: _site/olympus-mv-two-step/config.js.",
+      "All 13 campaign-owned script(s) loaded by built pages parse",
+      "Family scripts compared with olympus-mv-two-step at NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3) (advisory): 12 candidate family script(s), 12 identical, 0 diverged; generated configuration not compared: _site/olympus-mv-two-step/config.js.",
       "Cart placeholder check on 12 built page(s): 12 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
@@ -238,9 +238,9 @@
           "waiver": null,
           "status": "pass",
           "code": "built_output.script_syntax.pass",
-          "reason": "All 12 campaign-owned script(s) loaded by 12 built page(s) parse.",
+          "reason": "All 13 campaign-owned script(s) loaded by 12 built page(s) parse.",
           "findings": [],
-          "scripts_scanned": 12,
+          "scripts_scanned": 13,
           "scripts_unresolved": [],
           "scripts_outside_site": [],
           "warned": [],
@@ -261,10 +261,10 @@
             "page": "_site/olympus-mv-two-step/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:bc6582d685ef879127ff032bf4c016064b17b3847ab4ea169b95d78b6e664b6b",
+          "state_fingerprint": "sha256:0b33bf25942d4c5f1e3aefb3e9551c5a3d9ca560cb0a8f7d3e52408fbcab57b5",
           "observation": {
             "page": "_site/olympus-mv-two-step/checkout/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -295,10 +295,10 @@
             "page": "_site/olympus-mv-two-step/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:9eccb43cf7ee73043383c703be91358c0e139b2cf900ad7c525df8663bc9e361",
+          "state_fingerprint": "sha256:8687765cac4f4ab8de5d58e75fcc98fa730e87bc90393b8c95df2975deb60149",
           "observation": {
             "page": "_site/olympus-mv-two-step/landing/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -329,10 +329,10 @@
             "page": "_site/olympus-mv-two-step/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:dfd795455c7a043ae2783d98e82fb70f55079c1cb4a092870a8dc3abbd3ba66f",
+          "state_fingerprint": "sha256:4c31bf841451e5eb026d890d2ae7bc4d73d68c48be3b0ec5969af79cd8e7d99d",
           "observation": {
             "page": "_site/olympus-mv-two-step/presell/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -363,10 +363,10 @@
             "page": "_site/olympus-mv-two-step/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:d45ee05be5216a8952f21246c27b193ee6ae8e479e8f13e955a7d2c260efd209",
+          "state_fingerprint": "sha256:9ade935781123bdcfb934cb219dbea53cd8feceaef84f89c7f1934b2e49b5392",
           "observation": {
             "page": "_site/olympus-mv-two-step/receipt/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -397,16 +397,16 @@
             "page": "_site/olympus-mv-two-step/select/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a4fc7940f85f2cdf57107abaf0c206a460156268e6a30bb2820a1dc7fbe5fd62",
+          "state_fingerprint": "sha256:787d9cbe7cc2c24ce35642685bbd16d7148227daae177012c1b79efafa4d8449",
           "observation": {
             "page": "_site/olympus-mv-two-step/select/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 45706,
+            "bytes": 45982,
             "candidates": 11
           },
           "members": [],
@@ -431,10 +431,10 @@
             "page": "_site/olympus-mv-two-step/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:70210403e7cf6ca6cff9812967f0630028aef4c82d4ce74b42627656860f16e9",
+          "state_fingerprint": "sha256:2b1c6d93a908d5c3fd13ca1081b0387cead3512e4b2b180a26c2a5efa3c7483a",
           "observation": {
             "page": "_site/olympus-mv-two-step/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -465,10 +465,10 @@
             "page": "_site/olympus-mv-two-step/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:76d7ea028d03c66803b2dc1a50eeea2b3c19c59f569ffc49021f9b7950a449d6",
+          "state_fingerprint": "sha256:7d97b1496efb80960adef49b1021020fb0400bc6bb2477ef5db4ab47c1e8c7bb",
           "observation": {
             "page": "_site/olympus-mv-two-step/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -499,10 +499,10 @@
             "page": "_site/olympus-mv-two-step/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:af931c5fe23f37c6f4d30008ea74433eee063263e98f42c2cef572fc14b4e4e4",
+          "state_fingerprint": "sha256:7f623c8fbc0ea64409e05ada26bfd44688c4aa0fcfc4e37793cbf69acd3bbd74",
           "observation": {
             "page": "_site/olympus-mv-two-step/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -533,16 +533,16 @@
             "page": "_site/olympus-mv-two-step/upsell-mv/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:f371d5c3aad3773691dce49ed934f90cfe58d2ce1c076763414f18078494e318",
+          "state_fingerprint": "sha256:579f01fc3455f01fc4de43aea830707b58b37be973ed83421bb5393b2d2181b4",
           "observation": {
             "page": "_site/olympus-mv-two-step/upsell-mv/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
             "known": false,
             "occurrences": [],
-            "bytes": 27332,
+            "bytes": 27563,
             "candidates": 1
           },
           "members": [],
@@ -567,10 +567,10 @@
             "page": "_site/olympus-mv-two-step/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:87a31eeed4276d45965e7c5e2f47d0d51a41aaddce15b258d2478131ed7c6b6b",
+          "state_fingerprint": "sha256:eda92f9c1b88cf0705f0092962f8ec1c5bd917639098a832022349378e81cb0d",
           "observation": {
             "page": "_site/olympus-mv-two-step/upsell-single/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -601,10 +601,10 @@
             "page": "_site/olympus-mv-two-step/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:2a30404f2fe3a534d1a2fdee1be156b5e55168f1bdd40a28db356cd82670d99e",
+          "state_fingerprint": "sha256:e46d3835bdbb51801ec1145388afa65294577c87ab0934f069da1ffef0020453",
           "observation": {
             "page": "_site/olympus-mv-two-step/upsell-vsl/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -635,10 +635,10 @@
             "page": "_site/olympus-mv-two-step/variant-picker/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:11be953fc10ab04b1ee15c9f89c9b8c6a9b98d1546d9bf1ef70223caef4948e6",
+          "state_fingerprint": "sha256:cad560c78513b5bd4abb9bfaf92d4e81c842f4435cba9e36c001d1879d78846d",
           "observation": {
             "page": "_site/olympus-mv-two-step/variant-picker/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -3896,9 +3896,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
-          "sdk_version": "0.5.2",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
+          "sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1",
+          "sdk_version": "0.5.3",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3)"
         },
         "status": "compared",
         "reason": null,
@@ -3976,6 +3976,18 @@
             "ancestry": "candidate",
             "reference_path": "js/presell/countdown.js",
             "source_path": "src/olympus-mv-two-step/assets/js/presell/countdown.js",
+            "result": "identical"
+          },
+          {
+            "file": "_site/olympus-mv-two-step/js/mv-variant-swatches.js",
+            "pages": [
+              "select",
+              "upsell-mv"
+            ],
+            "match": "path",
+            "ancestry": "candidate",
+            "reference_path": "js/mv-variant-swatches.js",
+            "source_path": "src/olympus-mv-two-step/assets/js/mv-variant-swatches.js",
             "result": "identical"
           },
           {

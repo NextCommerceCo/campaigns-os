@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "certified-shop-three-step",
   "entry": "built",
   "description": "certified family shop-three-step rendered fixture, read in place with --family shop-three-step",
@@ -109,7 +109,7 @@
       "SDK markup: 3 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-skeleton",
       "SDK markup checks passed on 11 built page(s)",
       "All 9 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with shop-three-step at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 8 candidate family script(s), 8 identical, 0 diverged; generated configuration not compared: _site/shop-three-step/config.js.",
+      "Family scripts compared with shop-three-step at NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3) (advisory): 8 candidate family script(s), 8 identical, 0 diverged; generated configuration not compared: _site/shop-three-step/config.js.",
       "Cart placeholder check on 11 built page(s): 11 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
@@ -321,10 +321,10 @@
             "page": "_site/shop-three-step/billing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:deebd4d906f3b132625bc8a8b8f9536f9f1176c6d3f0a5aec01d79c83e446831",
+          "state_fingerprint": "sha256:dc090da47c27fbe9be7216dae8e1e4c19788a22898293806ce9a0c8eef867d8c",
           "observation": {
             "page": "_site/shop-three-step/billing/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -355,10 +355,10 @@
             "page": "_site/shop-three-step/information/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:5a29fc08c1fef25db151b898ffb99644bf6e9e057132e214edc71078a15d6737",
+          "state_fingerprint": "sha256:9e11b5ba51bbb33ae83675a5178dee85dad1f253d7194023ef5a181e1fc1f538",
           "observation": {
             "page": "_site/shop-three-step/information/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -389,10 +389,10 @@
             "page": "_site/shop-three-step/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b34bf3d899cca5f23f76d13941b6f8367ab2ccf793df3b7db28b8b3d72401341",
+          "state_fingerprint": "sha256:453e9666ac5680388e4f287d95f3af21fa049902c4d30dc0647bade961047e94",
           "observation": {
             "page": "_site/shop-three-step/landing/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -423,10 +423,10 @@
             "page": "_site/shop-three-step/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:3cd4cb78fe12c2133960eb5b41dff4774241b3c188e0201a8dc3ef7964771909",
+          "state_fingerprint": "sha256:e41fc0983c77e7a653112320adc82fb3b73db8b69d48bd999bbd3bebea312d78",
           "observation": {
             "page": "_site/shop-three-step/presell/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -457,10 +457,10 @@
             "page": "_site/shop-three-step/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:91b81a582a4a9c81b2dbc58152d49eb6228073ea6f2a5eebf7827d1c536a63c7",
+          "state_fingerprint": "sha256:e9a7f6cdb341771a9ce99e4bbdaefa6b6adf862e4968a657d0799dac295b95c1",
           "observation": {
             "page": "_site/shop-three-step/receipt/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -491,10 +491,10 @@
             "page": "_site/shop-three-step/shipping/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:605a3c9e404e01b959090f9fc7bfecd68e820bca6599ad4228ffaac3f6a55945",
+          "state_fingerprint": "sha256:a969d960f2d1eafaa3f5daccb9f3d4b3777085ccf6bf0d563373188ded5eb1cb",
           "observation": {
             "page": "_site/shop-three-step/shipping/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -525,10 +525,10 @@
             "page": "_site/shop-three-step/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:0014ffeb8c9093e86ffe21b81bdeff9f001d17e9978a5d588f9f20f97c8a6d52",
+          "state_fingerprint": "sha256:91cc9cc98439611919fdcc3cb3612070fb0a43fc39d81b58cb46bc498c90ce66",
           "observation": {
             "page": "_site/shop-three-step/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -559,10 +559,10 @@
             "page": "_site/shop-three-step/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a37f78ca87b6c77a0ccc910d1db5b1ff54e93ec8e7705c75d4d733c9d4272415",
+          "state_fingerprint": "sha256:5167dc869bd7881bce471bec9fd10b030cb29adbb067534b34b15a222fc1953a",
           "observation": {
             "page": "_site/shop-three-step/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -593,10 +593,10 @@
             "page": "_site/shop-three-step/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:aa1eb2bd844b67f15ff2498552745687beb2387a32973b1b474b16def074348a",
+          "state_fingerprint": "sha256:51c7a8ca4b13a02ebd3167bc48bc1be6ecdab77658be495424ddcb05d514289c",
           "observation": {
             "page": "_site/shop-three-step/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -627,10 +627,10 @@
             "page": "_site/shop-three-step/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:7f7785ecdd3119b77cfffc50f9909c9aa8d86bdb587a868b299668a9246fb2fe",
+          "state_fingerprint": "sha256:3bccef2545a76554d48cf83e8332cc04745ec852c008664e360643a42ce6e63e",
           "observation": {
             "page": "_site/shop-three-step/upsell-single/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -661,10 +661,10 @@
             "page": "_site/shop-three-step/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:cdc75db32200db442a1c214046d7a60002767bbd797ad9e6afe4983e0adc64eb",
+          "state_fingerprint": "sha256:ae9ad578f428aeeb545855cc659c3abcaff41ef3d7de3a47bb1613abf39f3e9d",
           "observation": {
             "page": "_site/shop-three-step/upsell-vsl/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -3648,9 +3648,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
-          "sdk_version": "0.5.2",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
+          "sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1",
+          "sdk_version": "0.5.3",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3)"
         },
         "status": "compared",
         "reason": null,

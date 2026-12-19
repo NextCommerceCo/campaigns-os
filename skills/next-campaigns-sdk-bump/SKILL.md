@@ -1,11 +1,11 @@
 ---
 name: next-campaigns-sdk-bump
-version: 1.0.33
+version: 1.0.34
 description: Bump a live campaign's Campaign Cart SDK from one 0.4.x release to a later 0.4.x, or from 0.4.x to 0.5.x, on a page-kit or static repo. Use for any request to bump, upgrade or move a campaign to SDK 0.4.x or 0.5.x, including when the repository has its own BUMP.md. Find every pin, check the release diff and storage against the campaign's own code, prove on a preview with approved test orders, and report what is not proven.
 ---
 
-Bundle revision: 1.72.2+skills.4
-Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.2+skills.4`
+Bundle revision: 1.72.2+skills.5
+Run `npx --no-install campaigns-os tooling status --skills-revision 1.72.2+skills.5`
 from the campaign's Page Kit folder, where it runs the project's pinned copy and
 never installs one, at the start of each task. Start a fresh session if it
 reports `mismatch`: this text is already in your context and is never re-read
@@ -157,7 +157,7 @@ change for the page to load, and what no longer works, is this:
   matching (its cookie re-sync is gone), and the starter partial loads it only
   when `meta_advanced_matching_enabled` is set. A funnel carrying an older
   copy takes the current file and partial in the bump.
-- **Open carts are lost.** No 0.5.x tag (checked to 0.5.2) ships
+- **Open carts are lost.** No 0.5.x tag (checked to 0.5.3) ships
   `docs/compatibility/storage-migrations.v1.json`, so step 4 cannot run and
   0.5 does not read a 0.4 cart from storage. Tell the developer that shoppers
   mid-funnel at deploy lose their cart, and deploy in a quiet hour.
@@ -295,6 +295,7 @@ release notes:
 | 0.4.43 | Shop Pay in the express-checkout container. | Check whether the campaign's `expressCheckout.methodOrder` or the store shows it, as in the payment-methods bullet above, and plan it for step 6. |
 | 0.5.1 | Meta gets `PageView` from the SDK on every page load, `AddToCart` only for the first add of a session (GA4, RudderStack and `dl_add_to_cart` still get every add), and one `Purchase` per order, none for an accepted upsell. | Remove `fbq('track', 'PageView')` from the pixel base code. If the campaign counts accepted upsells in Meta, ask the developer how they should now be sent; do not add a second `Purchase` for the main order. In step 6, check Meta's test events show one `PageView` per page and one `Purchase` per order. |
 | 0.5.2 | `nextConfig.analytics.destinations.<gtm\|ga4\|meta\|rudderstack>.blockedEvents` keeps tracking events, by name, off one destination. The address suggestions header and every error-box message have a text key. | Nothing to change. If the campaign filters events per destination, new filtering goes in the destinations list, moving that destination's whole `providers` list with it, since the destinations list replaces it (see the Analytics bullet above). |
+| 0.5.3 | Cart and order `metadata` carry AppLovin's `_axeid`, `_axart` and `_axwrt` cookies as `ax_aleid`, `ax_alart` and `ax_axwrt` (empty when the cookie is not set), and the page URL without its query as `ax_event_source_url`. Every Campaigns API call sends `X-Next-Campaign-Page-URL` and `X-Next-Campaign-SDK-Version`. Pixel cookies are read URL-decoded. | Nothing to change. A key the page sets with `setMetadata` still wins over the SDK's. If the campaign calls the Campaigns API through its own proxy or host, confirm it allows both headers on cross-origin requests. |
 | Any, if a page has a hand-written `<link rel="modulepreload">` list of SDK files | The SDK's chunk file names change between versions. | Rebuild the list from the target tag's `dist/` or remove it; otherwise every listed file 404s. |
 
 ## 4. Storage check

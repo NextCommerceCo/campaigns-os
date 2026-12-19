@@ -7,7 +7,7 @@
 //
 // The gate is a QC gate, not a checkpoint gate, so it is proved on its
 // derived.qc_results rows: exactly one page-level `pass` row per certified page,
-// observing the 0.5.2 loader pin (read with the 0.5 placeholder set in
+// observing the 0.5.3 loader pin (read with the 0.5 placeholder set in
 // src/sdk-attribute-index.mjs), and no live_token, unknown_brace or other
 // result anywhere. The expected page set is read from the fixture manifest,
 // not from the gate.
@@ -45,7 +45,7 @@ const certified = Object.keys(catalog.families || {})
 
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const summarize = (row) => ({ id: row.id, check: row.check, subject: row.subject, result: row.result, reason_code: row.reason_code, members: row.members });
-const CERTIFIED_SDK_PIN = "0.5.2";
+const CERTIFIED_SDK_PIN = "0.5.3";
 const pagePass = (page) => ({ id: `${CHECK}:${page}:page`, check: CHECK, subject: { check: CHECK, page, key: "page" }, result: "pass", reason_code: null, members: [] });
 
 test(`F1.5-C1 certified families under doctor --built (loader pin ${CERTIFIED_SDK_PIN}): built_output.cart_placeholders passes on all 81 pages (zero live_token, zero unknown_brace)`, async () => {

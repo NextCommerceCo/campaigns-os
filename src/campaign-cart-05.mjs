@@ -2,7 +2,7 @@
 // tolerate a page pinned to 0.5.0 or later without changing how they judge a
 // 0.4.x page.
 //
-// Source: NextCommerceCo/campaign-cart at tag v0.5.2 (rechecked from v0.5.0 and v0.5.1):
+// Source: NextCommerceCo/campaign-cart at tag v0.5.3 (rechecked from v0.5.0, v0.5.1 and v0.5.2):
 //   docs/guides/migrating-from-0.4.md            (Removed, Deprecated)
 //   docs/architecture/parity-0.4.md              (every 0.4.43 name)
 //   docs/guides/attribute-reference/setup/loader-script.md, page-state.md
@@ -104,7 +104,7 @@ export const SDK_05_ERROR_VALUES = Object.freeze(["config", "load", "campaign"])
 // The data-next-* names the 0.5.x source reads or writes, by the recipe that
 // built SDK_DATA_NEXT_ATTRIBUTES, run at v0.5.1, less the deprecated names
 // (accordion, timer, tooltip, the tracking-tag meta) the 0.4.x index already
-// lists. v0.5.1 adds data-next-define to the v0.5.0 set; v0.5.2 adds none. A 0.5 page reads
+// lists. v0.5.1 adds data-next-define to the v0.5.0 set; v0.5.2 and v0.5.3 add none. A 0.5 page reads
 // these on top of the 0.4.x names its legacy layer keeps.
 export const SDK_05_DATA_NEXT_ATTRIBUTES = Object.freeze([
   "data-next-action", "data-next-active", "data-next-address", "data-next-address-field",

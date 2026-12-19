@@ -38,7 +38,7 @@
  *                                                       //   DEFAULT_MAIN_EVENTS; explicit null -> all
  *     blockedEvents: ['dl_login', 'dl_sign_up'],        // optional: suppress these (applied after allow)
  *     onContact: function ({email?, phone?, acceptsMarketing?, source}) {}, // optional identity hook;
- *                                                       //   source = 'prospect' | 'field:<dom event>'
+ *                                                       //   source = 'prospect' | 'field:<dom event>' | 'order'
  *     contactRequiresMarketingConsent: true,            // optional (default true): skip onContact while an
  *                                                       //   accepts_marketing checkbox is present AND
  *                                                       //   unchecked. false = fire regardless (attribution
@@ -46,6 +46,11 @@
  *     contactOnFieldEntry: false,                       // optional (default false): also fire onContact the
  *                                                       //   moment a valid checkout email/phone is entered
  *                                                       //   (no name/cart needed), deduped per identifier
+ *     contactOnOrder: false,                            // optional (default false): also fire onContact once
+ *                                                       //   from the order's own email/phone when dl_purchase
+ *                                                       //   arrives after the order, whatever the adapter's
+ *                                                       //   allow/block lists say. Needs
+ *                                                       //   contactRequiresMarketingConsent: false
  *     allAddToCart: false                               // optional (default false): forward every SDK 0.5
  *                                                       //   dl_add_to_cart, not only first_in_session. For
  *                                                       //   hand-written adapters: no campaigns.json key
@@ -96,7 +101,7 @@
   // ---- contact / identity bridge (opt-in via adapter.onContact) -----------------------
   // For adapters that resolve identity (Triple Whale, Northbeam, TikTok/Snap/Pinterest advanced
   // matching). Only active if an adapter opts in with onContact, so non-identity adapters
-  // (GA4/Axon/Taboola) never touch PII. Two sources feed it:
+  // (GA4/Axon/Taboola) never touch PII. Three sources feed it:
   //
   //   1. PROSPECT CART — every contact adapter. The SDK's `next:prospect-cart-created` DOM event
   //      (ProspectCartEnhancer: a valid email and/or phone per data-trigger-on, PLUS first + last name,
@@ -107,8 +112,18 @@
   //      ask for (Northbeam: "identify on every email input") — the prospect cart is late (waits for
   //      both names + a cart line) and, under a phone-only or email-only trigger, never carries the
   //      other identifier at all. An attribution join needs an identifier, not a cart.
+  //   3. ORDER — opt-in per adapter (contactOnOrder). The email and phone of the order itself, read from
+  //      dl_purchase's user_properties (customer_email, customer_phone: the SDK builds them from the order
+  //      the API returned) on the page the shopper lands on after paying. A shopper who pays with an
+  //      express button (Apple Pay, Google Pay, PayPal) may never type into the checkout form, so sources
+  //      1 and 2 send nothing for that order; this one does. The contact goes out before the adapter's
+  //      allow/block lists are applied and is not a purchase: an adapter that blocks dl_purchase (a Shop
+  //      Sync store, where the order of record is the Shopify one) still gets it. The email is sent as the
+  //      order holds it, trimmed only, because the vendor matches it against the order's email. Only
+  //      adapters with contactRequiresMarketingConsent: false get it: the page after the order has no
+  //      accepts_marketing checkbox to read.
   //
-  // Both sources dedupe PER ADAPTER PER IDENTIFIER (email / phone value, this page load): the same email
+  // All sources dedupe PER ADAPTER PER IDENTIFIER (email / phone value, this page load): the same email
   // arriving from a field blur and then again from the prospect event fires each adapter once.
   //
   // Consent is PER ADAPTER — contactRequiresMarketingConsent (default true). When the page has an
@@ -121,7 +136,8 @@
   // the attribution match rate at the newsletter opt-in rate. acceptsMarketing is always passed in the
   // contact object so an adapter can still decide what to send.
   //
-  // No contact at all if the prospect enhancer is disabled AND no adapter opted into field entry.
+  // No contact at all if the prospect enhancer is disabled AND no adapter opted into field entry or the
+  // order source.
   var contactAdapters = [];
   var prospectHooked = false;
   var fieldHooked = false;
@@ -130,6 +146,7 @@
   var AM_SEL = '[data-next-checkout-field="accepts_marketing"], [os-checkout-field="accepts_marketing"]';
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var MIN_PHONE_DIGITS = 7; // mirrors the SDK's prospect threshold (MIN_PROSPECT_PHONE_DIGITS)
+  var E164_RE = /^\+[1-9]\d{7,14}$/;
 
   function fieldVal(sel) { var el = document.querySelector(sel); return (el && el.value) ? el.value.trim() : ''; }
 
@@ -181,25 +198,50 @@
   // into contactOnFieldEntry. Per-adapter consent check, then per-adapter identifier dedup (an adapter
   // that was blocked by consent is NOT marked seen, so it still gets the contact if consent is granted
   // before a later source fires).
-  function dispatchContact(contact, fieldEntry) {
-    if (!contact.email && !contact.phone) return;
-    contact.acceptsMarketing = marketingConsent();
+  function contactKeys(contact) {
     var keys = [];
     if (contact.email) keys.push('email:' + contact.email.toLowerCase());
     if (contact.phone) keys.push('phone:' + contact.phone.replace(/\D/g, ''));
+    return keys;
+  }
+
+  // One adapter, one contact: per-identifier dedup, then the adapter's onContact.
+  function deliverContact(a, contact, keys) {
+    var fresh = false, k;
+    for (k = 0; k < keys.length; k++) if (!a._contactSeen[keys[k]]) fresh = true;
+    if (!fresh) { log(a.name, 'contact dup dropped', contact.source); return; }
+    for (k = 0; k < keys.length; k++) a._contactSeen[keys[k]] = true;
+    try { a.onContact(contact); a._contacts++; log(a.name, 'contact', contact.source); }
+    catch (err) { log(a.name, 'onContact error', err); }
+  }
+
+  function dispatchContact(contact, fieldEntry) {
+    if (!contact.email && !contact.phone) return;
+    contact.acceptsMarketing = marketingConsent();
+    var keys = contactKeys(contact);
     for (var i = 0; i < contactAdapters.length; i++) {
       var a = contactAdapters[i];
       if (fieldEntry && !a.contactOnFieldEntry) continue;
       if (a.contactRequiresMarketingConsent !== false && contact.acceptsMarketing === false) {
         log(a.name, 'contact blocked: accepts_marketing unchecked', contact.source); continue;
       }
-      var fresh = false, k;
-      for (k = 0; k < keys.length; k++) if (!a._contactSeen[keys[k]]) fresh = true;
-      if (!fresh) { log(a.name, 'contact dup dropped', contact.source); continue; }
-      for (k = 0; k < keys.length; k++) a._contactSeen[keys[k]] = true;
-      try { a.onContact(contact); a._contacts++; log(a.name, 'contact', contact.source); }
-      catch (err) { log(a.name, 'onContact error', err); }
+      deliverContact(a, contact, keys);
     }
+  }
+
+  // Order source (3). Called per adapter from processForAdapter, so it follows the same event path as a
+  // forwarded purchase: after the consent transform, never on the pre-redirect copy, and on the replayed
+  // backlog of a late adapter. A phone that is not E.164 is left out, as on field entry.
+  function orderContact(a, evt) {
+    if (!a.contactOnOrder || typeof a.onContact !== 'function' || a.contactRequiresMarketingConsent !== false) return;
+    var up = evt.user_properties || {};
+    var email = typeof up.customer_email === 'string' ? up.customer_email.trim() : '';
+    if (!EMAIL_RE.test(email)) email = '';
+    var phone = typeof up.customer_phone === 'string' ? up.customer_phone.trim() : '';
+    if (!E164_RE.test(phone)) phone = '';
+    if (!email && !phone) { log(a.name, 'no order contact: the order has no usable email or phone'); return; }
+    var contact = { email: email || undefined, phone: phone || undefined, source: 'order' };
+    deliverContact(a, contact, contactKeys(contact));
   }
 
   function onProspectCartCreated(e) {
@@ -277,6 +319,8 @@
     if (evt._willRedirect) return;
     try {
       if (!adapter.isActive()) return;
+      // Identity from the order, before the map and the allow/block lists: it is not the purchase.
+      if (evt.event === 'dl_purchase') orderContact(adapter, evt);
       var name = adapter.map[evt.event];
       if (!name) return; // this adapter doesn't map this event
 
@@ -417,7 +461,8 @@
           name: a.name, active: a.isActive(), sent: a._count, contacts: a._contacts,
           allowed: a._allowed ? Object.keys(a._allowed) : 'all', blocked: a.blockedEvents || [],
           contact: typeof a.onContact === 'function'
-            ? { requiresMarketingConsent: a.contactRequiresMarketingConsent !== false, onFieldEntry: !!a.contactOnFieldEntry }
+            ? { requiresMarketingConsent: a.contactRequiresMarketingConsent !== false, onFieldEntry: !!a.contactOnFieldEntry,
+                onOrder: !!a.contactOnOrder && a.contactRequiresMarketingConsent === false }
             : null,
           allAddToCart: !!a.allAddToCart
         };

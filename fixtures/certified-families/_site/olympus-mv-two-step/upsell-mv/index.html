@@ -45,7 +45,7 @@
     
 
     
-    <script src="https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v0.5.2/dist/loader.js" type="module"></script>
+    <script src="https://cdn.jsdelivr.net/gh/NextCommerceCo/campaign-cart@v0.5.3/dist/loader.js" type="module"></script>
 
     
 
@@ -188,10 +188,11 @@
        
        class="os-card"></div>
   
-</div>
+</div><script type="application/json" id="upsell-swatches-config">
+{"color":{"1":{"hex":"#FFFFFF"},"2":{"hex":"#808080"},"3":{"hex":"#000000"}}}
+</script>
 
-<template id="upsell-slot-template">
-  <div class="os-card__upsell-grid cc-two-col">
+<template id="upsell-slot-template"><div class="os-card__upsell-grid cc-two-col">
     <div class="os-card__variant-number os-option grid-cell">
       <div data-next-bind="slot-number">#{slot.unitNumber}</div>
     </div>
@@ -321,6 +322,8 @@
 
     
     <script defer src="/olympus-mv-two-step/js/upsells.js"></script>
+    
+    <script defer src="/olympus-mv-two-step/js/mv-variant-swatches.js"></script>
     
     <script defer src="/olympus-mv-two-step/js/upsells-mv.js"></script>
     

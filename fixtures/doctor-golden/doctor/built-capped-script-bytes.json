@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "capped-script-bytes",
   "entry": "built",
   "description": "capped: one page's local script is exactly 1 MiB (read: review), another page's is 1 MiB + 1 byte (script_unreadable)",

@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "certified-apollo",
   "entry": "built",
   "description": "certified family apollo rendered fixture, read in place with --family apollo",
@@ -31,7 +31,7 @@
       "SDK markup: 4 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-element, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 7 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with apollo at NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/apollo/config.js.",
+      "Family scripts compared with apollo at NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/apollo/config.js.",
       "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
@@ -237,10 +237,10 @@
             "page": "_site/apollo/checkout/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:92cb8d38e5a3809c05764df84ff40cff6ec37a522e30b0a3752bddae68a21cfe",
+          "state_fingerprint": "sha256:2ab89b128dd3f63875491e422b5e291df4174405252dfcea9e0d8123ef790fec",
           "observation": {
             "page": "_site/apollo/checkout/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -271,10 +271,10 @@
             "page": "_site/apollo/landing/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:59e63e70adc559604c949e6c30db9fcd4e1ee8ef9179dd8d725a3a5e05f82046",
+          "state_fingerprint": "sha256:cccf3349e97b45e8151bd877521ab2a34d798e1e21e9bfbdd895b76b25be2ba9",
           "observation": {
             "page": "_site/apollo/landing/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -305,10 +305,10 @@
             "page": "_site/apollo/presell/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:1047dc11b31538f280f15024d0bbedb8219f8cf5cf59cb126230dc5a5c985901",
+          "state_fingerprint": "sha256:7acefb29e0a9753512225aef2a6036ec62dda27e937c5cb0b89d8e4ceea0b4cf",
           "observation": {
             "page": "_site/apollo/presell/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -339,10 +339,10 @@
             "page": "_site/apollo/receipt/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:3bde5d30a24965c41eb70ee0c41e1f1ba579d0cbef2f13952f9285c882cc5548",
+          "state_fingerprint": "sha256:8faaf4df5c6c22f12af8aeaced11527bd777bf5d182aa7de2ca6ad6ce76ea622",
           "observation": {
             "page": "_site/apollo/receipt/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -373,10 +373,10 @@
             "page": "_site/apollo/upsell-bundle-stepper/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:a028713bf5e3d2442db973a7fe10fa4ff8a6c0e86a274f6f9d05124e17569065",
+          "state_fingerprint": "sha256:78abe6e7120487e914c87b0a3e6e69f6ef4ca9080f91f4eaf0bfae90284951c8",
           "observation": {
             "page": "_site/apollo/upsell-bundle-stepper/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -407,10 +407,10 @@
             "page": "_site/apollo/upsell-bundle-tier-cards/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:3fb574b2961ae34a9ed58ee07cf3de4b8ed8f3ca61e73779f02d35d01f7a21a9",
+          "state_fingerprint": "sha256:9e03da693613ccd8b1c90e766824265bdeef08024671f908b579fa5a6f7cbd6e",
           "observation": {
             "page": "_site/apollo/upsell-bundle-tier-cards/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -441,10 +441,10 @@
             "page": "_site/apollo/upsell-bundle-tier-pills/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:654a8da2f6bcda5ecba3378cf1c729617b6fd5d8ae25e7526d4b04618b9932b3",
+          "state_fingerprint": "sha256:b9c8a812e2a17f8085d4d932b188e06111c3d56fcc5a43e950e0426c7ba9d648",
           "observation": {
             "page": "_site/apollo/upsell-bundle-tier-pills/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -475,10 +475,10 @@
             "page": "_site/apollo/upsell-single/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:b9f5cede2f3ce9500f8650f046058efe5e3e162093d2cf5ce65a7d3af77131d9",
+          "state_fingerprint": "sha256:7c29d0a5288aca26e863fadd25be3f1cb57240d58e475bee6fb5dfca64489546",
           "observation": {
             "page": "_site/apollo/upsell-single/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -509,10 +509,10 @@
             "page": "_site/apollo/upsell-vsl/index.html",
             "key": "page"
           },
-          "state_fingerprint": "sha256:0cc3ff58e6dce2078d2084836e4db4414a7a42a110ed33d8774e0cf1b5439369",
+          "state_fingerprint": "sha256:700223eeef63c016b802cf4905ed969faad47d0cc99532fca32781284779c6e4",
           "observation": {
             "page": "_site/apollo/upsell-vsl/index.html",
-            "sdk_pin": "0.5.2",
+            "sdk_pin": "0.5.3",
             "sdk_pin_source": "loader",
             "token": null,
             "shape_sha256": null,
@@ -3008,9 +3008,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "bc97a0891a9f9a4f73c73b6d20073c070fabf29e",
-          "sdk_version": "0.5.2",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@bc97a08 (SDK 0.5.2)"
+          "sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1",
+          "sdk_version": "0.5.3",
+          "label": "NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3)"
         },
         "status": "compared",
         "reason": null,

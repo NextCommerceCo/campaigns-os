@@ -463,12 +463,12 @@ export const SDK_TEMPLATE_PLACEHOLDERS_05 = Object.freeze({
 });
 
 // The 0.5 releases the list above was verified against: the recipe prints the
-// same lists at v0.5.1 and v0.5.2, and summary-tokens.ts, tokens.ts,
+// same lists at v0.5.1, v0.5.2 and v0.5.3, and summary-tokens.ts, tokens.ts,
 // cart-summary.ts, receipt.ts, templates.ts, dom.ts, cart-controls.ts and
-// bundle-selector.ts have the same blob ids at both tags (slots.ts changed only
-// how slot properties sync). v0.5.0 has no {totalBeforeShipping}
+// bundle-selector.ts have the same blob ids at all three tags (slots.ts changed
+// only in v0.5.2, in how slot properties sync). v0.5.0 has no {totalBeforeShipping}
 // (summary-tokens.ts daca3072), so a 0.5.0 page reads unexercised.
-export const SDK_TEMPLATE_PLACEHOLDERS_05_VERIFIED_PINS = Object.freeze(["0.5.1", "0.5.2"]);
+export const SDK_TEMPLATE_PLACEHOLDERS_05_VERIFIED_PINS = Object.freeze(["0.5.1", "0.5.2", "0.5.3"]);
 
 // The placeholder set verified for an SDK pin, or null when none is.
 export function sdkTemplatePlaceholdersFor(pin) {

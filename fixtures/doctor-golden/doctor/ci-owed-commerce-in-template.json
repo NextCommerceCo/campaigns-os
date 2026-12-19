@@ -1,5 +1,5 @@
 {
-  "base_sha": "cbb7a9869f4f6f6bc1e357da7ab66b3079863d10",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "owed-commerce-in-template",
   "entry": "ci",
   "description": "a commerce attribute added inside a <template> on landing (the commerce signature reads template content: commerce_affecting, exit 3)",
