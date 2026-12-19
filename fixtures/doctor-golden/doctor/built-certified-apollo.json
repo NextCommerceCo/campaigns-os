@@ -1,5 +1,5 @@
 {
-  "base_sha": "628ab2117469e3e8fb7d171e6a254e4cdea59472",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "certified-apollo",
   "entry": "built",
   "description": "certified family apollo rendered fixture, read in place with --family apollo",
@@ -31,7 +31,7 @@
       "SDK markup: 4 data-next-* name(s) not in the Campaign Cart 0.4.43 attribute index (advisory; the SDK does not read them): data-next-catalog-component, data-next-content, data-next-element, data-next-skeleton",
       "SDK markup checks passed on 9 built page(s)",
       "All 7 campaign-owned script(s) loaded by built pages parse",
-      "Family scripts compared with apollo at NextCommerceCo/campaign-cart-starter-templates@25ec181 (SDK 0.5.3) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/apollo/config.js.",
+      "Family scripts compared with apollo at NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3) (advisory): 6 candidate family script(s), 6 identical, 0 diverged; generated configuration not compared: _site/apollo/config.js.",
       "Cart placeholder check on 9 built page(s): 9 page(s) pass, 0 warning or review result(s)"
     ],
     "derived": {
@@ -3008,9 +3008,9 @@
         "reference": {
           "kind": "bundled",
           "repo": "NextCommerceCo/campaign-cart-starter-templates",
-          "sha": "25ec1816dad80bb98114a3f49278cac011032b37",
+          "sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1",
           "sdk_version": "0.5.3",
-          "label": "NextCommerceCo/campaign-cart-starter-templates@25ec181 (SDK 0.5.3)"
+          "label": "NextCommerceCo/campaign-cart-starter-templates@45c1ddb (SDK 0.5.3)"
         },
         "status": "compared",
         "reason": null,

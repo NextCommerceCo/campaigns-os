@@ -1,5 +1,5 @@
 {
-  "base_sha": "628ab2117469e3e8fb7d171e6a254e4cdea59472",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "good-sdk-markup-missing-selector-id-match",
   "entry": "built",
   "description": "clean: fixtures/sdk-markup/missing-selector-id-match/good, the accepted form of the shape",

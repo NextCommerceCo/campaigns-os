@@ -1,5 +1,5 @@
 {
-  "base_sha": "628ab2117469e3e8fb7d171e6a254e4cdea59472",
+  "base_sha": "1d76ce3c14e4bc843a9bb2ace4edd9485235e1a7",
   "case": "design-source-unbound",
   "entry": "packet",
   "description": "the good built site under a packet that declares a Design Source Package, with no Build Context binding it (next refuses to bypass prepare-build)",
@@ -709,7 +709,7 @@
     "ready": [
       "Build Packet schema campaign-runtime-build-packet/v0",
       "Template family \"olympus\" is certified (commerce catalog + brand contract)",
-      "Template family \"olympus\" certification is current: last verified against SDK 0.5.3 (2026-12-15), the current SDK recorded by the vendored contracts.",
+      "Template family \"olympus\" certification is current: last verified against SDK 0.5.3 (2026-12-19), the current SDK recorded by the vendored contracts.",
       "Target campaign output directory exists",
       "Target page-kit dependency 0.3.0",
       "Local CampaignSpec parsed",

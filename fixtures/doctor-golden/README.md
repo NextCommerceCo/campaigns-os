@@ -35,7 +35,7 @@ Regenerations since, each a separately reviewed behavior change:
   line "Cart placeholder check on N built page(s): N page(s) pass"; every
   other case, the 0.4-pinned cart-placeholder fixtures included, changed only
   its `base_sha`.
-- Starter catalog refresh to `25ec181` (the certified families on Campaign
+- Starter catalog refresh to `45c1ddb` (the certified families on Campaign
   Cart SDK 0.5.3, with the placeholder list verified for it): cases that name
   the starter pin changed its sha, label and SDK version, cases that print
   olympus's certification date changed it, certified pages' `cart_placeholders`
