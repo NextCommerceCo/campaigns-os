@@ -7737,7 +7737,7 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.2+agent.9",
-      "changelog_sha256": "52fded7fc5db709381eadcc4ec26497aed139842f69f1f1aefe1a0630ee1d46d",
+      "changelog_sha256": "a5d3cd0e8f1f0e83299a015a81ab205607ca106ade77e11c010de1e596e95e3d",
       "agent_impact": "The vendored starter catalog, family script reference and certified-family fixtures follow the starter templates to Campaign Cart SDK 0.5.3, and the SDK support policy records 0.5.3 as latest_known_release, so template freshness names 0.5.3 as the current SDK. On a built page pinned to 0.5.3, doctor's built_output.cart_placeholders check now passes or warns by the 0.5 placeholder list instead of reading unexercised (sdk_pin_unverified), and the family script comparison uses the current starter scripts. No check id or severity changes. Bundled skills carry revision 1.72.2+skills.5: an agent that loaded an earlier revision should start a fresh session.",
       "compatibility": "compatible",
       "migration": "none",
@@ -7815,7 +7815,7 @@
           "summary": "Revision 1.72.2+skills.5; version one patch higher; text otherwise unchanged."
         }
       ],
-      "entry_sha256": "8374c7369a4ac9a676644add8b091b62b1eda4aa16c57978e65202db4f9f08d2"
+      "entry_sha256": "f6bff31a6b72ade64f11f40adf5320e055e01a7faed9661ef9ae7518adb4b2da"
     }
   ]
 }

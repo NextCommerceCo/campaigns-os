@@ -6,7 +6,7 @@ Notable supported-surface changes are recorded here.
 
 ### Changed
 
-- The vendored starter catalog, family script reference and certified fixtures follow the starter templates to Campaign Cart SDK 0.5.3 (`campaign-cart-starter-templates` `25ec181`), and the support policy records 0.5.3 as `latest_known_release`.
+- The vendored starter catalog, family script reference and certified fixtures follow the starter templates to Campaign Cart SDK 0.5.3 (`campaign-cart-starter-templates` `45c1ddb`), and the support policy records 0.5.3 as `latest_known_release`.
 - Doctor's raw cart placeholder check accepts pages pinned to 0.5.3, whose token renderers are unchanged from 0.5.2.
 - `next-campaigns-sdk-bump` gains a 0.5.3 row in its known-changes table; bundled skills advance to `1.72.2+skills.5`.
 
