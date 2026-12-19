@@ -3,7 +3,7 @@
   "purpose": "Bytes, SHA-256 and provenance of the public starter-family scripts doctor's family script divergence advisory compares a campaign's built copies against. Hashes establish equality; the blobs give line and hunk deltas. A filename or path match nominates a candidate; it does not prove the campaign copy descends from the family file.",
   "source": {
     "repo": "NextCommerceCo/campaign-cart-starter-templates",
-    "sha": "25ec1816dad80bb98114a3f49278cac011032b37",
+    "sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1",
     "pin": "contracts/commerce-surface-catalog.json _synced_from_sha"
   },
   "generated_by": "scripts/refresh-family-script-reference.mjs",
@@ -68,9 +68,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/apollo/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/next-forwarder-core.js",
@@ -192,9 +192,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/mv-variant-swatches.js",
@@ -344,9 +344,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/demeter/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/next-forwarder-core.js",
@@ -468,9 +468,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/next-forwarder-core.js",
@@ -592,9 +592,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/mv-variant-swatches.js",
@@ -751,9 +751,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/mv-variant-swatches.js",
@@ -896,9 +896,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/shop-single-step/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/next-forwarder-core.js",
@@ -1027,9 +1027,9 @@
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/shop-three-step/assets/js/meta.adapter.js",
-          "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
-          "bytes": 11038,
-          "lines": 209
+          "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+          "bytes": 12056,
+          "lines": 227
         },
         {
           "built_path": "js/next-forwarder-core.js",

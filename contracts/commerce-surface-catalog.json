@@ -180,6 +180,7 @@
         "heading_prices",
         "quantity_label",
         "accept_show_price",
+        "cta_animation",
         "cta_note",
         "ships_info_text",
         "social_proof",
@@ -191,6 +192,7 @@
         "max_quantity",
         "tier_count",
         "variant_labels",
+        "swatches",
         "products",
         "combined_attribute",
         "carry_attribute",
@@ -208,7 +210,7 @@
         "CampaignSpec upsell/downsell pages",
         "Campaigns API package refs and vouchers/offers"
       ],
-      "agentRule": "Post-purchase upsells do not use shipping_methods. Package refs and vouchers must come from the upsell page contract. `retail_shipping` and `offer_shipping` are display copy for the offer price block (the struck retail shipping line and the offer shipping line), not shipping method refs. The starter defaults claim `+$4.95 SHIPPING` and `+ FREE SHIPPING`; set both from the target campaign's real shipping figures whenever they differ.Upsell pricing_mode defaults to full_price (one visible price row) per template-brand-contract.shared-commerce.v0; set discounted / compare_at explicitly when an offer or voucher governs the price. Copy keys (pretitle, title, rating_text, cta_note, …) are display strings — HTML allowed, data-next-display spans allowed — never package refs."
+      "agentRule": "Post-purchase upsells do not use shipping_methods. Package refs and vouchers must come from the upsell page contract. `retail_shipping` and `offer_shipping` are display copy for the offer price block (the struck retail shipping line and the offer shipping line), not shipping method refs. The starter defaults claim `+$4.95 SHIPPING` and `+ FREE SHIPPING`; set both from the target campaign's real shipping figures whenever they differ. Upsell pricing_mode defaults to full_price (one visible price row) per template-brand-contract.shared-commerce.v0; set discounted / compare_at explicitly when an offer or voucher governs the price. `cta_animation` defaults to `pulse` (renders `pb-animate=\"pulse-upsell\"`, disabled under `prefers-reduced-motion: reduce`); set `cta_animation: none` to omit the pulse attribute. When `rating_text` is unset, `upsell/offer-heading.html` renders five stars and a demo review count (`(19,569 Ratings)` in card style, `<strong>4.8/5</strong> - 19,569+ Reviews` in box style) — replace `rating_text` with the merchant's real review figures, or set `show_rating: false` to hide the rating row. Copy keys (pretitle, title, rating_text, cta_note, …) are display strings — HTML allowed, data-next-display spans allowed — never package refs."
     },
     "upsell_bundle_tiers": {
       "purpose": "Tiered post-purchase bundle upsell rows.",
@@ -483,14 +485,15 @@
       "agentRule": "Same contract as upsell_video; independent of it so a page can carry a content-column VSL and a media-column video."
     },
     "header_bar": {
-      "purpose": "Upsell top bar variant.",
+      "purpose": "Upsell top bar variant and brand logo.",
       "canonicalKeys": [
         "header_bar"
       ],
       "sourceOfTruth": [
-        "Design spec"
+        "Design spec",
+        "Merchant brand logo asset"
       ],
-      "agentRule": "steps (logo + Checkout › Upgrades › Summary) | logo (centered logo only)."
+      "agentRule": "steps (logo + Checkout › Upgrades › Summary) | logo (centered logo only). `upsell/header-bar.html` defaults its `logo` include parameter to the demo NEXT logo (`images/next-dark.svg`, with `campaign.store_name` as alt text), while `header_bar` in frontmatter picks only the variant — pass `logo='<brand-logo-asset-path>'` on every upsell page's `{% campaign_include 'upsell/header-bar.html' ... %}` line (alongside replacing `images/next-dark.svg` in `_includes/checkout-header.html` and `receipt.html`), or replace the logo asset in the campaign project so upsell pages do not ship the NEXT logo."
     },
     "announcement": {
       "purpose": "Upsell top announcement bar.",
@@ -873,8 +876,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -1317,8 +1320,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -1648,8 +1651,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -1970,8 +1973,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -2333,8 +2336,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -2794,8 +2797,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3172,8 +3175,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3471,8 +3474,8 @@
       },
       "verification": {
         "sdk_version": "0.5.3",
-        "verified_at": "2026-12-15T23:17:15Z",
-        "evidence": "sdk-0.5.3-2026-12-15",
+        "verified_at": "2026-12-19T09:09:23Z",
+        "evidence": "sdk-0.5.3-2026-12-19.2",
         "status": "certified",
         "source": "template-verification.json"
       }
@@ -3662,5 +3665,5 @@
   },
   "_synced_from_repo": "NextCommerceCo/campaign-cart-starter-templates",
   "_synced_from_ref": "main",
-  "_synced_from_sha": "25ec1816dad80bb98114a3f49278cac011032b37"
+  "_synced_from_sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1"
 }
