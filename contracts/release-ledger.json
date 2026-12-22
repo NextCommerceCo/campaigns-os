@@ -7816,6 +7816,141 @@
         }
       ],
       "entry_sha256": "f6bff31a6b72ade64f11f40adf5320e055e01a7faed9661ef9ae7518adb4b2da"
+    },
+    {
+      "id": "RL-0408",
+      "sequence": 390,
+      "date": "2026-12-22",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.10",
+      "changelog_sha256": "afee127b8410a8ea8a553105b10ba28ceff242fe9921c29bedcb23d34a62faf2",
+      "agent_impact": "qa run: browser-commerce-structure:<page> can now be pass with severity info on a checkout copied from the campaign's own design (the build recorded commerce_shell_adoption=sdk_surfaces_preserved and the packet maps the page to a source file). A missing starter wrapper or column is information there; a missing form, an unbound field, no visible total or a missing SDK selector is still fail and is named first. doctor: the family script advisory treats a copy of any recorded starter version as unedited, and record entries that used an earlier version gain starter_sha and newer_version. start, prepare-build and build regenerate a stale Design Source Package they synthesized on a plain rerun (mode regenerated) when only its design inputs moved; do not delete the file or add --force for that. page-kit sync clears a starter demo store value when the CampaignSpec field is null, as it does for \"\". No check id, gate, waiver or verdict field is added. Bundled skills carry revision 1.72.2+skills.6: an agent that loaded an earlier revision should start a fresh session.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "workflow",
+          "path": ".github/workflows/refresh-starter-template-catalog.yml",
+          "surface_entry": null,
+          "summary": "The catalog refresh fetches the starter's full history before it refreshes the family script reference, which now records every version up to the pin."
+        },
+        {
+          "class": "generated_runtime",
+          "path": "campaign-spec/rules/store-profile-shape.ts",
+          "surface_entry": null,
+          "summary": "Comments only: a null Store Profile field is the spec's answer that there is none, as an empty string is."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "Describes null Store Profile fields, the versioned family script reference, when a plain rerun regenerates a stale Design Source Package, and when to record commerce_shell_adoption=sdk_surfaces_preserved."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/campaigns-os-build-flow.md",
+          "surface_entry": "docs/campaigns-os-build-flow.md",
+          "summary": "Browser QA reports a missing family wrapper or column as information on a design-copied checkout."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/design-source-package.md",
+          "surface_entry": "docs/design-source-package.md",
+          "summary": "A plain rerun regenerates a stale package an earlier run synthesized; which replacements still take --force; an edited or supplied package is never overwritten."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/qa-and-test-orders.md",
+          "surface_entry": "docs/qa-and-test-orders.md",
+          "summary": "How browser-commerce-structure judges a design-copied checkout and how QA recognizes one."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/skills-revision.md",
+          "surface_entry": "docs/skills-revision.md",
+          "summary": "Examples name 1.72.2+skills.6."
+        },
+        {
+          "class": "compatibility_policy",
+          "path": "docs/supported-surface.md",
+          "surface_entry": "docs/supported-surface.md",
+          "summary": "The family script reference is extended at each catalog pin, not regenerated; it is still not a consumer contract."
+        },
+        {
+          "class": "skill",
+          "path": "skills.json",
+          "surface_entry": "skills.json",
+          "summary": "bundle_revision 1.72.2+skills.6; each skill one patch higher."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-build/SKILL.md",
+          "surface_entry": null,
+          "summary": "Says to record commerce_shell_adoption=sdk_surfaces_preserved when the checkout keeps the campaign's own markup; revision 1.72.2+skills.6."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-qa/SKILL.md",
+          "surface_entry": null,
+          "summary": "Explains the information-only shell result on a design-copied checkout; revision 1.72.2+skills.6."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-lifecycle-orientation/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.6; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-readback-classification/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.6; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-run-evidence/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.6; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.6; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os-setup/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.6; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-polish/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.6; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-sdk-bump/SKILL.md",
+          "surface_entry": null,
+          "summary": "Revision 1.72.2+skills.6; version one patch higher; text otherwise unchanged."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/cli.mjs",
+          "surface_entry": null,
+          "summary": "start help says what --force is for on a Design Source Package; the screenshot-proof blocker asks for a plain rerun; page-kit sync's not-applied line names \"\" or null."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/doctor/checks.mjs",
+          "surface_entry": null,
+          "summary": "The source hash warning says to update source_hash in the manifest and rerun intake, with --force only once a stage has recorded evidence."
+        }
+      ],
+      "entry_sha256": "5e866ea21023ccc8146b39678385477cc80814df2835e46b778f290dd6b5eb9e"
     }
   ]
 }
