@@ -1,6 +1,6 @@
 {
   "schema_version": "family-script-reference/v0",
-  "purpose": "Bytes, SHA-256 and provenance of the public starter-family scripts doctor's family script divergence advisory compares a campaign's built copies against. Hashes establish equality; the blobs give line and hunk deltas. A filename or path match nominates a candidate; it does not prove the campaign copy descends from the family file.",
+  "purpose": "Bytes, SHA-256 and provenance of the public starter-family scripts, in every version starter main has had, that doctor's family script divergence advisory compares a campaign's built copies against. Hashes establish equality; the blobs give line and hunk deltas. A filename or path match nominates a candidate; it does not prove the campaign copy descends from the family file.",
   "source": {
     "repo": "NextCommerceCo/campaign-cart-starter-templates",
     "sha": "45c1ddbd7d81dd712f24d9cfa50cc492016612d1",
@@ -8,8 +8,8 @@
   },
   "generated_by": "scripts/refresh-family-script-reference.mjs",
   "blob_path": "contracts/family-script-reference/<sha256>.js.txt",
-  "compared": "Every src/<family>/assets/js/**/*.js of each certified public family at source.sha, under the path page-kit builds it to below the campaign directory.",
-  "sdk_applicability": "Each family's sdk_version is the Campaign Cart SDK its _data/campaigns.json entry pins at source.sha: the SDK these files are written against.",
+  "compared": "Every src/<family>/assets/js/**/*.js of each certified public family at source.sha, under the path page-kit builds it to below the campaign directory. versions[] lists every version of the script on starter main, oldest first, each with the main commit that introduced it (starter_sha), from the family's first commit under src/; sha256, bytes and lines describe the one at source.sha. retired_scripts[] lists the same for scripts the family no longer has at source.sha.",
+  "sdk_applicability": "Each family's sdk_version is the Campaign Cart SDK its _data/campaigns.json entry pins at source.sha: the SDK its scripts at source.sha are written against.",
   "generated_configuration": [
     {
       "built_path": "config.js",
@@ -35,119 +35,325 @@
           "source_path": "src/apollo/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-apollo.js",
           "source_path": "src/apollo/assets/js/checkout-apollo.js",
           "sha256": "fc10adf82124fda2cbf1fe6100cffd79f5dcb1532bfb87dd4566dab3f2aa34be",
           "bytes": 2817,
-          "lines": 63
+          "lines": 63,
+          "versions": [
+            {
+              "sha256": "4002dca324f640d6a2214b9b6f8449c92aedb9acacb5c5624d55ad55a3a06788",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "fc10adf82124fda2cbf1fe6100cffd79f5dcb1532bfb87dd4566dab3f2aa34be",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/apollo/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/apollo/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/apollo/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/apollo/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/apollo/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/apollo/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/apollo/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/apollo/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/apollo/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/apollo/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/apollo/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/apollo/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/apollo/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/apollo/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/apollo/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/apollo/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            }
+          ]
         }
       ]
     },
@@ -159,147 +365,405 @@
           "source_path": "src/apollo-mv-single-step/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-apollo-mv-full.js",
           "source_path": "src/apollo-mv-single-step/assets/js/checkout-apollo-mv-full.js",
           "sha256": "8d8d95893301b07a96f503d06db419101d7943781159d4d33ce735b65d149257",
           "bytes": 14916,
-          "lines": 336
+          "lines": 336,
+          "versions": [
+            {
+              "sha256": "5a536c01e1b6d5156aa1f306b8e7d7e23958def64c0c3d65c5aa5bec30d5b488",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "279e655ec4110a523bd69a8b16b64fd52376a96e91593afe36655b95da810367",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            },
+            {
+              "sha256": "8d8d95893301b07a96f503d06db419101d7943781159d4d33ce735b65d149257",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/apollo-mv-single-step/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/apollo-mv-single-step/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/mv-variant-swatches.js",
           "source_path": "src/apollo-mv-single-step/assets/js/mv-variant-swatches.js",
           "sha256": "9c24034f413ea5b61caec690dbf412572f885cae2ffb768814d15e565d2436eb",
           "bytes": 5117,
-          "lines": 106
+          "lines": 106,
+          "versions": [
+            {
+              "sha256": "9c24034f413ea5b61caec690dbf412572f885cae2ffb768814d15e565d2436eb",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/apollo-mv-single-step/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/apollo-mv-single-step/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/apollo-mv-single-step/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/apollo-mv-single-step/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/apollo-mv-single-step/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells-mv.js",
           "source_path": "src/apollo-mv-single-step/assets/js/upsells-mv.js",
           "sha256": "b3b8b362eb535f6f6a7da36450659ecf00ba8cf9eeac91e758df67890153f8bc",
           "bytes": 25220,
-          "lines": 556
+          "lines": 556,
+          "versions": [
+            {
+              "sha256": "78cfe1d844e35e7d025e827b4e7368b55f2a9ae4450413f36851a5041ac24162",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "b8a6fcfa8349e3749c3afe914f0e3272dfc7e29cf081a80cda67a45915001733",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "56511e7bb88781b37a4e868fc7ebaa76c5245662529daf7fd5825d54e87b7760",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            },
+            {
+              "sha256": "94cc1767f08448eb5c3352e34fb526171a21c313fe5d60d93548b123e73d5cf3",
+              "starter_sha": "e0a72e424e2a9deb607a7769b3e4238ad5801460"
+            },
+            {
+              "sha256": "fc85cefe52ddd4a7f64697ac0c0ce45ad5b8cee52e6c372cd74ce2e98dc98893",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            },
+            {
+              "sha256": "b3b8b362eb535f6f6a7da36450659ecf00ba8cf9eeac91e758df67890153f8bc",
+              "starter_sha": "0b8dea1c190cdfcd5167c466bb5d532035c447ec"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/apollo-mv-single-step/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/variant-picker-fixture.js",
           "source_path": "src/apollo-mv-single-step/assets/js/variant-picker-fixture.js",
           "sha256": "5374512d40af0ae52dada335ea36e9f6812eb9efcdb971b80b8d5f91056d9023",
           "bytes": 4867,
-          "lines": 104
+          "lines": 104,
+          "versions": [
+            {
+              "sha256": "5374512d40af0ae52dada335ea36e9f6812eb9efcdb971b80b8d5f91056d9023",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            }
+          ]
         },
         {
           "built_path": "js/variant-picker.js",
           "source_path": "src/apollo-mv-single-step/assets/js/variant-picker.js",
           "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
           "bytes": 20488,
-          "lines": 462
+          "lines": 462,
+          "versions": [
+            {
+              "sha256": "22c01e436a86a4b9d5a48cc7a10f51db38ebb51172753333ef12020481553bfd",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            },
+            {
+              "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/apollo-mv-single-step/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "514e84b81ecab6f0fdb23d994bbf41b6d59eac55"
+            }
+          ]
         }
       ]
     },
@@ -311,119 +775,337 @@
           "source_path": "src/demeter/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-demeter.js",
           "source_path": "src/demeter/assets/js/checkout-demeter.js",
           "sha256": "8d0082e3d3534ac9d30dcbe313e57199746dea429be799b2912790fcc28e910d",
           "bytes": 238,
-          "lines": 7
+          "lines": 7,
+          "versions": [
+            {
+              "sha256": "1673082736f2f3958f84aa4c69937d39ea601eff1016026a6d61abbb79df56ca",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "8d0082e3d3534ac9d30dcbe313e57199746dea429be799b2912790fcc28e910d",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/demeter/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "f5727839040d508b364cc66d7e92b771af0854551e4e776120223a0d3f923d7e",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "43c30082c7d08a587549a195172eeaa1556730f6"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/demeter/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/demeter/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/demeter/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/demeter/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/demeter/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/demeter/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/demeter/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/demeter/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/demeter/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "f18639d6ea853e6acfed7f638a3b043b8a6a2d5bcaccd285f83c5cf1ffc1ab29",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/demeter/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/demeter/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/demeter/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/demeter/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/demeter/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/demeter/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "f6b13706d8e9b25dfff1e9ba079fe9c48360856f599455f7545273f08bf0eca8",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            }
+          ]
         }
       ]
     },
@@ -435,119 +1117,337 @@
           "source_path": "src/olympus/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-olympus.js",
           "source_path": "src/olympus/assets/js/checkout-olympus.js",
           "sha256": "644fac10d0d1984c1b6bb085816fd9c73a84af1a1c7fb507bb6805957ffc678a",
           "bytes": 330,
-          "lines": 8
+          "lines": 8,
+          "versions": [
+            {
+              "sha256": "f0bd9b60477db51cb4981dd81ff5e9ee05d0b8cf32c4fedf5d8d41d0915842df",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "fcb9c618d10b47a5d7d893ea14d41fde50e82a541c381ce265ed87ea006a4b2b",
+              "starter_sha": "eddfa5dbb87b3930f6ba49afb67d179fcd1dba06"
+            },
+            {
+              "sha256": "644fac10d0d1984c1b6bb085816fd9c73a84af1a1c7fb507bb6805957ffc678a",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/olympus/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/olympus/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/olympus/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "31bb5ffabaee9d7e4588a7b27a07e80e8132643f"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/olympus/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/olympus/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/olympus/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/olympus/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/olympus/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "31bb5ffabaee9d7e4588a7b27a07e80e8132643f"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/olympus/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "f18639d6ea853e6acfed7f638a3b043b8a6a2d5bcaccd285f83c5cf1ffc1ab29",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/olympus/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/olympus/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/olympus/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/olympus/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/olympus/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/olympus/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "f6b13706d8e9b25dfff1e9ba079fe9c48360856f599455f7545273f08bf0eca8",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            }
+          ]
         }
       ]
     },
@@ -559,147 +1459,447 @@
           "source_path": "src/olympus-mv-single-step/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-olympus-mv-full.js",
           "source_path": "src/olympus-mv-single-step/assets/js/checkout-olympus-mv-full.js",
           "sha256": "de14b3cb85e0afb3d826321938a882511c8da867dea1671f5a66a560ae3be23c",
           "bytes": 13151,
-          "lines": 295
+          "lines": 295,
+          "versions": [
+            {
+              "sha256": "24f34f5e990c172809ec39d22eaf2c072ee3d74a1545680420579d76ff4e8a1f",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "b92b4992ed6a237b6775d54ebaaeac04c54b1ebe89c4bcecfea790c5f2a57374",
+              "starter_sha": "f8e75925960bef5374e875aed0c22b9d9377c16b"
+            },
+            {
+              "sha256": "cdc6a3b150492c2391d5481093294acd306c2ef38077d3162a4ceb44c8ffbaca",
+              "starter_sha": "1dff4cf6da3d8b4e5586d1e8ccbe9a48e99a13ae"
+            },
+            {
+              "sha256": "b92b4992ed6a237b6775d54ebaaeac04c54b1ebe89c4bcecfea790c5f2a57374",
+              "starter_sha": "0c9f90299fb5fae3697935fc2b0f4fd34c007016"
+            },
+            {
+              "sha256": "d2edbd3370a98a8e48db971acf547b264b9f07520ed72bc1bb3837f559b801fb",
+              "starter_sha": "eddfa5dbb87b3930f6ba49afb67d179fcd1dba06"
+            },
+            {
+              "sha256": "45ae3d144738c523c53f4a7b8fb6abda07ed5ff144b7f9a92de9bbb0044dbd11",
+              "starter_sha": "38f1ba4bb24cf636791574b83e3eaffc7c45758b"
+            },
+            {
+              "sha256": "3ed6ad887dad2ec4c80338a0bba53ba9274a3994328254a2aa6c390e50a28af2",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            },
+            {
+              "sha256": "de14b3cb85e0afb3d826321938a882511c8da867dea1671f5a66a560ae3be23c",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/olympus-mv-single-step/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/olympus-mv-single-step/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/mv-variant-swatches.js",
           "source_path": "src/olympus-mv-single-step/assets/js/mv-variant-swatches.js",
           "sha256": "9c24034f413ea5b61caec690dbf412572f885cae2ffb768814d15e565d2436eb",
           "bytes": 5117,
-          "lines": 106
+          "lines": 106,
+          "versions": [
+            {
+              "sha256": "9c24034f413ea5b61caec690dbf412572f885cae2ffb768814d15e565d2436eb",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/olympus-mv-single-step/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/olympus-mv-single-step/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/olympus-mv-single-step/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/olympus-mv-single-step/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "f18639d6ea853e6acfed7f638a3b043b8a6a2d5bcaccd285f83c5cf1ffc1ab29",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/olympus-mv-single-step/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells-mv.js",
           "source_path": "src/olympus-mv-single-step/assets/js/upsells-mv.js",
           "sha256": "b3b8b362eb535f6f6a7da36450659ecf00ba8cf9eeac91e758df67890153f8bc",
           "bytes": 25220,
-          "lines": 556
+          "lines": 556,
+          "versions": [
+            {
+              "sha256": "2ed6cc459e3304933d1ccc0bd49e1bd380193491d3d1829220446cf2a75e84fb",
+              "starter_sha": "71305db0d13fec2df226ef6deeb07ab90f4d36e5"
+            },
+            {
+              "sha256": "78cfe1d844e35e7d025e827b4e7368b55f2a9ae4450413f36851a5041ac24162",
+              "starter_sha": "f8e75925960bef5374e875aed0c22b9d9377c16b"
+            },
+            {
+              "sha256": "b8a6fcfa8349e3749c3afe914f0e3272dfc7e29cf081a80cda67a45915001733",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "56511e7bb88781b37a4e868fc7ebaa76c5245662529daf7fd5825d54e87b7760",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            },
+            {
+              "sha256": "94cc1767f08448eb5c3352e34fb526171a21c313fe5d60d93548b123e73d5cf3",
+              "starter_sha": "e0a72e424e2a9deb607a7769b3e4238ad5801460"
+            },
+            {
+              "sha256": "fc85cefe52ddd4a7f64697ac0c0ce45ad5b8cee52e6c372cd74ce2e98dc98893",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            },
+            {
+              "sha256": "b3b8b362eb535f6f6a7da36450659ecf00ba8cf9eeac91e758df67890153f8bc",
+              "starter_sha": "0b8dea1c190cdfcd5167c466bb5d532035c447ec"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/olympus-mv-single-step/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "71305db0d13fec2df226ef6deeb07ab90f4d36e5"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/variant-picker-fixture.js",
           "source_path": "src/olympus-mv-single-step/assets/js/variant-picker-fixture.js",
           "sha256": "5374512d40af0ae52dada335ea36e9f6812eb9efcdb971b80b8d5f91056d9023",
           "bytes": 4867,
-          "lines": 104
+          "lines": 104,
+          "versions": [
+            {
+              "sha256": "5374512d40af0ae52dada335ea36e9f6812eb9efcdb971b80b8d5f91056d9023",
+              "starter_sha": "01aaafc72e41156332269cefa3754f1f4c66d0b9"
+            }
+          ]
         },
         {
           "built_path": "js/variant-picker.js",
           "source_path": "src/olympus-mv-single-step/assets/js/variant-picker.js",
           "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
           "bytes": 20488,
-          "lines": 462
+          "lines": 462,
+          "versions": [
+            {
+              "sha256": "22c01e436a86a4b9d5a48cc7a10f51db38ebb51172753333ef12020481553bfd",
+              "starter_sha": "01aaafc72e41156332269cefa3754f1f4c66d0b9"
+            },
+            {
+              "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/olympus-mv-single-step/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "f6b13706d8e9b25dfff1e9ba079fe9c48360856f599455f7545273f08bf0eca8",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            }
+          ]
+        },
+        {
+          "built_path": "js/upsells-up01-mv.js",
+          "source_path": "src/olympus-mv-single-step/assets/js/upsells-up01-mv.js",
+          "versions": [
+            {
+              "sha256": "7abf36463ea1cc54aa3eb093be0c378879acd3f7cfa1f4e5f0ed6b496ea98769",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            }
+          ]
         }
       ]
     },
@@ -711,154 +1911,472 @@
           "source_path": "src/olympus-mv-two-step/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-olympus-mv-full.js",
           "source_path": "src/olympus-mv-two-step/assets/js/checkout-olympus-mv-full.js",
           "sha256": "de14b3cb85e0afb3d826321938a882511c8da867dea1671f5a66a560ae3be23c",
           "bytes": 13151,
-          "lines": 295
+          "lines": 295,
+          "versions": [
+            {
+              "sha256": "24f34f5e990c172809ec39d22eaf2c072ee3d74a1545680420579d76ff4e8a1f",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "b92b4992ed6a237b6775d54ebaaeac04c54b1ebe89c4bcecfea790c5f2a57374",
+              "starter_sha": "f8e75925960bef5374e875aed0c22b9d9377c16b"
+            },
+            {
+              "sha256": "ed67ba65927efb442d410d48d579e4ac7a5435a66be091245e81cd7818f38df0",
+              "starter_sha": "1dff4cf6da3d8b4e5586d1e8ccbe9a48e99a13ae"
+            },
+            {
+              "sha256": "c2b19a3374b974266a5fa25d64e07369de46e28c4a00c8f7697de6aff884d1ea",
+              "starter_sha": "0c9f90299fb5fae3697935fc2b0f4fd34c007016"
+            },
+            {
+              "sha256": "d817e362322a308d0db7fb152aa6c2e53fce9e01c308f87b382a823c06c67407",
+              "starter_sha": "eddfa5dbb87b3930f6ba49afb67d179fcd1dba06"
+            },
+            {
+              "sha256": "f0a8759f805e1e420d35823a211575560446d981e4fef20c1bfe59c305daf81e",
+              "starter_sha": "38f1ba4bb24cf636791574b83e3eaffc7c45758b"
+            },
+            {
+              "sha256": "510097de3cffa619ebaffd6b3c7554d6b1a34856b03bade4e0aa8243231da467",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            },
+            {
+              "sha256": "de14b3cb85e0afb3d826321938a882511c8da867dea1671f5a66a560ae3be23c",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-olympus-mv-selection.js",
           "source_path": "src/olympus-mv-two-step/assets/js/checkout-olympus-mv-selection.js",
           "sha256": "5f9b6d92e08a698d17a6061d59adfbc924d06d303e348334dc1b3515d6eca9ce",
           "bytes": 4041,
-          "lines": 93
+          "lines": 93,
+          "versions": [
+            {
+              "sha256": "a03e5cddd01d6495ad8a6d2967a641eca4b01e4a29f90053ce12d949c8f74344",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "aa61f06da69d3f7abb0b66a53f76366a09fb7828dd88abf8d402a039a41f1a8c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            },
+            {
+              "sha256": "3c7f7334af844b6835ad5371dbd285779624706c8caef421a5013fd1d7f6f921",
+              "starter_sha": "12c86c712b0300b5781c25deb961460876a3c8c7"
+            },
+            {
+              "sha256": "5f9b6d92e08a698d17a6061d59adfbc924d06d303e348334dc1b3515d6eca9ce",
+              "starter_sha": "45421a0610c14ec7cb45be3ed3b9c763f416f6cd"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/olympus-mv-two-step/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/olympus-mv-two-step/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/mv-variant-swatches.js",
           "source_path": "src/olympus-mv-two-step/assets/js/mv-variant-swatches.js",
           "sha256": "9c24034f413ea5b61caec690dbf412572f885cae2ffb768814d15e565d2436eb",
           "bytes": 5117,
-          "lines": 106
+          "lines": 106,
+          "versions": [
+            {
+              "sha256": "9c24034f413ea5b61caec690dbf412572f885cae2ffb768814d15e565d2436eb",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/olympus-mv-two-step/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/olympus-mv-two-step/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/olympus-mv-two-step/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/olympus-mv-two-step/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "f18639d6ea853e6acfed7f638a3b043b8a6a2d5bcaccd285f83c5cf1ffc1ab29",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/olympus-mv-two-step/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells-mv.js",
           "source_path": "src/olympus-mv-two-step/assets/js/upsells-mv.js",
           "sha256": "b3b8b362eb535f6f6a7da36450659ecf00ba8cf9eeac91e758df67890153f8bc",
           "bytes": 25220,
-          "lines": 556
+          "lines": 556,
+          "versions": [
+            {
+              "sha256": "2ed6cc459e3304933d1ccc0bd49e1bd380193491d3d1829220446cf2a75e84fb",
+              "starter_sha": "71305db0d13fec2df226ef6deeb07ab90f4d36e5"
+            },
+            {
+              "sha256": "78cfe1d844e35e7d025e827b4e7368b55f2a9ae4450413f36851a5041ac24162",
+              "starter_sha": "f8e75925960bef5374e875aed0c22b9d9377c16b"
+            },
+            {
+              "sha256": "b8a6fcfa8349e3749c3afe914f0e3272dfc7e29cf081a80cda67a45915001733",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "56511e7bb88781b37a4e868fc7ebaa76c5245662529daf7fd5825d54e87b7760",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            },
+            {
+              "sha256": "94cc1767f08448eb5c3352e34fb526171a21c313fe5d60d93548b123e73d5cf3",
+              "starter_sha": "e0a72e424e2a9deb607a7769b3e4238ad5801460"
+            },
+            {
+              "sha256": "fc85cefe52ddd4a7f64697ac0c0ce45ad5b8cee52e6c372cd74ce2e98dc98893",
+              "starter_sha": "8192bede76d28d93e1aeaecb532bf2fec02e2d40"
+            },
+            {
+              "sha256": "b3b8b362eb535f6f6a7da36450659ecf00ba8cf9eeac91e758df67890153f8bc",
+              "starter_sha": "0b8dea1c190cdfcd5167c466bb5d532035c447ec"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/olympus-mv-two-step/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "71305db0d13fec2df226ef6deeb07ab90f4d36e5"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/variant-picker-fixture.js",
           "source_path": "src/olympus-mv-two-step/assets/js/variant-picker-fixture.js",
           "sha256": "5374512d40af0ae52dada335ea36e9f6812eb9efcdb971b80b8d5f91056d9023",
           "bytes": 4867,
-          "lines": 104
+          "lines": 104,
+          "versions": [
+            {
+              "sha256": "5374512d40af0ae52dada335ea36e9f6812eb9efcdb971b80b8d5f91056d9023",
+              "starter_sha": "01aaafc72e41156332269cefa3754f1f4c66d0b9"
+            }
+          ]
         },
         {
           "built_path": "js/variant-picker.js",
           "source_path": "src/olympus-mv-two-step/assets/js/variant-picker.js",
           "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
           "bytes": 20488,
-          "lines": 462
+          "lines": 462,
+          "versions": [
+            {
+              "sha256": "22c01e436a86a4b9d5a48cc7a10f51db38ebb51172753333ef12020481553bfd",
+              "starter_sha": "01aaafc72e41156332269cefa3754f1f4c66d0b9"
+            },
+            {
+              "sha256": "216d106332153cdb293c8d26a4108edabe942f06dd291dbe1b8f8278ce38c8f6",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/olympus-mv-two-step/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "f6b13706d8e9b25dfff1e9ba079fe9c48360856f599455f7545273f08bf0eca8",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            }
+          ]
+        },
+        {
+          "built_path": "js/upsells-up01-mv.js",
+          "source_path": "src/olympus-mv-two-step/assets/js/upsells-up01-mv.js",
+          "versions": [
+            {
+              "sha256": "7abf36463ea1cc54aa3eb093be0c378879acd3f7cfa1f4e5f0ed6b496ea98769",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            }
+          ]
         }
       ]
     },
@@ -870,112 +2388,326 @@
           "source_path": "src/shop-single-step/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/shop-single-step/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/shop-single-step/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/shop-single-step/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/shop-single-step/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/shop-single-step/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/shop-single-step/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/shop-single-step/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/shop-single-step/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/shop-single-step/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/shop-single-step/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "f18639d6ea853e6acfed7f638a3b043b8a6a2d5bcaccd285f83c5cf1ffc1ab29",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/shop-single-step/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/shop-single-step/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/shop-single-step/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/shop-single-step/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/shop-single-step/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/checkout-shop.js",
+          "source_path": "src/shop-single-step/assets/js/checkout-shop.js",
+          "versions": [
+            {
+              "sha256": "73050f5b52ef3c05d4eca5721b3acba7998ca5c58cadc338c38d2e73daea5793",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            }
+          ]
+        },
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/shop-single-step/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "f6b13706d8e9b25dfff1e9ba079fe9c48360856f599455f7545273f08bf0eca8",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            }
+          ]
         }
       ]
     },
@@ -987,126 +2719,368 @@
           "source_path": "src/shop-three-step/assets/js/axon.adapter.js",
           "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
           "bytes": 12272,
-          "lines": 229
+          "lines": 229,
+          "versions": [
+            {
+              "sha256": "a47cd7d594c5a9772144bc0953ef4bb284dec16d0aa8f076e5e8c9391ce5df78",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "ff783f9d87543647df385cb2f42392bfe4bc3bf2e1e54f904d453b2cff3bb2ec",
+              "starter_sha": "58746396ed51b3a6b9ed75e23e7d06e4a41a341c"
+            },
+            {
+              "sha256": "839bfa673bc6d8bd90330112784431117a859cdf3d816b70776fcfc725a0fedf",
+              "starter_sha": "e1db222c4a21574eef85a2aafedd102f19be3f26"
+            },
+            {
+              "sha256": "352df46d577dbf6e8e395b97af7ff0b592960d825eeb6db33d168a7e3ca315da",
+              "starter_sha": "5689b8f30514461efc20bced93dde5b8c5884c1a"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-shop-three-billing.js",
           "source_path": "src/shop-three-step/assets/js/checkout-shop-three-billing.js",
           "sha256": "d3b00fb78fe49ac322fea0f7d2c610c6dae8311df2b8ff8c0b43f69d49a985b7",
           "bytes": 6881,
-          "lines": 133
+          "lines": 133,
+          "versions": [
+            {
+              "sha256": "279942a27207b26525ea71b81294641d1346714a581ff13a9a58399ff24b7cc1",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "9dd3cc47ade1ff12e02701e27db6f05c7822384fc855d5e679024da1b33402ce",
+              "starter_sha": "93fb652bbcb15ce2149ab86989434716727853e2"
+            },
+            {
+              "sha256": "a1ffbdcd7370761baea7d09a0f0b528a0bdc479f64775395ccde47b16fde809f",
+              "starter_sha": "1b50fd13437abc3f6eb81c40181860db01a2a4a1"
+            },
+            {
+              "sha256": "5b3527f268b849e3d98258ed2027b448f1b540b41e8b44226cb22ece071e97d8",
+              "starter_sha": "12c86c712b0300b5781c25deb961460876a3c8c7"
+            },
+            {
+              "sha256": "d3b00fb78fe49ac322fea0f7d2c610c6dae8311df2b8ff8c0b43f69d49a985b7",
+              "starter_sha": "2e81c12cb9f8c1d44d07f1616d0b8e218fcb590b"
+            }
+          ]
         },
         {
           "built_path": "js/checkout-shop-three-shipping.js",
           "source_path": "src/shop-three-step/assets/js/checkout-shop-three-shipping.js",
           "sha256": "f8ddde477735e86349b6b9f42f2834cac26208e4f998d638f4d79d7e79eef713",
           "bytes": 7303,
-          "lines": 183
+          "lines": 183,
+          "versions": [
+            {
+              "sha256": "f8ddde477735e86349b6b9f42f2834cac26208e4f998d638f4d79d7e79eef713",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            }
+          ]
         },
         {
           "built_path": "js/checkout.js",
           "source_path": "src/shop-three-step/assets/js/checkout.js",
           "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
           "bytes": 7989,
-          "lines": 203
+          "lines": 203,
+          "versions": [
+            {
+              "sha256": "feaa65bdf8147e98246eb3d33d7b2770196433e4638d6fd73a5a0e7e0c27fb58",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3e7a76fa1be2529e5c4f5ed0cb99ebbd874f74cd30df649c4bc83c3185f6d57c",
+              "starter_sha": "d2bf30ad02fd2c2a00730f181db9fe2e199c92a2"
+            }
+          ]
         },
         {
           "built_path": "js/ga4.adapter.js",
           "source_path": "src/shop-three-step/assets/js/ga4.adapter.js",
           "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
           "bytes": 7352,
-          "lines": 149
+          "lines": 149,
+          "versions": [
+            {
+              "sha256": "130da2d559c0cbd3aa19a86fe5165809a85c08cb65d367578190796c107ffff4",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/landing/landing.js",
           "source_path": "src/shop-three-step/assets/js/landing/landing.js",
           "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
           "bytes": 13272,
-          "lines": 326
+          "lines": 326,
+          "versions": [
+            {
+              "sha256": "6758dedc8e47ed3497214f3de2a13a8b0614c8438a7fd3b09ab3786b310202cd",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/meta.adapter.js",
           "source_path": "src/shop-three-step/assets/js/meta.adapter.js",
           "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
           "bytes": 12056,
-          "lines": 227
+          "lines": 227,
+          "versions": [
+            {
+              "sha256": "6cda236202e48f8960f630448425181c4ac9b2e24880cb5faa756b9937d1eb0e",
+              "starter_sha": "0d3c9bbbddc655f0ab45583abd0db890a91c1dad"
+            },
+            {
+              "sha256": "6c8c9ce938adeb56adc5bf428cc1c91d37d78b055e982eb65ca8fd7b9a779703",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "250de1d23993efea7f8d6f3b01f65852821c0e5f4c33d11b8cf736c019141e62",
+              "starter_sha": "ee138e80c6114437178f780dec07d58cacb49694"
+            }
+          ]
         },
         {
           "built_path": "js/next-forwarder-core.js",
           "source_path": "src/shop-three-step/assets/js/next-forwarder-core.js",
           "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
           "bytes": 28003,
-          "lines": 473
+          "lines": 473,
+          "versions": [
+            {
+              "sha256": "85551dab7c5f1f95a6cdd93d54fba3719c07672eba1e73b74a289bac8578c855",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "d78c34f1735ab3bb6e3c303673b445b8c640e60ae532f062edf24d694743221f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "17bd4b9ae3ef1d35defd79f0a83b8de0ca85f1d959ad13a34741177ff80e220b",
+              "starter_sha": "76643c6817938c6dc3d97302a7c1b0370fca5609"
+            },
+            {
+              "sha256": "4566e8ae67b5a22b540f8196c74f3011d6fa1f7ab7d1d89909dd769706d902f9",
+              "starter_sha": "023a7b8938c7166b31e58bef2d42abb829578441"
+            },
+            {
+              "sha256": "4060e2262ac6148d4964bb101b75bbf9382a64779a50ec242ccb81dbb5211db9",
+              "starter_sha": "8b8ab8fd91b58ae1ef2530f4071e9483593ecbee"
+            },
+            {
+              "sha256": "dfaa7cbffbc599e82d9d9973e17f3258f384726fc5ebf7acc38d606d19b7c2e5",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/northbeam.adapter.js",
           "source_path": "src/shop-three-step/assets/js/northbeam.adapter.js",
           "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
           "bytes": 6741,
-          "lines": 129
+          "lines": 129,
+          "versions": [
+            {
+              "sha256": "2acca06d760f4bf85be8246709c196f5a56331bfb2347c80acf46689b0e1fcd2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "00db24e2897a1073956930b40b5c4e97dbccc411199db05d1e6cd617a296049f",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/payment-logos.js",
           "source_path": "src/shop-three-step/assets/js/payment-logos.js",
           "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
           "bytes": 2641,
-          "lines": 41
+          "lines": 41,
+          "versions": [
+            {
+              "sha256": "1c91d0cd2b1f59e8cbbf5e9c1ca9cfb6bfa11409967a36f5452f75623a7fb123",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "7aab3cd8e8163e3837d6b11820d5afa1065b893d7da295f6d0b40f83eb8ee7ed",
+              "starter_sha": "265e6375087ea0158c1f486770a1db5835d7be09"
+            },
+            {
+              "sha256": "350bdd0d323e99e0555d8c42aa692169ca37af0cfaa8a1b6c7a19ef7c453cf98",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
         },
         {
           "built_path": "js/pinterest.adapter.js",
           "source_path": "src/shop-three-step/assets/js/pinterest.adapter.js",
           "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
           "bytes": 6154,
-          "lines": 124
+          "lines": 124,
+          "versions": [
+            {
+              "sha256": "b03a5014132ffd6d8e5e1519ee81826c8ecc8e7012e0cdd6d3be3fcc13b25bfa",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "4568d5012f284bb25c500de097000cb27280735c7c91f0b93f67acac0b21a9b9",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/presell/countdown.js",
           "source_path": "src/shop-three-step/assets/js/presell/countdown.js",
           "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
           "bytes": 1334,
-          "lines": 48
+          "lines": 48,
+          "versions": [
+            {
+              "sha256": "bdaeee7003302a8c1fd40e0370efa313e5d5cbd4d907f61c22b388ded60a85f2",
+              "starter_sha": "6e43b6105251156bbb1ef0fa73dd99d020579ba1"
+            }
+          ]
         },
         {
           "built_path": "js/promo-timer.js",
           "source_path": "src/shop-three-step/assets/js/promo-timer.js",
           "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
           "bytes": 10916,
-          "lines": 334
+          "lines": 334,
+          "versions": [
+            {
+              "sha256": "f18639d6ea853e6acfed7f638a3b043b8a6a2d5bcaccd285f83c5cf1ffc1ab29",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "54087eed46ac4d8bbdfa237a000e07ea978272ac0a57d0cab74cf4f55da36523",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            },
+            {
+              "sha256": "601010fa98bfe40605f51fc0889716c9fac014dbf4093be4cf9300d208725caf",
+              "starter_sha": "ac529485f0a728cf9c6ac8dbcde81041bd1c6ba8"
+            }
+          ]
         },
         {
           "built_path": "js/snapchat.adapter.js",
           "source_path": "src/shop-three-step/assets/js/snapchat.adapter.js",
           "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
           "bytes": 5586,
-          "lines": 112
+          "lines": 112,
+          "versions": [
+            {
+              "sha256": "b1019c06b0768243bca66e7578b6afb7650659407bf1331817bcc734a3b98fdd",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "2f6ff5efb48fbb6a859ae4aa379309724259df9f27e5d42fc890f5fcb9f8b359",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/taboola.adapter.js",
           "source_path": "src/shop-three-step/assets/js/taboola.adapter.js",
           "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
           "bytes": 4099,
-          "lines": 89
+          "lines": 89,
+          "versions": [
+            {
+              "sha256": "321df1e2bd9908f417c761a3eb6bf1e3cd75c4335be004b45b1c9624c2c3e0bf",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            }
+          ]
         },
         {
           "built_path": "js/tiktok.adapter.js",
           "source_path": "src/shop-three-step/assets/js/tiktok.adapter.js",
           "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
           "bytes": 5725,
-          "lines": 117
+          "lines": 117,
+          "versions": [
+            {
+              "sha256": "9433e46ca448862921c314090982be7a8a826cfac8b699c7a0cea5b2047fcf58",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "f1b6a078f7ef2ff7d795501b8fc9f9aec4bffe3c24412413c8d4dde35f47cf29",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            }
+          ]
         },
         {
           "built_path": "js/triplewhale.adapter.js",
           "source_path": "src/shop-three-step/assets/js/triplewhale.adapter.js",
           "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
           "bytes": 6811,
-          "lines": 131
+          "lines": 131,
+          "versions": [
+            {
+              "sha256": "0ab04ba3006b440bc993e5345c389221b7d2487276cbd0867b1f4c475b6cc0a2",
+              "starter_sha": "d8861d1a5c7fb15eae888ba74794764dd4358398"
+            },
+            {
+              "sha256": "6f40bf555fb48170fec317cae814276e9f226a1179cac79fcedc2ed2397af649",
+              "starter_sha": "d4061a23f953206dffe85e669e99974d1a6ceb0c"
+            },
+            {
+              "sha256": "37731cd8b4c00ee48665136ceec051e76c9548bb86180f75a5eb549400ab7459",
+              "starter_sha": "6e11053bfaae3ffaadea511597fc6c0ec3766803"
+            }
+          ]
         },
         {
           "built_path": "js/upsells.js",
           "source_path": "src/shop-three-step/assets/js/upsells.js",
           "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
           "bytes": 6341,
-          "lines": 130
+          "lines": 130,
+          "versions": [
+            {
+              "sha256": "2ff6fb887b7980677f478861415dd72e75e9463a89fa69f30891a7b25c94bc94",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7",
+              "starter_sha": "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f"
+            },
+            {
+              "sha256": "81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46",
+              "starter_sha": "ab8fedae7dbe197c27d801609e54111da9ea0eab"
+            }
+          ]
+        }
+      ],
+      "retired_scripts": [
+        {
+          "built_path": "js/checkout-shop-three.js",
+          "source_path": "src/shop-three-step/assets/js/checkout-shop-three.js",
+          "versions": [
+            {
+              "sha256": "73050f5b52ef3c05d4eca5721b3acba7998ca5c58cadc338c38d2e73daea5793",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            }
+          ]
+        },
+        {
+          "built_path": "js/promo-banner.js",
+          "source_path": "src/shop-three-step/assets/js/promo-banner.js",
+          "versions": [
+            {
+              "sha256": "f6b13706d8e9b25dfff1e9ba079fe9c48360856f599455f7545273f08bf0eca8",
+              "starter_sha": "b55894490d5f70dbf7a5ee529e641d3482f6c8de"
+            },
+            {
+              "sha256": "3ac3b49f82319e674def93b1635ec37fd7649400ada1e82fc2f22f286bf52bf5",
+              "starter_sha": "d66ab8a70178b41a037675e82f35674920a17031"
+            }
+          ]
         }
       ]
     }

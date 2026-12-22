@@ -1279,25 +1279,36 @@ reference, `contracts/family-script-reference.v0.json`, with one blob per
 distinct script under `contracts/family-script-reference/`. It holds the
 bytes, SHA-256, upstream source path and built path of every
 `src/<family>/assets/js/**/*.js` of each certified public family. These are
-taken from `NextCommerceCo/campaign-cart-starter-templates` at the commit the
+taken from `NextCommerceCo/campaign-cart-starter-templates` up to the commit the
 commerce-surface catalog was synced from, with the SDK version each family pins
-there. It ships in the npm package; the rendered fixtures under
-`fixtures/certified-families/` do not. `config.js` is generated configuration,
-rendered from campaign values. It is never bundled or compared, and is listed
-apart as `generated_configuration[]`. Families in
+there. A campaign keeps the scripts of the starter commit it was scaffolded
+from, and records no commit, so the reference keeps every version of those files
+starter main has had: `versions[]` on each script, oldest first, each with the
+commit that introduced it (`starter_sha`), and the same for scripts a family has
+since dropped (`retired_scripts[]`). It ships in the npm package; the rendered
+fixtures under `fixtures/certified-families/` do not. `config.js` is generated
+configuration, rendered from campaign values. It is never bundled or compared,
+and is listed apart as `generated_configuration[]`. Families in
 `contracts/private-template-sources.json` are never bundled, and their
 comparison reads as unavailable; comparing against a local private checkout is
 not supported yet. A family the bundled reference does not cover reads as
 unavailable too.
 
-**What it claims.** Bytes decide first: a built script identical to any family
-file is `identical`, whatever its name (`match: "content"` when the name
-differs, with every family file of those bytes in `candidates[]` when there is
-more than one). Any other copy is nominated as a candidate for the family file
-at the same built path (`js/upsells.js`), else for the one family file with its
-name, and diffed against it. A name that several family files share is
-reported as `ambiguous` and is not diffed. A nomination is not ancestry. Nothing a build records says which family file a
-campaign copy came from, so every comparison carries `ancestry: "candidate"`,
+**What it claims.** Bytes decide first: a built script identical to any version
+of a family file is `identical`, whatever its name (`match: "content"` when the
+name differs, with every family file of those bytes in `candidates[]` when there
+is more than one). Any other copy is nominated as a candidate for the family
+file at the same built path (`js/upsells.js`), else for the one family file with
+its name, and diffed against the version of it with the fewest changed lines.
+A script the family has since dropped is matched by its bytes only: no family
+update can overwrite a changed copy, so that copy counts in `not_compared`.
+When the version matched or diffed is not the reference commit's, the entry
+carries its commit (`starter_sha`) and `newer_version`: `true`, or `false` when
+the family no longer has the file. That is information only: an unedited copy of
+an earlier version is `identical`, not a warning. A name that several family
+files share is reported as `ambiguous` and is not diffed. A nomination is not
+ancestry. Nothing a build records says which family file a campaign copy came
+from, so every comparison carries `ancestry: "candidate"`,
 and an edited copy under a new name is not recognized. Equal SHA-256 is
 `identical`. Unequal bytes are `diverged`, with a line diff against the
 reference bytes: line counts, the delta, and hunks (runs of changed lines,
@@ -1310,15 +1321,17 @@ reports line counts only, and the warning says which budget it was.
 
 Each diverged copy is one warning, `built_output.family_script_divergence.diverged`.
 It names the file, the family file, how it was nominated, the reference
-(repository, commit and SDK),
-the upstream source path, the line counts and the hunks. One ready line
-summarizes the run. When the comparison is unavailable, the ready line gives
-the reason. The full record is `derived.family_script_divergence`: `family`,
+(repository and commit, with the SDK at the reference commit), the upstream
+source path, the line counts and the hunks. One ready line summarizes the run
+and names each unedited copy of an earlier version with its commit. When the
+comparison is unavailable, the ready line gives the reason. The full record is
+`derived.family_script_divergence`: `family`,
 `family_source` (`packet` | `flag`), `reference`, `status` (`compared` |
 `unavailable`), `reason`, `scripts[]`, `generated_configuration[]`,
 `not_compared` (scripts that match no family file) and `unreadable[]`. Doctor
-regenerates nothing. `scripts/refresh-family-script-reference.mjs` rewrites the
-reference from the catalog pin, and `npm run check:family-script-reference`
+regenerates nothing. `scripts/refresh-family-script-reference.mjs` appends the
+versions starter main has had between the recorded commit and the catalog pin,
+reading the starter's Git history, and `npm run check:family-script-reference`
 fails when the committed reference is stale.
 
 ### Built-output script API and storage observations (`built_output.script_observations`)

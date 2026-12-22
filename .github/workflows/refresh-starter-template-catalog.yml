@@ -94,11 +94,14 @@ jobs:
           git -C "$STARTER_TEMPLATES_PATH" fetch --quiet --depth=1 origin "$sha"
           git -C "$STARTER_TEMPLATES_PATH" checkout --quiet --detach FETCH_HEAD
 
-      # Doctor's family script divergence advisory compares against the family
-      # scripts at the catalog pin; regenerate them with the catalog so the
-      # snapshot and its reference never disagree.
+      # Doctor's family script divergence advisory compares against every
+      # version of the family scripts up to the catalog pin; append the new ones
+      # with the catalog so the snapshot and its reference never disagree. That
+      # walks the history the single-commit checkout above leaves out.
       - name: Refresh family script reference
-        run: node scripts/refresh-family-script-reference.mjs
+        run: |
+          git -C "$STARTER_TEMPLATES_PATH" fetch --quiet --unshallow origin "$(git -C "$STARTER_TEMPLATES_PATH" rev-parse HEAD)"
+          node scripts/refresh-family-script-reference.mjs
         env:
           STARTER_TEMPLATES_PATH: ${{ runner.temp }}/campaign-cart-starter-templates
 

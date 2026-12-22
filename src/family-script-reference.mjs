@@ -1,10 +1,18 @@
 // The bundled family script reference (#729, #730 finding 7): the bytes,
 // SHA-256 and provenance of an explicit list of public starter-family scripts,
-// at the commit the vendored commerce-surface catalog was synced from. Doctor's
-// family script divergence advisory compares a campaign's built copies against
-// it. The rendered certified-family fixtures cannot serve: they are excluded
-// from the npm package, and they are rendered output rather than the family's
-// source files.
+// up to the commit the vendored commerce-surface catalog was synced from.
+// Doctor's family script divergence advisory compares a campaign's built copies
+// against it. The rendered certified-family fixtures cannot serve: they are
+// excluded from the npm package, and they are rendered output rather than the
+// family's source files.
+//
+// A campaign keeps the scripts of the starter commit it was scaffolded from,
+// and records no commit, so the reference holds every version of each script
+// starter main has had (`versions[]`, each with its starter commit), and the
+// scripts a family has dropped since (`retired_scripts[]`). `sha256`, `bytes`
+// and `lines` stay the version at `source.sha`. The two lists are additions to
+// the open v0 shape: a reader that ignores them sees the reference it always
+// did, and a file without them reads as one version per script.
 //
 // Hashes establish equality; line and hunk deltas need the bytes, so each
 // script's bytes ship beside the contract as one content-addressed blob per
@@ -33,6 +41,7 @@ export function familyScriptReferenceBlobPath(sha256) {
 }
 
 const SHA256 = /^[0-9a-f]{64}$/;
+const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
  * Read and validate the bundled reference. Throws on a missing file, a schema
@@ -48,12 +57,12 @@ export function loadFamilyScriptReference({ root = ROOT } = {}) {
   if (reference?.schema_version !== FAMILY_SCRIPT_REFERENCE_SCHEMA) {
     throw referenceError("schema_mismatch", `${FAMILY_SCRIPT_REFERENCE_FILE} has schema_version ${JSON.stringify(reference?.schema_version)}; expected "${FAMILY_SCRIPT_REFERENCE_SCHEMA}".`);
   }
-  if (!/^[0-9a-f]{40}$/.test(String(reference.source?.sha || ""))) {
+  if (!COMMIT.test(String(reference.source?.sha || ""))) {
     throw referenceError("schema_mismatch", `${FAMILY_SCRIPT_REFERENCE_FILE} names no 40-character source commit.`);
   }
   for (const [family, entry] of Object.entries(reference.families || {})) {
-    for (const script of entry?.scripts || []) {
-      if (!SHA256.test(String(script?.sha256 || "")) || typeof script.built_path !== "string" || typeof script.source_path !== "string") {
+    for (const script of [...(entry?.scripts || []), ...familyScriptVersions(entry)]) {
+      if (!SHA256.test(String(script?.sha256 || "")) || !COMMIT.test(String(script.starter_sha ?? reference.source.sha)) || typeof script.built_path !== "string" || typeof script.source_path !== "string") {
         throw referenceError("schema_mismatch", `${FAMILY_SCRIPT_REFERENCE_FILE} has a malformed script entry for family "${family}".`);
       }
     }
@@ -62,8 +71,20 @@ export function loadFamilyScriptReference({ root = ROOT } = {}) {
 }
 
 /**
- * One reference script's text, read from its blob and verified against the
- * recorded hash, so a damaged install reads as unavailable, never as a diff.
+ * Every version of its scripts a family entry records, retired scripts
+ * included, oldest first per script: `{ built_path, source_path, sha256,
+ * starter_sha }`. A script without `versions[]` has only the one at
+ * `source.sha`, with no `starter_sha` of its own.
+ */
+export function familyScriptVersions(entry) {
+  return [...(entry?.scripts || []), ...(entry?.retired_scripts || [])].flatMap(({ built_path, source_path, sha256, versions = [{ sha256 }] }) =>
+    versions.map((version) => ({ built_path, source_path, sha256: version.sha256, starter_sha: version.starter_sha })));
+}
+
+/**
+ * One version of a reference script (`{ source_path, sha256 }`) as text, read
+ * from its blob and verified against the recorded hash, so a damaged install
+ * reads as unavailable, never as a diff.
  */
 export function familyScriptReferenceText(reference, script) {
   const path = join(reference.root, familyScriptReferenceBlobPath(script.sha256));
@@ -163,6 +184,18 @@ export function lineDiffSummary(local, reference, budget = { remaining: LINE_DIF
     first: hunks.slice(0, HUNKS_LISTED),
   };
   return summary;
+}
+
+/**
+ * Lines to add plus lines to remove between two texts, whatever their order: a
+ * linear-time stand-in for lineDiffSummary's hunks when a caller only needs to
+ * know which of several references a text is closest to.
+ */
+export function changedLineCount(local, reference) {
+  const counts = new Map();
+  for (const line of splitLines(local).map(stripCr)) counts.set(line, (counts.get(line) ?? 0) + 1);
+  for (const line of splitLines(reference).map(stripCr)) counts.set(line, (counts.get(line) ?? 0) - 1);
+  return [...counts.values()].reduce((sum, count) => sum + Math.abs(count), 0);
 }
 
 function stripCr(line) {
