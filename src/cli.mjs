@@ -4634,7 +4634,7 @@ export function pageKitSyncTextLines(result) {
   const notCarried = (result.not_in_spec || []).filter((field) => !specEmptyNotApplied.includes(field));
   if (notCarried.length) lines.push(`Not in spec (left as they are): ${notCarried.join(", ")}`);
   if (specEmptyNotApplied.length) {
-    lines.push(`Spec "" not applied (the target holds a real, non-demo value; sync blanks only a starter demo value, so remove it by hand if the merchant has none): ${specEmptyNotApplied.join(", ")}`);
+    lines.push(`Spec "" or null not applied (the target holds a real, non-demo value; sync blanks only a starter demo value, so remove it by hand if the merchant has none): ${specEmptyNotApplied.join(", ")}`);
   }
   if (result.warnings?.length) {
     lines.push("Warnings:");
