@@ -1614,8 +1614,8 @@ try {
   // 2. CLI override wins on conflict. Spec hint = olympus-mv-single-step,
   //    CLI override = olympus-mv-two-step → packet locks two-step. The Design
   //    Source Package builds on the family the packet locks, so changing that
-  //    family is material drift and the first run's package must go first —
-  //    the documented recovery for a package no downstream stage consumed.
+  //    family is material drift and the first run's package must go first:
+  //    deleted here, or replaced by a --force run.
   rmSync(resolve(targetRepo, ".campaign-runtime/input/design-source-package.json"), { force: true });
   runCliJsonAllowFailure([
     "prepare-build",

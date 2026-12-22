@@ -1687,8 +1687,9 @@ rule and the stage map.
 `.campaign-runtime/input/design-source-package.json`. When that path is absent,
 the command synthesizes and writes the package; when it exists, the command
 validates it against the current campaign/page/source/template inputs and reuses
-its exact bytes. It refuses stale or contradictory packages instead of silently
-regenerating them. Its schema version is
+its exact bytes. It regenerates a stale package it synthesized itself, with a
+notice, when only the design source or pages moved, and refuses any other stale
+or contradictory package. Its schema version is
 `campaign-design-source-package/v0` (schema file:
 `schemas/campaign-design-source-package.v0.schema.json`). The Build Packet,
 Build Context, and Assembly Report reference that artifact by path, full artifact
@@ -2094,9 +2095,10 @@ contributions, coverage, gaps/TODOs, Surface Identity, references, and readback.
 When source-html data is the available input and the default package path is
 missing, current v0 `prepare-build` synthesizes the package. If a package already
 exists, it is validated against the current material inputs and reused byte for
-byte or refused; it is never silently regenerated. The one exception is a stale
-package an earlier `prepare-build` synthesized and nobody has changed since:
-`--force` regenerates it from the current inputs
+byte or refused. The one exception is a stale package an earlier `prepare-build`
+synthesized and nobody has changed since: a rerun regenerates it from the
+current inputs and says so, needing `--force` only to replace the campaign,
+template family or built-first pages it records
 ([Design Source Package: stale packages](design-source-package.md#prepare-build-emit-validate-or-refuse)). Downstream Build and Polish
 consume the package concept rather than branching back to
 `packet.source_html` as a second source model. The emitted package lives at
@@ -2263,7 +2265,7 @@ Each `manifest.pages[]` entry MAY carry a `source_hash` field — the sha256 hex
 Behavior:
 
 - Optional on the producer side. Producers that don't emit `source_hash` (pre-Slice-6 manifests, template-stock, hand-authored) keep working; doctor's drift check is silent without a hash to compare.
-- Warning severity only. A drift never blocks a build. The hash doctor compares is the one intake recorded in the packet, so editing the manifest alone does not clear the warning: re-running `start` or `prepare-build` with `--force` records the current file, and also clears recorded stage evidence. A revision made after build belongs in the page-kit source under `src/<route>/`; the source HTML stays the design provenance.
+- Warning severity only. A drift never blocks a build. The hash doctor compares is the one intake recorded in the packet, so editing the manifest alone does not clear the warning: update the page's `source_hash` there and re-run `start` or `prepare-build`, adding `--force` only once a stage has recorded evidence, which `--force` clears. A revision made after build belongs in the page-kit source under `src/<route>/`; the source HTML stays the design provenance.
 - The warning names the file path and includes both hashes (truncated to 12 chars) so the operator can confirm which file diverged without re-running the producer.
 
 ### Reference AI-generated producer

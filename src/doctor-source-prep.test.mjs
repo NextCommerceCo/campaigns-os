@@ -42,7 +42,7 @@ const PREPARED_PAGES = {
   receipt: '<section data-commerce-zone="receipt-summary">Receipt</section>',
 };
 
-function withStartedBuild(sourcePages, run, { extraArgs = [], manifest = null } = {}) {
+function withStartedBuild(sourcePages, run, { command = "prepare-build", extraArgs = [], manifest = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "campaigns-os-source-prep-doctor-"));
   try {
     const sourceRoot = resolve(dir, "source-html");
@@ -61,8 +61,8 @@ function withStartedBuild(sourcePages, run, { extraArgs = [], manifest = null } 
       writeJson(resolve(sourceRoot, ".campaigns-os/source-html-manifest.json"), manifest);
     }
 
-    runCliJson([
-      "prepare-build",
+    const intake = () => runCliJson([
+      command,
       "--spec", specPath,
       "--source", sourceRoot,
       "--target", targetRepo,
@@ -71,8 +71,9 @@ function withStartedBuild(sourcePages, run, { extraArgs = [], manifest = null } 
       ...extraArgs,
       "--json",
     ]);
+    const started = intake();
     const packetPath = resolve(targetRepo, "campaign-runtime.build.json");
-    return run({ dir, sourceRoot, packetPath });
+    return run({ dir, sourceRoot, packetPath, started, rerun: intake });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -240,6 +241,22 @@ test("a manifest wrapper_policy clears the document_wrapper gate at prepare-buil
     assert.equal(errorCodes.has("source_html.prep.document_wrapper"), false);
     assert.equal(warningCodes.has("source_html.prep.document_wrapper"), true);
   }, { manifest: manifestWithWrapperPolicy("preserve_document_wrappers") });
+});
+
+// F-254: the gate tells the operator to set wrapper_policy in the manifest and
+// re-run. The stopped run has already recorded a Design Source Package from the
+// manifest as it was, so that plain re-run must take the edit, not refuse it.
+test("a wrapper_policy added to the manifest after a stopped start needs one plain re-run", () => {
+  const wrapperBlocks = (result) => result.doctor.errors.some((issue) => issue.code === "source_html.prep.document_wrapper");
+  withStartedBuild(WRAPPED_LANDING, ({ sourceRoot, packetPath, started, rerun }) => {
+    assert.equal(wrapperBlocks(started), true);
+
+    writeJson(resolve(sourceRoot, ".campaigns-os/source-html-manifest.json"), manifestWithWrapperPolicy("preserve_document_wrappers"));
+    const second = rerun();
+    assert.equal(second.designSourcePackageMode, "regenerated");
+    assert.equal(wrapperBlocks(second), false);
+    assert.equal(readJson(packetPath).source_html.adapter_contract.wrapper_policy, "preserve_document_wrappers");
+  }, { command: "start", extraArgs: ["--no-remit"], manifest: manifestWithWrapperPolicy(null) });
 });
 
 test("the same source without the manifest key still blocks on document wrappers", () => {
@@ -482,10 +499,8 @@ test("a refused --wrapper-policy leaves no Design Source Package or build state 
         "--json",
       ], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
 
-      // The Design Source Package is published partway through prepare-build
-      // and is immutable once written: a later refusal would strand it, and
-      // the operator's retry through the manifest channel would then fail as
-      // stale against a package they never asked for.
+      // The Design Source Package is published partway through prepare-build:
+      // a later refusal would strand a package the operator never asked for.
       assert.equal(existsSync(resolve(targetRepo, ".campaign-runtime")), false, `${badFlag.join(" ")} wrote build state`);
       assert.equal(existsSync(resolve(targetRepo, "campaign-runtime.build.json")), false, `${badFlag.join(" ")} wrote a packet`);
     }

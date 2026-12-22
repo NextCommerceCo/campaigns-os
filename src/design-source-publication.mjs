@@ -13,6 +13,7 @@ import { stageWriteInputs } from "./input-currency.mjs";
 import { cmd } from "./install-invocation.mjs";
 import { ASSEMBLY_REPORT_STAGE_KEYS } from "./orchestration-stage-contract.mjs";
 import { HOST_STRIPPED_CODE } from "./source-html-intake.mjs";
+import { campaignIdentitiesMatch, resolveCampaignIdentity } from "./spec-source-identity.mjs";
 import { archiveForForceReset, stageHistoryPresent } from "./stage-ledger.mjs";
 import { targetLockPath, withTargetLock } from "./target-lock.mjs";
 import { resolveTemplateFamilyDesignSource } from "./template-reference.mjs";
@@ -438,6 +439,30 @@ function preparedDesignSourcePackageProblem(value, currentPageScope, currentHtml
     .join("; ");
 }
 
+// Problems that only say the design source or the CampaignSpec pages moved on
+// from the package.
+const DESIGN_INPUT_DRIFT_CODES = new Set([
+  "design_source_package.current_html_funnel_material_stale",
+  "design_source_package.current_source_material_stale",
+  "design_source_package.current_page_missing",
+  "design_source_package.current_page_duplicate",
+  "design_source_package.current_page_mapping_stale",
+  "design_source_package.current_active_page_stale",
+  "design_source_package.current_mapped_page_stale",
+]);
+
+// Whether nothing but its inputs moving on is wrong with a package this
+// producer synthesized: such a package only restates those inputs, so a plain
+// rerun may replace it (F-254). Any other problem stays behind --force. Two of
+// them would replace a choice a person made: another campaign, or another
+// template family than the one recorded (a first family replaces none).
+function onlyDesignInputsMoved(value, currentPageScope, currentHtmlFunnelScope) {
+  const { errors } = validateDesignSourcePackage(value, { currentPageScope, currentHtmlFunnelScope });
+  return errors.every(({ code }) => DESIGN_INPUT_DRIFT_CODES.has(code)
+    || (code === "design_source_package.current_template_material_stale"
+      && !value.contributions.some((contribution) => contribution.kind === "template_stock")));
+}
+
 function assertValidPreparedDesignSourcePackage(value, path, currentPageScope, currentHtmlFunnelScope) {
   const detail = preparedDesignSourcePackageProblem(value, currentPageScope, currentHtmlFunnelScope);
   if (detail == null) return;
@@ -458,7 +483,7 @@ function assertValidPreparedDesignSourcePackage(value, path, currentPageScope, c
 // fails or dies between the two would leave its own package unrecorded (#501).
 // The pending provenance record beside the package closes that gap: it names
 // the sha256 of the bytes a run is about to publish, plus the stale package's
-// when a --force run is replacing one it proved its own, so a regeneration
+// when a run is replacing one it proved its own, so a regeneration
 // that fails or dies part way leaves whichever package ends up on disk
 // provable. It is written before the package goes out, loses the candidate
 // hash if the run adopts another writer's package instead of publishing, and
@@ -667,6 +692,7 @@ function prepareDesignSourcePackage({
   mapId,
   publicRouteSlug,
   priorProvenance = null,
+  sameCampaign = true,
   force = false,
 }) {
   const currentPageScope = {
@@ -728,18 +754,29 @@ function prepareDesignSourcePackage({
     }
     if (problem != null) {
       // A package an earlier prepare-build synthesized, unchanged since, is
-      // this producer's own stale output: --force regenerates it from the
-      // current inputs. Anything else is left for the operator to reconcile.
-      if (synthesizedHere && force && existingValue.source_kind === (adopted ? "built_first" : "html_funnel")) return { stale: true, sha256: existingSha256 };
+      // this producer's own stale output: a plain rerun regenerates it when
+      // only its inputs moved on, --force whatever moved. Built-first pages,
+      // which a person declared, take --force. A manifest that is there but
+      // cannot be used is broken, not moved on: a plain rerun waits for the
+      // fix, or filename matches would replace the pages it declares.
+      // Anything else is left for the operator.
+      const manifestUnusable = !adopted && !manifestResult.manifest && Boolean(manifestResult.warning);
+      if (synthesizedHere && existingValue.source_kind === (adopted ? "built_first" : "html_funnel")
+        && (force || (!adopted && sameCampaign && !manifestUnusable && onlyDesignInputsMoved(existingValue, currentPageScope, currentHtmlFunnelScope)))) {
+        return { stale: true, sha256: existingSha256 };
+      }
       const recovery = existingValue.source_kind !== (adopted ? "built_first" : "html_funnel") && (adopted || existingValue.source_kind === "built_first")
         ? existingValue.source_kind === "built_first"
           ? `This package was declared built first; rerun with --adopt src/${publicRouteSlug}. Keep the original source-kind declaration; an intake without --adopt cannot change it.`
           : "Keep the original source-kind declaration; --adopt cannot convert an existing package."
+        : synthesizedHere && manifestUnusable
+        ? `It was synthesized by an earlier prepare-build and is unchanged since, but this run could not use the source-html manifest at ${manifestResult.path}, so it does not replace the package with filename matches. Fix the manifest, then rerun.`
         : synthesizedHere
-        ? "It was synthesized by an earlier prepare-build and is unchanged since, so rerun with --force to regenerate it from the current inputs "
+        ? (sameCampaign ? "" : "The Assembly Report here records another campaign than this CampaignSpec. ")
+          + "It was synthesized by an earlier prepare-build and is unchanged since, but a plain rerun does not replace the campaign, template family or built-first pages it records. Rerun with --force to regenerate it from the current inputs "
           + "(--force also resets any stage evidence the Assembly Report carries)."
-        : "prepare-build cannot show it synthesized these bytes (no Assembly Report records them as its own output, or the package changed since), so it will not overwrite it. "
-          + `Reconcile the package with the current inputs, or, if no downstream stage has consumed it, delete ${path} and rerun prepare-build to synthesize a fresh one.`;
+        : "prepare-build cannot show it synthesized these bytes (no Assembly Report records them as its own output, or the package changed since), so it treats them as a person's work and will not overwrite them, with or without --force. "
+          + `To replace the package, delete ${path} and rerun this command (copy out anything you want to keep first).`;
       throw new Error(`Design Source Package at ${path} is invalid, stale, or contradictory: ${problem} ${recovery}`);
     }
     return {
@@ -782,7 +819,7 @@ function prepareDesignSourcePackage({
   const reuseWinner = () => {
     const winner = readExisting();
     if (winner.stale) {
-      throw new Error(`Design Source Package at ${path} appeared while prepare-build was publishing and does not match this run's inputs; if it is a stale package an earlier prepare-build synthesized, rerun prepare-build with --force.`);
+      throw new Error(`Design Source Package at ${path} appeared while prepare-build was publishing and does not match this run's inputs. Rerun prepare-build to judge the current package.`);
     }
     ({ value, rawBytes, origin } = winner);
     mode = "reused";
@@ -814,7 +851,7 @@ function prepareDesignSourcePackage({
     }
   };
 
-  // --force over this producer's own stale package. The replacement is
+  // Replace this producer's own stale package. The replacement is
   // already staged. The stale bytes are claimed by moving them aside and
   // re-hashed there, so an edit that landed after they were judged stale is
   // caught instead of discarded; the replacement then goes out through the
@@ -864,7 +901,7 @@ function prepareDesignSourcePackage({
   };
 
   const existing = existsSync(path) ? readExisting() : null;
-  // The stale package a --force run replaces is provably the producer's own;
+  // The stale package this run replaces is provably the producer's own;
   // its hash stays in the pending record until the replacement is recorded,
   // so a failed or interrupted replacement that leaves it in place (put back,
   // or never moved) can still be regenerated.
@@ -884,7 +921,7 @@ function prepareDesignSourcePackage({
     if (existing?.stale && mode === "emitted") {
       mode = "regenerated";
       console.warn(
-        `[campaigns-os prepare-build] --force: regenerated the stale Design Source Package at ${path} that an earlier prepare-build synthesized.`,
+        `[campaigns-os prepare-build] regenerated the stale Design Source Package at ${path} from the current inputs; an earlier prepare-build synthesized it and nothing had changed it since.`,
       );
     }
   }
@@ -981,7 +1018,7 @@ export async function withDesignSourcePublication({ targetRepo, runtimeDir = res
       // `plannedPacket`: the part of the packet this run would write that
       // carries the settings INTAKE_PACKET_SETTINGS names, checked against
       // the packet on disk.
-      package({ plannedPacket = null, ...inputs }) {
+      package({ plannedPacket = null, localSpecId = null, ...inputs }) {
         enter(0, { once: true });
         plannedPacketSettings = plannedPacket;
         checkOperatorState();
@@ -994,10 +1031,15 @@ export async function withDesignSourcePublication({ targetRepo, runtimeDir = res
           [...prepareBuildOutputPaths, ...prepareBuildThemeOutputPaths],
           prepareBuildCollisionPaths,
         );
+        // The package records a saved Map but not a local spec, so only the
+        // report shows one local campaign replacing another. A report that
+        // names no campaign leaves that to the package's own check.
+        const recorded = readReplacedReport(reportPath)?.identity;
         designSourcePackage = prepareDesignSourcePackage({
           ...inputs,
           path: designSourcePackagePath,
           priorProvenance: readPriorDesignSourceProvenance(reportPath, designSourcePackagePath),
+          sameCampaign: !resolveCampaignIdentity(recorded) || campaignIdentitiesMatch(recorded, { map_id: inputs.mapId, local_spec_id: localSpecId }),
           force,
         });
         completed = 1;
