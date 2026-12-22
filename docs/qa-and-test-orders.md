@@ -722,7 +722,8 @@ has either the SDK's `[data-next-address="shipping"]` block or an address
 input bound one by one (`[data-next-checkout-field="address1"]`, or its SDK
 0.5 spellings). It checks that one exists, not that it is visible, because a
 progressive-reveal checkout hides its address inputs until a country is
-chosen. Name and phone row markers do not satisfy it. When
+chosen. Name and phone row markers do not satisfy it. On any checkout that is
+not design-copied (below), when
 family shell is all that is missing, the row is `warn` if the checkout also
 passes three behaviour checks: a `<form data-next-checkout="form">` exists;
 `email`, `fname`, `lname`, `country`, `address1`, `city`, `province` and
@@ -742,6 +743,17 @@ list, `[data-next-bundle-slots-for]`) and any class the
 list does not name, such as a hosted payment field class. `evidence.behaviour` records
 the three checks and each `evidence.checks[]` entry carries `kind`
 (`family_shell` or `sdk_wiring`).
+On a design-copied checkout, one whose markup came from the campaign's own
+design, missing family shell is information only. The row is `pass` with
+severity `info` when the three behaviour checks and the SDK selectors pass, and
+`actual` lists the shell the page does not have. A failed behaviour check or a
+missing SDK selector is still `fail`, and `actual` names that first. QA reads a
+checkout as design-copied when the build recorded
+`commerce_shell_adoption=sdk_surfaces_preserved`
+(`record build --adapter-decision`) and the packet maps the page to a source
+file (`source_html.pages[].path`, no `skip_reason`). The mapping is not enough
+alone, because a starter's own pages can be mapped the same way: until the
+decision is recorded, the starter rules above apply.
 The upsell and checkout bundle price checks count the SDK's
 `[data-next-bundle-display*='price' i]` alongside the contract's price rows; a
 hidden, zero-size or empty bundle-display node does not count. The SDK fills

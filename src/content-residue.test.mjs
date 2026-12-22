@@ -12,7 +12,26 @@ import {
   evaluateProofAssets,
   attestationBlockers,
   briefUrgencyVerified,
+  designCopiedPageIds,
 } from "./content-residue.mjs";
+
+test("a page is design-copied only when the build recorded it and the packet maps a source file (F-252)", () => {
+  const packet = { source_html: { pages: [
+    { page_id: "checkout", path: "checkout.html" },
+    { page_id: "stock", skip_reason: "Template stock." },
+    { page_id: "stock-with-path", path: "stock.html", skip_reason: "Template stock." },
+    { page_id: "added", origin: "repo" },
+  ] } };
+  const recorded = (value) => ({ adapter_decisions: { commerce_shell_adoption: value } });
+  assert.deepEqual(designCopiedPageIds(packet, recorded("sdk_surfaces_preserved")), ["checkout"]);
+  // A starter's own pages are mapped by path too, and an unrecorded build
+  // keeps the seeded not_required: neither says the design was copied.
+  for (const value of ["not_required", "template_clone_first_required", "template_clone_first_verified", "custom_html_experimental", undefined]) {
+    assert.deepEqual(designCopiedPageIds(packet, recorded(value)), [], String(value));
+  }
+  assert.deepEqual(designCopiedPageIds(packet, null), []);
+  assert.deepEqual(designCopiedPageIds(null, recorded("sdk_surfaces_preserved")), []);
+});
 
 test("needs-merchant-input marker is a hard finding", () => {
   const { hard } = scanRenderedHtml("<p>⚠ NEEDS MERCHANT INPUT: author_name ⚠</p>");

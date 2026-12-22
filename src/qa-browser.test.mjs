@@ -1074,6 +1074,41 @@ test("commerce structure assertion warns for missing family shell only when the 
   assert.equal(broken.severity, "warn");
 });
 
+test("a missing family shell is information only on a design-copied checkout (F-252)", () => {
+  const { commerceStructureAssertionFromEvidence } = __qaBrowserTestHooks;
+  const page = { page_id: "checkout", page_type: "checkout" };
+  const evidence = { template_family: "olympus", contract_status: "loaded", checks: DESIGN_OWNED_SHELL_MISSES, behaviour: { status: "pass" } };
+  const row = (overrides = {}) => commerceStructureAssertionFromEvidence(page, { ...evidence, ...overrides }, { designCopied: true });
+  const information = /; information only on a design-copied checkout: no Olympus checkout wrapper, left checkout column, shipping field row component$/;
+
+  const works = row();
+  assert.deepEqual([works.status, works.severity], ["pass", "info"]);
+  assert.match(works.actual, information);
+  assert.deepEqual(works.evidence.checks.map((check) => check.kind), ["family_shell", "family_shell", "family_shell", "sdk_wiring", "sdk_wiring"]);
+
+  // Everything else still decides the row, and the row names it.
+  const submitMiss = { name: "checkout payment submit", status: "fail", selectors: ["[os-checkout-payment]"], count: 0, visible_count: 0 };
+  const fieldsPass = { required: ["email"], missing: [], status: "pass" };
+  const totalPass = { count: 1, visible_count: 1, status: "pass" };
+  for (const [overrides, reason] of [
+    [{ checks: [...DESIGN_OWNED_SHELL_MISSES, submitMiss] }, /^missing SDK selector\(s\) checkout payment submit; /],
+    [{ behaviour: { status: "fail", checkout_form: { count: 0, status: "fail" }, fields_bound: { missing: ["email"], status: "fail" }, total_visible: totalPass } }, /^no checkout form; /],
+    [{ behaviour: { status: "fail", checkout_form: { count: 1, status: "pass" }, fields_bound: { missing: ["city", "postal"], status: "fail" }, total_visible: totalPass } }, /^unbound required field\(s\) city, postal; /],
+    [{ behaviour: { status: "fail", checkout_form: { count: 1, status: "pass" }, fields_bound: fieldsPass, total_visible: { count: 1, visible_count: 0, status: "fail" } } }, /^no visible total; /],
+    [{ behaviour: { status: "fail", error: "Execution context was destroyed" } }, /^checkout behaviour not read \(Execution context was destroyed\); /],
+    [{ behaviour: undefined }, /^checkout behaviour not read; /],
+  ]) {
+    const broken = row(overrides);
+    assert.deepEqual([broken.status, broken.severity], ["fail", "warn"], String(reason));
+    assert.match(broken.actual, reason);
+    assert.match(broken.actual, information);
+  }
+
+  // A page that carries the whole shell is judged as a starter page is.
+  const wholeShell = DESIGN_OWNED_SHELL_MISSES.map((check) => ({ ...check, status: "pass", count: 1, visible_count: 1 }));
+  assert.deepEqual(row({ checks: wholeShell }), commerceStructureAssertionFromEvidence(page, { ...evidence, checks: wholeShell }));
+});
+
 test("only the catalog's family shell selectors are relaxable; SDK wiring selectors never are", () => {
   const { commerceStructureAssertionFromEvidence } = __qaBrowserTestHooks;
   // One failing rule on a checkout whose behaviour probe passed: the row warns
