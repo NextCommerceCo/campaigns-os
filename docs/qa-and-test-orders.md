@@ -2073,8 +2073,8 @@ is never considered. Markup does not say whether a form's only plain button is
 meant to pay, so the step's detail names the one that was clicked. The
 lookup comes before the creation reservation: a checkout with no visible pay
 button, or with several plain ones and none marked, fails by name as
-`not_created` and is never reported as submitted. Adding `type="submit"` to
-the pay button settles either.
+`not_created` and is never reported as submitted. Adding `type="submit"` to a
+visible pay button settles either.
 
 ### Package/bundle card selection and coupons
 
