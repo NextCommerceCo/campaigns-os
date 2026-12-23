@@ -231,6 +231,21 @@ test("a post-click order read-back without the upsell line is a definitive failu
   assert.match(failures.join("; "), /no new upsell line appeared after accept/);
 });
 
+test("a read-back of another order is no evidence about this one, for or against the upsell", { timeout: 15000 }, async () => {
+  for (const lines of [[BASE_LINE, UPSELL_LINE], [BASE_LINE]]) {
+    const fixture = acceptFixture();
+    const before = await checkoutEvidence(fixture);
+    fixture.respondMutation(undefined);
+    fixture.respond(fixture.detailUrl.replace(/[^/]+\/?$/, "another-order/"), 200, { ...fixture.orderBody(lines), ref_id: "another-order" }, 200);
+
+    const { proof, lateUpsellEvidence, failures } = await judgeAccept({ ...fixture, ...before, lateWaitMs: 800 });
+
+    assert.equal(lateUpsellEvidence.source, "none");
+    assert.equal(proof.unverified, true);
+    assert.deepEqual(failures, []);
+  }
+});
+
 test("an order read-back requested before the mutation answered is not a definitive negative", { timeout: 15000 }, async () => {
   const fixture = acceptFixture();
   const before = await checkoutEvidence(fixture);

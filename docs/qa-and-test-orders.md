@@ -1930,7 +1930,8 @@ downgraded; and only one ref can be selected before the SDK navigates away.
 Every item a control adds counts, each at its own quantity. When the page it
 opens has a `forcePackageId`, only those packages count, because the SDK empties
 the cart for them. With several offers on the page, the control or selector that
-sells the package alone goes before one that sells it with others, and the card
+sells the package alone goes before one that sells it with others, and for a ref
+without a quantity one that sells a single unit goes first. The card
 is looked for only among those the clicked button takes to the checkout. The
 runner then **waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
@@ -2212,10 +2213,11 @@ compared, and is listed with the verdict's exceptions rather than passed.
 
 Two or more units picked before the checkout (on an entry page, on a checkout
 step or through a `forcePackageId` link) are matched at that quantity too,
-though the checkout has no card for them. Each picked item takes one order
-line. When the order charges money for a picked product on one more line, the
-pick is not used, unless that line is another package the checkout shows (one
-line for each); a free gift does not count. Without the pick, lines of one unit still match and
+though the checkout has no card for them. A `--select-package` ref without a
+quantity takes the picked one. Each picked item takes one order line. When the
+order charges money for a picked product on one more line, the row fails and
+names both quantities, unless that line is another package the checkout shows
+(one line for each); a free gift does not count. Without a pick, lines of one unit still match and
 any other quantity reads "displayed but never charged". The pick of a
 `data-next-defer` selector counts only when the clicked `addItem` button names
 that selector, or when a `data-qa-cart-entry` control ran the page's own script.

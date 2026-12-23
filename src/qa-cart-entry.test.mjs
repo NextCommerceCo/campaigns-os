@@ -173,7 +173,7 @@ test("primaryCtaDeclaredRoutes: checkout submit -> expected_next_url; upsell / d
   const urls = { expected_next_url: `${BASE}/next/`, expected_accept_url: `${BASE}/accept/`, expected_decline_url: `${BASE}/decline/` };
   const ACCEPT = '[data-next-upsell] [data-next-upsell-action="add"], [data-next-upsell] [data-next-upsell-action="accept"], [data-next-action="acceptUpsell"]';
   const DECLINE = '[data-next-upsell] [data-next-upsell-action="skip"], [data-next-upsell] [data-next-upsell-action="decline"], [data-next-action="skipUpsell"]';
-  const NOT_WALLET = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
+  const NOT_WALLET = ":not([data-next-express-checkout], [data-next-express-checkout] *, [data-next-express], [data-next-express] *)";
   const SUBMIT = ['button[type="submit"]', "button:not([type])", 'input[type="submit"]']
     .flatMap((control) => CHECKOUT_FORMS.split(", ").map((form) => `${form} ${control}${NOT_WALLET}`)).join(", ");
   assert.deepEqual(primaryCtaDeclaredRoutes({ page_type: "checkout", ...urls }), [{ selector: SUBMIT, url: `${BASE}/next/` }]);
@@ -609,11 +609,24 @@ test("--select-package takes the control or selector that sells the package alon
     [[takes([line("1", 2), line("9")]), kitCards], ask("1", 1), kitCards],
     [[kitButton, { ...single, visible: false }], ask("1"), kitButton],
     [[kitCards, { ...singleCards, visible: false }], ask("1"), kitCards],
+    // Without a quantity: the one that sells a single unit, if there is one.
+    [[twoPack, single], ask("1"), single],
+    [[twoPack, singleCards], ask("1"), singleCards],
+    [[twoPack, kitButton], ask("1"), twoPack],
   ]) {
     const { control, select_card: card } = chooseCartEntryControl(controls, wanted);
     assert.equal(control, expected);
     assert.equal(card, control.kind === "checkout_button" ? wanted[0] : undefined);
   }
+});
+
+test("--select-package is held to the packages a selector button's next page forces, and picks no card for them", () => {
+  const forced = { ...checkoutButton, ...line("1", 2), items: [line("1", 2)], bundle_package_ids: ["9"], bundle_items: [[line("9")]] };
+  const ask = (packageId, quantity) => chooseCartEntryControl([forced], [{ packageId, quantity, quantityExplicit: true }]);
+  assert.deepEqual(ask("1", 2), { control: forced, reason: null });
+  assert.match(ask("1", 3).reason, /--select-package 1:3: the entry-page control\(s\) for package 1 add quantity 2, not 3/);
+  assert.match(ask("9", 1).reason, /carries package 9 \(rendered: 1\)/);
+  assert.deepEqual(chooseCartEntryControl([forced]), { control: forced, reason: null });
 });
 
 test("the pre-submit guard trusts the SDK read first, the cart API second, and never guesses", () => {

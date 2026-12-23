@@ -472,6 +472,9 @@ for (const [name, markup, args, kind, ...lines] of [
   ["a plain link below one whose click the SDK stops for another action", `${PICKER}<a href="/x/checkout/" data-next-action="removeItem" data-next-package-id="9" onclick="event.preventDefault()">Remove</a>${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["an addItem button whose second item is asked for with --select-package", '<button data-next-action="addItem" data-next-items="9, 1x3" data-next-go="/x/checkout/">Buy the kit</button>', { "select-package": "1:3" }, "add_to_cart", ["Package 9", 1], ["Package 1", 3]],
   ["a forcePackageId link whose second package is asked for with --select-package", '<a href="/x/checkout/?forcePackageId=9:1,1:3">Buy the kit</a>', { "select-package": "1:3" }, "checkout_link", ["Package 9", 1], ["Package 1", 3]],
+  ["an addItem link whose href, which the SDK does not follow, forces another package", '<a data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-go="/x/checkout/" href="/x/checkout/?forcePackageId=9">Buy two</a>', { "select-package": "1:2" }, "add_to_cart", ["Package 1", 2]],
+  ["an addItem button with an older page's data-next-url left on it", '<button data-next-action="addItem" data-next-package-id="1" data-next-go="/x/checkout/" data-next-url="/x/checkout/?forcePackageId=9">Buy now</button>', { "select-package": "1:1" }, "add_to_cart", ["Package 1", 1]],
+  ["an addItem button that names a selector, when its next page forces the package --select-package asks for,", `<div data-next-selector="main" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${BUY_PICK.replace("/x/checkout/", "/x/checkout/?forcePackageId=1:2")}`, { "select-package": "1:2" }, "checkout_button", ["Package 1", 2]],
   ["an addItem button whose next page forces the package --select-package asks for", '<button data-next-action="addItem" data-next-package-id="9" data-next-go="/x/checkout/?forcePackageId=1:2">Buy now</button>', { "select-package": "1:2" }, "add_to_cart", ["Package 1", 2]],
 ]) {
   browserTest(`SDK 0.5 guide landing page: ${name} fills the cart, and the order carries the pick`, async () => {
@@ -494,6 +497,8 @@ for (const [name, markup, args, button, lines] of [
   ["a kit first, and the package asked for alone", offer("kit", "1, 2") + offer("single", "1x2", "1"), { "select-package": "1:1" }, "Buy single", [["Package 1", 1]]],
   ["a kit with two of it first, and the package asked for alone", offer("kit", "1x2, 2") + offer("single", "1x2", "1"), { "select-package": "1:1" }, "Buy single", [["Package 1", 1]]],
   ["the package asked for alone in both", offer("first", "1x2", "1") + offer("second", "1x3", "1"), { "select-package": "1:1" }, "Buy first", [["Package 1", 1]]],
+  ["a kit first, a single whose option starts at two, and two asked for", offer("kit", "1x2, 2") + offer("single", "1").replace('data-next-items', 'data-next-min-quantity="2" data-next-items'), { "select-package": "1:2" }, "Buy single", [["Package 1", 2]]],
+  ["a kit first, and older markup left in the options", (offer("kit", "1x2", "1, 2") + offer("single", "1x2", "1")).replace(/">([^<]*)<\/div>/g, '"><b data-next-package-id="1">$1</b></div>'), { "select-package": "1:1" }, "Buy single", [["Package 1", 1]]],
   ["the kit asked for by its own package", offer("single", "1") + offer("kit", "1, 2"), { "select-package": "2" }, "Buy kit", [["Package 1", 1], ["Package 2", 1]]],
   ["the same package at another quantity in the other, and nothing asked for", offer("first", "1x2", "1") + offer("second", "1x3", "1"), {}, "Buy first", [["Package 1", 2]]],
 ]) {
@@ -516,9 +521,11 @@ for (const [name, markup, args, message] of [
   ["a deferred selector with a plain link", `${DEFERRED_PICKER}${BUMP_IN_CART}${CONTINUE}`, {}, /no add-to-cart control/],
   ["an order bump with a plain link", `${BUMP_IN_CART}${CONTINUE}`, {}, /no add-to-cart control/],
   ["an addItem button that opens no page", ADD_ON, {}, /no add-to-cart control/],
+  ["an addItem link that names a selector and opens no page", `${DEFERRED_PICKER}<a data-next-action="addItem" data-next-selector-id="main" href="/x/checkout/">Buy now</a>`, {}, /no add-to-cart control/],
   ["an addItem button that names a selector the page does not have", `${DEFERRED_PICKER}${BUY_PICK.replace('"main"', '"mian"')}`, {}, /no add-to-cart control/],
   ["an addItem button that adds another quantity than --select-package asks for", '<button data-next-action="addItem" data-next-items="1x3" data-next-go="/x/checkout/">Buy 3</button>', { "select-package": "1:1" }, /add quantity 3, not 1/],
   ["an addItem button whose next page forces another package than --select-package asks for", '<button data-next-action="addItem" data-next-package-id="1" data-next-go="/x/checkout/?forcePackageId=9">Buy now</button>', { "select-package": "1" }, /carries package 1 \(rendered: 9\)/],
+  ["an addItem link whose href forces the package --select-package asks for", '<a data-next-action="addItem" data-next-package-id="1" data-next-go="/x/checkout/" href="/x/checkout/?forcePackageId=9">Buy now</a>', { "select-package": "9:1" }, /carries package 9 \(rendered: 1\)/],
   ["an addItem button that names a selector, when its next page forces another package than --select-package asks for,", `${DEFERRED_PICKER}${BUY_PICK.replace("/x/checkout/", "/x/checkout/?forcePackageId=9")}`, { "select-package": "1:1" }, /carries package 1 \(rendered: 9\)/],
 ]) {
   browserTest(`SDK 0.5 landing page: ${name} is no way into the checkout, and no order starts`, async () => {
@@ -858,7 +865,8 @@ browserTest("SDK 0.5 guide split checkout: each data-next-step form leads on, an
 browserTest("SDK 0.5 split checkout: a wallet button that says checkout is not pressed to get to the form", async () => {
   const wallet = (html) => guideStep(html).replace("<div data-next-express>", '<div data-next-express class="buttons">').replace(">PayPal</button>", ' style="width:100%">Checkout with PayPal</button>');
   const folded = (html) => wallet(html).replace(/<input data-next-checkout-field="email"[^>]*>/, "<details><summary>Email</summary>$&</details>");
-  for (const [information, ...expected] of [[folded, 0, "fail", "not_created"], [wallet, 1, "pass", undefined]]) {
+  const ownButton = (html) => folded(html).replace(/ data-next-express-checkout="[^"]*"/g, "");
+  for (const [information, ...expected] of [[folded, 0, "fail", "not_created"], [ownButton, 0, "fail", "not_created"], [wallet, 1, "pass", undefined]]) {
     const { result, server } = await runMultiStep("three-step-checkout", threeStepTopologies, {}, { ...guideSteps, information });
     const { status, actual, evidence } = result.assertions.find((entry) => entry.id === "browser-test-order:checkout");
     assert.deepEqual([server.orders.length, status, evidence.order_creation?.classification], expected, actual);

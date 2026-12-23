@@ -85,9 +85,10 @@
 
   // SDK 0.5 selectors, and the addItem buttons that go with them.
   function optionLines(option) {
+    var times = Math.max(Number(option.getAttribute("data-next-quantity")) || 1, Number(option.getAttribute("data-next-min-quantity")) || 1);
     return option.getAttribute("data-next-items").split(",").map(function (part) {
       var line = part.trim().split("x");
-      return { packageId: line[0].trim(), quantity: Number(line[1]) || 1 };
+      return { packageId: line[0].trim(), quantity: (Number(line[1]) || 1) * times };
     });
   }
   function pick(selector, picked) {

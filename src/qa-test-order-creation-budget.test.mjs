@@ -12,6 +12,7 @@ const {
   summarizeOrderCreateActivity,
   confirmedOrderCreates,
   testOrderAssertion,
+  sanitizedEvents,
   REQUEST_IDENTITY,
 } = __qaBrowserTestHooks;
 
@@ -390,7 +391,8 @@ function submittedAttempt(error, { requests = 1, statuses = [], readStatuses = [
       verification: { verified: false, error },
       evidence: { steps: SUBMITTED_STEPS },
     },
-    events,
+    // As the runner hands it on: cut down, without the requests behind it.
+    events: sanitizedEvents(events),
   };
 }
 

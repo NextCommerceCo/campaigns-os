@@ -1434,7 +1434,7 @@ function primaryCtaRoutelessForms(page) {
 }
 
 // Leaves express-wallet buttons out of a selector: a press on one places an order.
-const NOT_WALLET = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
+const NOT_WALLET = ":not([data-next-express-checkout], [data-next-express-checkout] *, [data-next-express], [data-next-express] *)";
 
 // The SDK controls on this page that go to a route the page declares rather
 // than one they carry, each with that route: on a checkout, the checkout
@@ -5827,7 +5827,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
           min: inSelector ? card.getAttribute("data-next-min-quantity") : null,
           max: inSelector ? card.getAttribute("data-next-max-quantity") : null,
         };
-        if (!bundleId && !packageId) {
+        if (inSelector || (!bundleId && !packageId)) {
           const optionAttr = `[data-next-option="${esc(optionId)}"]`;
           const itemsAttr = rawItems ? `[data-next-items="${esc(rawItems)}"]` : "";
           let quantityAttr = "";
@@ -7278,8 +7278,8 @@ function selectedBundleDeclarations(display) {
 // checkout, for the lines of an order that carries them. A card counts only
 // when every item it declares is charged at its quantity; otherwise, or when
 // two cards declare a package at different quantities, the order is judged
-// without it. Each item takes one line, a paid one first, and no card counts
-// when another line costs money for a picked product, unless that line is one
+// without it. Each item takes one line, a paid one first. Another line that
+// costs money for a picked product is a quantity mismatch, unless it is one
 // more package the checkout itself shows (`shown`, at its quantity).
 function chargedCardQuantities(cards, lines, events, shown) {
   const packages = latestEventPackages(events) || [];
@@ -7300,17 +7300,25 @@ function chargedCardQuantities(cards, lines, events, shown) {
   const left = paidLinesFirst(lines);
   for (const [ref, quantity] of items) {
     const index = lineIndex(left, ref, quantity);
-    if (index < 0) return [];
+    if (index < 0) return { quantities: [], mismatches: [] };
     left.splice(index, 1);
   }
   const explained = new Set(items.keys());
-  const chargedMore = left.some((line) => {
-    if (!lineCostsMoney(line) || ![...items.keys()].some((ref) => packageIdentityMatchesLine(packageOf(ref), line))) return false;
+  const chargedAgain = new Map();
+  for (const line of left.filter(lineCostsMoney)) {
+    const ref = [...items.keys()].find((key) => packageIdentityMatchesLine(packageOf(key), line));
+    if (!ref) continue;
     const other = shown.find((item) => !explained.has(item.packageId) && lineIndex([line], item.packageId, item.quantity) >= 0);
     if (other) explained.add(other.packageId);
-    return !other;
-  });
-  return chargedMore ? [] : [...items].map(([packageId, quantity]) => ({ packageId, quantity }));
+    else chargedAgain.set(ref, (chargedAgain.get(ref) || 0) + Number(line.quantity));
+  }
+  return {
+    quantities: [...items].map(([packageId, quantity]) => ({ packageId, quantity })),
+    mismatches: [...chargedAgain].map(([ref, units]) => {
+      const unitQuantity = Number(packageOf(ref).qty ?? packageOf(ref).quantity);
+      return packageQuantityMismatch(ref, unitQuantity, items.get(ref), unitQuantity * items.get(ref) + units);
+    }).filter(Boolean),
+  };
 }
 
 const lineCostsMoney = (line) => Number(line.price) > 0;
@@ -7352,15 +7360,19 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   const nonUpsellLines = (lines || []).filter((line) => !line?.is_upsell);
   // A two-unit bundle card puts its package in the cart at quantity two, so a
   // line resolves at the quantity the selected card declares; --select-package
-  // still wins for the packages it names. Several units entered before the
-  // checkout resolve the same way, for a package the checkout displays.
+  // still wins for the packages it names, except that a ref without a quantity
+  // takes the one picked before the checkout. Several units entered there
+  // resolve the same way, for a package the checkout displays.
   const declarations = selectedBundleDeclarations(display);
-  const strictRefs = new Set((selected_packages || []).map((item) => String(item.packageId)));
+  const pickedRefs = new Set((entered_cards || []).flatMap((card) => (card?.items || []).map((item) => String(item.package_id))));
+  const strictPackages = (selected_packages || []).filter((item) => item.quantityExplicit !== false || !pickedRefs.has(String(item.packageId)));
+  const strictRefs = new Set(strictPackages.map((item) => String(item.packageId)));
   const shown = [...resolved.displayed_package_ids.map((packageId) => ({ packageId, quantity: 1 })), ...declarations.quantities];
+  const entered = chargedCardQuantities(entered_cards, nonUpsellLines, events, shown);
   const resolutionPackages = [
-    ...(selected_packages || []),
+    ...strictPackages,
     ...declarations.quantities.filter((item) => !strictRefs.has(item.packageId)),
-    ...chargedCardQuantities(entered_cards, nonUpsellLines, events, shown).filter((item) => item.quantity > 1
+    ...entered.quantities.filter((item) => item.quantity > 1
       && resolved.displayed_package_ids.includes(item.packageId)
       && !strictRefs.has(item.packageId) && !declarations.refs.has(item.packageId)),
   ];
@@ -7371,8 +7383,9 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   // other ref, such as an order bump, must still reach the order. A card
   // chosen on an entry page is not on the checkout display, so its items come
   // from where it was chosen.
+  const askedRefs = (selected_packages || []).map((item) => String(item.packageId));
   const enteredRefs = (selected_cards || []).flatMap((card) => (card?.items || []).map((item) => String(item?.package_id ?? "")));
-  const selectionRefs = strictRefs.size ? new Set([...strictRefs, ...declarations.refs, ...enteredRefs].filter(Boolean)) : new Set();
+  const selectionRefs = askedRefs.length ? new Set([...askedRefs, ...declarations.refs, ...enteredRefs].filter(Boolean)) : new Set();
   const requestedCart = (requested_cart || [])
     .filter((item) => item?.quantityExplicit && !selectionRefs.has(String(item.packageId)));
   const requestedCartByRef = new Map(requestedCart.map((item) => [String(item.packageId), Number(item.quantity || 1)]));
@@ -7389,7 +7402,8 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   const extra = [];
   const unresolved = [];
   const matchedQuantities = [];
-  const quantityMismatches = [];
+  const quantityMismatches = [...entered.mismatches];
+  const chargedAgain = new Set(entered.mismatches.map((entry) => entry.package_ref_id));
   // A checkout order bump persists with is_upsell: true (the platform's
   // reporting tag, intended on a bump), yet the checkout displays it. Such a
   // line charges the bump whether the summary shows its row, only its active
@@ -7428,9 +7442,9 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
       // cannot prove a stray charge, so it is reported, never counted as one.
       unresolved.push({ title: line.title, quantity: line.quantity });
       unresolvedLines.push(line);
-      const mismatch = requestedPackageQuantityMismatch(events, line, [...selected_packages, ...requestedCart]);
+      const mismatch = requestedPackageQuantityMismatch(events, line, [...strictPackages, ...requestedCart]);
       if (mismatch) {
-        quantityMismatches.push(mismatch);
+        if (!chargedAgain.has(mismatch.package_ref_id)) quantityMismatches.push(mismatch);
         answeredCartRefs.add(mismatch.package_ref_id);
       }
       continue;
@@ -7698,6 +7712,11 @@ function orderCurrencyAssertion(page, planIdentifier, order, args) {
   });
 }
 
+// The method of a logged request, or of the request a logged response answers.
+function requestMethod(entry) {
+  return entry.method || entry[REQUEST_IDENTITY]?.method?.() || null;
+}
+
 // --- What a failed attempt did to the store ----------------------------------
 //
 // This replaces the old `shouldRetryTestOrder` boolean, which asked only whether
@@ -7728,7 +7747,7 @@ function summarizeOrderCreateActivity(events) {
   const responses = Array.isArray(events?.responses) ? events.responses : [];
   const requests = Array.isArray(events?.requests) ? events.requests : [];
   const failed = Array.isArray(events?.failed) ? events.failed : [];
-  const isPost = (entry) => String(entry.method || entry[REQUEST_IDENTITY]?.method() || "POST").toUpperCase() === "POST";
+  const isPost = (entry) => (requestMethod(entry) || "POST").toUpperCase() === "POST";
   const createResponses = responses.filter(isCreate);
   const accepted = createResponses.filter((response) => response.status >= 200 && response.status < 300);
   // The ref id an accepted create announced, even when the attempt failed
@@ -8594,6 +8613,7 @@ function sanitizedEvents(events) {
     requests: events.requests.slice(-20).map((request) => ({ ...request, url: redactUrlQuery(request.url) })),
     responses: events.responses.slice(-20).map((response) => ({
       status: response.status,
+      ...(requestMethod(response) ? { method: requestMethod(response) } : {}),
       url: redactUrlQuery(response.url),
       body: summarizeResponseBody(response.body, { status: response.status }),
     })),
@@ -8651,7 +8671,7 @@ async function clickVisibleControlByText(page, pattern, { within = null } = {}) 
   const root = within ? page.locator(within) : page;
   // Never a wallet button, nor the box around one: a press lands in its middle.
   const controls = root.locator(["button", "a", '[role="button"]', 'input[type="submit"]', 'input[type="button"]', 'div[class*="button"]', 'div[class*="btn"]']
-    .map((control) => `${control}:visible${NOT_WALLET}:not(:has([data-next-express-checkout]))`).join(", "));
+    .map((control) => `${control}:visible${NOT_WALLET}:not(:has([data-next-express-checkout], [data-next-express]))`).join(", "));
   const count = await controls.count();
   for (let index = 0; index < count; index += 1) {
     const control = controls.nth(index);
@@ -9637,7 +9657,13 @@ function upsellBodyUnavailable(upsell) {
 // "order_read_back_missing_line", and the step fails instead of going to
 // manual review. A read-back requested before that, or with no known start
 // time, never counts as a negative.
-async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, mutationRespondedAt = null, initialLineItems, expectedItems, offerLines = [], timeoutMs, intervalMs = 250 }) {
+//
+// A read-back of another order than the one the mutation's URL names is no
+// evidence at all.
+async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, mutationUrl = null, mutationRespondedAt = null, initialLineItems, expectedItems, offerLines = [], timeoutMs, intervalMs = 250 }) {
+  const orderIn = (url) => /\/api\/v1\/orders\/([^/?#]+)/i.exec(String(url || ""))?.[1] || null;
+  const isReadBack = (response) => ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)
+    && (!orderIn(mutationUrl) || orderIn(response.url) === orderIn(mutationUrl));
   const started = Date.now();
   const deadline = started + Math.max(0, Number(timeoutMs) || 0);
   const latestMissingLineReadBack = () => {
@@ -9646,7 +9672,7 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
       const response = fresh[index];
       if (!response.body || typeof response.body !== "object" || Array.isArray(response.body)) continue;
       if (!(response.status >= 200 && response.status < 300)) continue;
-      if (!ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)) continue;
+      if (!isReadBack(response)) continue;
       if (!(Number.isFinite(mutationRespondedAt) && Number.isFinite(response.request_started_at) && response.request_started_at >= mutationRespondedAt)) continue;
       const lines = extractReceiptLines(response.body);
       if (!Array.isArray(lines) || lines.length === 0) continue;
@@ -9668,7 +9694,7 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
       const response = fresh[index];
       if (!response.body || typeof response.body !== "object" || Array.isArray(response.body)) continue;
       if (!(response.status >= 200 && response.status < 300)) continue;
-      if (!ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)) continue;
+      if (!isReadBack(response)) continue;
       // Whether it carries more than the offer is for the proof to judge.
       const proof = acceptedUpsellProof(extractReceiptLines(response.body), initialLineItems, expectedItems, events, offerLines, { allowOtherLines: true });
       if (proof.ok) return { source: "order_read_back", body: response.body };
@@ -9716,6 +9742,7 @@ async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPa
     lateUpsellEvidence = await waitForLateUpsellEvidence(events, {
       responseIndexBefore,
       mutationRequest: upsell[REQUEST_IDENTITY] || null,
+      mutationUrl: upsell.api_response_url,
       mutationRespondedAt: upsell.mutation_responded_at,
       initialLineItems,
       expectedItems: upsell.expected_items,

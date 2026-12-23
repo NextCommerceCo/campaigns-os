@@ -376,7 +376,8 @@ export function cartEntryControlsScript() {
     // can replay it with nth() instead of rebuilding a selector from the
     // attribute value.
     const actions = Array.from(document.querySelectorAll(selector)).map((element, index) => {
-      const nextUrl = clean(element.getAttribute("data-next-url") || element.getAttribute("data-next-go")) || null;
+      const isAddItem = element.getAttribute("data-next-action") === "addItem";
+      const nextUrl = clean(element.getAttribute(isAddItem ? "data-next-go" : "data-next-url")) || null;
       const forced = forcedItems(nextUrl);
       const items = forced.length ? forced : readItems(element);
       const [line] = items;
@@ -395,6 +396,8 @@ export function cartEntryControlsScript() {
     });
     const links = checkout
       ? Array.from(document.querySelectorAll("a[href]")).flatMap((element, index) => {
+        // The SDK adds an item instead of following such a link.
+        if (["add-to-cart", "addItem"].includes(element.getAttribute("data-next-action"))) return [];
         const href = element.getAttribute("href");
         const items = canonical(href) === checkout ? forcedItems(href) : [];
         if (!items.length) return [];
@@ -419,10 +422,13 @@ export function cartEntryControlsScript() {
       const nested = Array.from(card.querySelectorAll("[data-next-package-id]")).map((node) => clean(node.getAttribute("data-next-package-id")));
       return [own, ...nested, ...readItems(card).map((line) => line.package_id)].filter(Boolean);
     }))];
-    // What a card sells: its items, each as often as its data-next-quantity says.
-    const cardItems = (card) => readItems(card).map((line) => (
-      { ...line, quantity: line.quantity * readQuantity(card.getAttribute("data-next-quantity")) }
-    ));
+    // What a card sells: its items, each as often as its data-next-quantity
+    // says, within its data-next-min-quantity and data-next-max-quantity.
+    const cardItems = (card) => {
+      const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
+      const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
+      return readItems(card).map((line) => ({ ...line, quantity: line.quantity * units }));
+    };
     // The cards whose pick a button takes to the checkout: for an addItem, the
     // options of the selector it names; for anything else, the cards whose pick
     // is already in the cart, which a data-next-defer selector's is not.
@@ -441,6 +447,7 @@ export function cartEntryControlsScript() {
         if (!taken.length) return [];
         const nextUrl = element.getAttribute(isAction ? "data-next-go" : "href");
         const forced = forcedItems(nextUrl);
+        if (action === "addItem" && !nextUrl) return [];
         if (!isAction && (!checkout || canonical(nextUrl) !== checkout || forced.length)) return [];
         return [{
           kind: "checkout_button",
@@ -448,10 +455,12 @@ export function cartEntryControlsScript() {
           visible: isVisible(element),
           text: label(element),
           package_id: forced[0]?.package_id || null,
+          quantity: forced[0]?.quantity || 1,
+          // What its next page forces is what it sells, whatever card is picked.
+          ...(forced.length ? { items: forced } : {}),
           selector_id: selectorId,
-          bundle_package_ids: forced.length ? forced.map((line) => line.package_id) : packageIdsOf(taken),
-          bundle_items: forced.length ? [forced] : taken.map(cardItems),
-          quantity: 1,
+          bundle_package_ids: packageIdsOf(taken),
+          bundle_items: taken.map(cardItems),
           next_url: nextUrl,
           tag: element.tagName.toLowerCase(),
           ...(elsewhere(element) ? { elsewhere: true } : {}),
@@ -528,25 +537,28 @@ function chooseUnmarkedControl(controls = [], requested = []) {
   }
   const { packageId, quantity = 1, quantityExplicit } = wanted[0];
   // What a control sells: the lines it adds, or for a select page's checkout
-  // button, which carries no package of its own, those of each card it takes.
+  // button, unless its next page forces packages, those of each card it takes.
+  const cardButtons = buttons.filter((control) => !control.items);
+  const takesCard = (control) => cardButtons.includes(control);
   const linesOf = (control) => control.items || [control];
-  const soldBy = (control) => (control.kind === "checkout_button" ? control.bundle_items || [] : [linesOf(control)]);
+  const soldBy = (control) => (takesCard(control) ? control.bundle_items || [] : [linesOf(control)]);
   const isAsked = (line) => String(line.package_id) === String(packageId);
+  const isExact = (line) => isAsked(line) && Number(line.quantity ?? 1) === Number(quantity);
   // An explicit quantity is a claim about what the click adds, so it is never
-  // downgraded. A bare ref takes whatever a control adds, but only a card of
-  // one, as selectPackageCard does.
-  const fits = (control) => (line) => isAsked(line)
-    && (Number(line.quantity ?? 1) === Number(quantity) || (control.kind !== "checkout_button" && !quantityExplicit));
+  // downgraded. A bare ref is one unit where one is sold, else whatever a
+  // control adds, but only a card of one, as selectPackageCard does.
+  const fits = (control) => (line) => isExact(line) || (isAsked(line) && !takesCard(control) && !quantityExplicit);
   const selling = [...carriers, ...buttons].filter((control) => soldBy(control).some((lines) => lines.some(fits(control))));
-  const alone = selling.filter((control) => soldBy(control).some((lines) => lines.length === 1 && lines.every(fits(control))));
+  const aloneAs = (match) => selling.filter((control) => soldBy(control).some((lines) => lines.length === 1 && match(control)(lines[0])));
+  const ranked = [aloneAs(() => isExact), aloneAs(fits), selling];
   // Older cards state no items here, and others sell another quantity:
   // selectPackageCard takes or refuses those by name.
-  const withCard = buttons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(packageId)));
+  const withCard = cardButtons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(packageId)));
   const visible = (pool) => pool.find((control) => control.visible);
-  const control = visible(alone) || visible(selling) || alone[0] || selling[0] || visible(withCard) || withCard[0];
-  if (control) return { control, ...(control.kind === "checkout_button" ? { select_card: wanted[0] } : {}), reason: null };
+  const control = ranked.map(visible).find(Boolean) || ranked.flat()[0] || visible(withCard) || withCard[0];
+  if (control) return { control, ...(takesCard(control) ? { select_card: wanted[0] } : {}), reason: null };
 
-  const carried = carriers.flatMap(linesOf).filter(isAsked);
+  const carried = list.filter((entry) => !takesCard(entry)).flatMap(linesOf).filter(isAsked);
   if (carried.length) {
     return {
       control: null,
@@ -555,9 +567,9 @@ function chooseUnmarkedControl(controls = [], requested = []) {
   }
   return {
     control: null,
-    reason: buttons.length
-      ? `--select-package ${packageId}: no bundle card on the entry page carries package ${packageId} (rendered: ${[...new Set(buttons.flatMap((entry) => entry.bundle_package_ids || []))].join(", ") || "(none)"})`
-      : `--select-package ${packageId}: no cart-entry control on the entry page carries package ${packageId} (rendered: ${carriers.flatMap(linesOf).map((line) => line.package_id || "(none)").join(", ")})`,
+    reason: cardButtons.length
+      ? `--select-package ${packageId}: no bundle card on the entry page carries package ${packageId} (rendered: ${[...new Set(cardButtons.flatMap((entry) => entry.bundle_package_ids || []))].join(", ") || "(none)"})`
+      : `--select-package ${packageId}: no cart-entry control on the entry page carries package ${packageId} (rendered: ${list.flatMap(linesOf).map((line) => line.package_id || "(none)").join(", ")})`,
   };
 }
 

@@ -688,14 +688,26 @@ const bottles = (...quantities) => quantities.map((quantity) => ({ title: "Packa
 
 test("a picked item that the order charges a second time is a blocker", () => {
   const packages = [{ ref_id: 1, qty: 1, product_sku: "DEMO-BOTTLE", product_id: 201 }];
-  for (const charged of [[2, 2], [2, 3]]) {
-    const order = enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 2 }, lines: bottles(...charged), packages });
-    assert.equal(order.ok, false, `charged ${charged}`);
-    assert.deepEqual(order.missing, ["1"]);
+  for (const charged of [[2, 2], [2, 3], [2, 1], [1, 2]]) {
+    for (const selected_packages of [[], [{ packageId: "1", quantity: 2, quantityExplicit: true }]]) {
+      const order = enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 2 }, lines: bottles(...charged), packages, selected_packages });
+      assert.equal(order.ok, false, `charged ${charged}`);
+      assert.deepEqual(order.quantity_mismatches?.map((entry) => entry.reason), [
+        `package 1 requested 2 unit(s) (1 per package × 2) but persisted ${charged[0] + charged[1]}`,
+      ]);
+    }
   }
   // A package the checkout shows explains one line, not two.
   const twice = enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 3, 2) });
   assert.equal(twice.ok, false, JSON.stringify(twice));
+});
+
+test("--select-package without a quantity takes the quantity that was picked", () => {
+  const selected_packages = [{ packageId: "1", quantity: 1, quantityExplicit: false }];
+  const order = enteredOrder({ picked: [{ 1: 3 }], charged: { 1: 3 }, selected_packages });
+  assert.equal(order.ok, true, JSON.stringify(order));
+  assert.equal(enteredOrder({ picked: [{ 1: 3 }], charged: { 1: 2 }, selected_packages }).ok, false);
+  assert.equal(enteredOrder({ picked: [{ 1: 3 }], charged: { 1: 3 }, selected_packages: [{ ...selected_packages[0], quantityExplicit: true }] }).ok, false);
 });
 
 test("lines that add up to what was picked, and lines nobody has to pick, are no second charge", () => {
