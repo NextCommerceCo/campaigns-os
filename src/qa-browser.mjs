@@ -5124,14 +5124,15 @@ async function selectedBundleCardPackage(page, selectorId = null) {
 
 // What leaving the entry page puts in the cart, as cards: the packages a
 // forcePackageId link names, those an add-to-cart control adds, or the
-// card(s) selected on the page.
+// card(s) selected on the page. A button takes the pick of a data-next-defer
+// selector only when it names the selector; a page's own script may take any.
 async function entryPageCards(page, control) {
   const forced = parseCart(forcedPackageIds(control.next_url));
   if (forced.length) return [{ items: forced.map(({ packageId, quantity }) => ({ package_id: packageId, quantity })) }];
   if (control.kind === "add_to_cart" && control.package_id) {
     return [{ items: control.items || [{ package_id: control.package_id, quantity: control.quantity }] }];
   }
-  return selectedPageCards(page);
+  return selectedPageCards(page, (option) => control.kind === "script_cart" || option.selector_id === control.selector_id);
 }
 
 function forcedPackageIds(href) {
@@ -5142,8 +5143,11 @@ function forcedPackageIds(href) {
   }
 }
 
-async function selectedPageCards(page) {
-  return (await checkoutDisplayEvidence(page)).selected_bundle_items || [];
+// The selected card(s) whose pick the cart carries on from this page. A
+// data-next-defer selector only remembers its pick until something adds it.
+async function selectedPageCards(page, addedDeferred = () => false) {
+  const inCart = (option) => !option.deferred || addedDeferred(option);
+  return (await checkoutDisplayEvidence(page, { counts: inCart })).selected_bundle_items || [];
 }
 
 // One checkout_step rung: the page must be on this step, its form's submit is
@@ -6964,7 +6968,8 @@ function checkoutTotalSelectors() {
   return [...CHECKOUT_TOTAL_SELECTORS];
 }
 
-async function checkoutDisplayEvidence(browserPage) {
+// `counts` says which selected SDK 0.5 options belong in it.
+async function checkoutDisplayEvidence(browserPage, { counts = () => true } = {}) {
   const display = await browserPage.evaluate(async (totalSelectors) => {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
     const ID_ATTRIBUTES = ["data-package-id", "data-next-package-id", "data-next-bundle-id"];
@@ -7095,6 +7100,8 @@ async function checkoutDisplayEvidence(browserPage) {
       .flatMap((card) => declaredItems(card)?.map((item) => item.package_id) || [idOf(card)])
       .filter(Boolean);
     const optionData = (card) => ({
+      selector_id: card.closest("[data-next-selector]").getAttribute("data-next-selector") || "default",
+      deferred: card.closest("[data-next-selector]").hasAttribute("data-next-defer"),
       bundle_id: card.getAttribute("data-next-option") || null,
       rawItems: card.getAttribute("data-next-items"),
       quantity: card.getAttribute("data-next-quantity"),
@@ -7149,7 +7156,7 @@ async function checkoutDisplayEvidence(browserPage) {
   }));
   if (!display.options && !display.bumps) return display;
   const { options = [], bumps = [], ...evidence } = display;
-  const optionCards = options.map((option) => ({ bundle_id: option.bundle_id, items: sdkOptionItems(option) }));
+  const optionCards = options.filter(counts).map((option) => ({ bundle_id: option.bundle_id, items: sdkOptionItems(option) }));
   const bumpItems = bumps.flatMap((option) => sdkOptionItems(option) || []);
   const selectedIds = optionCards.flatMap((card) => (card.items || []).map((item) => item.package_id));
   evidence.selected_bundle_items.push(...optionCards);
@@ -7248,9 +7255,12 @@ function selectedBundleDeclarations(display) {
 // checkout, for the lines of an order that carries them. A card counts only
 // when every item it declares is charged at its quantity; otherwise, or when
 // two cards declare a package at different quantities, the order is judged
-// without it.
-function chargedCardQuantities(cards, lines, events) {
+// without it. Each item takes one line, and no card counts when another line
+// costs money for a picked product, unless that line is one more package the
+// checkout itself shows (`shown`, at its quantity).
+function chargedCardQuantities(cards, lines, events, shown) {
   const packages = latestEventPackages(events) || [];
+  const packageOf = (ref) => packages.find((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === ref);
   const picks = (cards || []).map((card) => {
     const pick = new Map();
     for (const item of card?.items || []) {
@@ -7260,11 +7270,20 @@ function chargedCardQuantities(cards, lines, events) {
     return pick;
   });
   const agreed = (ref, quantity) => picks.every((pick) => !pick.has(ref) || pick.get(ref) === quantity);
-  const charged = (ref, quantity) => packages.some((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === ref
-    && lines.some((line) => packageMatchesLine(pkg, line, { purchaseMultiplier: quantity })));
-  return picks
-    .filter((pick) => [...pick].every(([ref, quantity]) => agreed(ref, quantity) && charged(ref, quantity)))
-    .flatMap((pick) => [...pick].map(([packageId, quantity]) => ({ packageId, quantity })));
+  const lineIndex = (from, ref, quantity) => from.findIndex((line) => packageMatchesLine(packageOf(ref), line, { purchaseMultiplier: quantity }));
+  const items = new Map(picks
+    .filter((pick) => [...pick].every(([ref, quantity]) => agreed(ref, quantity) && lineIndex(lines, ref, quantity) >= 0))
+    .flatMap((pick) => [...pick]));
+  const left = [...lines];
+  for (const [ref, quantity] of items) {
+    const index = lineIndex(left, ref, quantity);
+    if (index < 0) return [];
+    left.splice(index, 1);
+  }
+  const chargedMore = left.some((line) => Number(line.price) > 0
+    && [...items.keys()].some((ref) => packageIdentityMatchesLine(packageOf(ref), line))
+    && !shown.some((other) => !items.has(other.packageId) && lineIndex([line], other.packageId, other.quantity) >= 0));
+  return chargedMore ? [] : [...items].map(([packageId, quantity]) => ({ packageId, quantity }));
 }
 
 function reconcileOrderAgainstDisplay({ lines = [], display = null, events = null, selected_packages = [], requested_cart = [], selected_cards = [], entered_cards = [] } = {}) {
@@ -7302,10 +7321,11 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   // checkout resolve the same way, for a package the checkout displays.
   const declarations = selectedBundleDeclarations(display);
   const strictRefs = new Set((selected_packages || []).map((item) => String(item.packageId)));
+  const shown = [...resolved.displayed_package_ids.map((packageId) => ({ packageId, quantity: 1 })), ...declarations.quantities];
   const resolutionPackages = [
     ...(selected_packages || []),
     ...declarations.quantities.filter((item) => !strictRefs.has(item.packageId)),
-    ...chargedCardQuantities(entered_cards, nonUpsellLines, events).filter((item) => item.quantity > 1
+    ...chargedCardQuantities(entered_cards, nonUpsellLines, events, shown).filter((item) => item.quantity > 1
       && resolved.displayed_package_ids.includes(item.packageId)
       && !strictRefs.has(item.packageId) && !declarations.refs.has(item.packageId)),
   ];

@@ -982,6 +982,12 @@ browserTest("same-page script cart without the marker: still a named failure at 
 const TWO_UNITS = `<script>window.next.swapCart([{ packageId: "1", quantity: 2 }]);</script>`;
 const TWO_UNIT_CARD = `data-next-bundle-items='[{"packageId":1,"quantity":2}]'`;
 const beforeBodyEnd = (html, added) => html.replace("</body>", `${added}\n</body>`);
+// A selector whose pick waits for an addItem button that names it.
+const deferredPick = (id, items) => `<div data-next-selector="${id}" data-next-defer><div data-next-option="pick" data-next-items="${items}" data-next-selected>Our pick</div></div>`;
+const twoUnitStep = (html) => beforeBodyEnd(html.replace("<form", `<section data-next-bundle-selector data-next-selector-id="main">
+    <div class="card next-selected" data-next-bundle-card ${TWO_UNIT_CARD}>2 bottles</div>
+  </section>
+  <form`), TWO_UNITS);
 const TWO_UNIT_PAGES = {
   "a selected bundle card": {
     fixture: "select-bundle-entry",
@@ -1002,6 +1008,18 @@ const TWO_UNIT_PAGES = {
     rewrite: landingWith('<button data-next-action="addItem" data-next-items="2, 1x2" data-next-go="/x/checkout/">Buy now</button>').landing,
     others: [["PACKAGE-2", 1]],
   },
+  "an SDK 0.5 addItem button that names its selector, beside a pick nobody added,": {
+    fixture: "landing-entry",
+    topologiesFor: topologies,
+    page: "landing",
+    rewrite: landingWith(`${deferredPick("later", "1x3")}${deferredPick("main", "1x2")}${BUY_PICK}`).landing,
+  },
+  "the page's own script, from a pick no button names,": {
+    fixture: "landing-entry",
+    topologiesFor: topologies,
+    page: "landing",
+    rewrite: landingWith(`${deferredPick("main", "1x2")}<a data-qa-cart-entry href="/x/checkout/" onclick="window.next.swapCart([{ packageId: 1, quantity: 2 }])">Buy now</a>`).landing,
+  },
   "a forcePackageId link": {
     fixture: "landing-link-entry",
     topologiesFor: topologies,
@@ -1012,20 +1030,32 @@ const TWO_UNIT_PAGES = {
     fixture: "three-step-checkout",
     topologiesFor: threeStepTopologies,
     page: "information",
-    rewrite: (html) => beforeBodyEnd(html.replace("<form", `<section data-next-bundle-selector data-next-selector-id="main">
-    <div class="card next-selected" data-next-bundle-card ${TWO_UNIT_CARD}>2 bottles</div>
-  </section>
-  <form`), TWO_UNITS),
+    rewrite: twoUnitStep,
+  },
+  "a bundle card on the first checkout step, beside a pick nobody added,": {
+    fixture: "three-step-checkout",
+    topologiesFor: threeStepTopologies,
+    page: "information",
+    rewrite: (html) => twoUnitStep(html).replace("<form", `${deferredPick("later", "1x3")}<form`),
   },
 };
 const CART_SUMMARY = "<aside data-next-cart-summary><div data-summary-lines></div></aside>";
+const payment = (html) => {
+  const summary = html.includes("data-next-cart-summary") ? html : html.replace("<form", `${CART_SUMMARY}<form`);
+  return beforeBodyEnd(summary, `<script>fetch("${CATALOGUE_PATH}");</script>`);
+};
+
+browserTest("one unit bought beside a two-unit pick nobody added fails the order check when two are charged", async () => {
+  const select = (html) => html.replace("<a href", `${deferredPick("later", "1x2")}<a href`);
+  const { result, server } = await runMultiStep("select-bundle-entry", selectTopologies, {}, { select, checkout: payment }, () => 2);
+  assert.deepEqual(server.orders.map((entry) => entry.lines.map((line) => [line.product_sku, line.quantity])), [[["PACKAGE-1", 2]]]);
+  const parity = result.assertions.find((entry) => entry.id === "browser-order-display-parity:checkout");
+  assert.equal(parity.status, "fail", parity.actual);
+  assert.match(parity.actual, /displayed but never charged: 1/);
+});
 
 for (const [label, { fixture, topologiesFor, page, rewrite, others = [] }] of Object.entries(TWO_UNIT_PAGES)) {
   browserTest(`two units entered by ${label} pass the order check when two are charged, and fail it when three are`, async () => {
-    const payment = (html) => {
-      const summary = html.includes("data-next-cart-summary") ? html : html.replace("<form", `${CART_SUMMARY}<form`);
-      return beforeBodyEnd(summary, `<script>fetch("${CATALOGUE_PATH}");</script>`);
-    };
     const run = async (charged) => {
       const { result, order, server } = await runMultiStep(fixture, topologiesFor, {}, { [page]: rewrite, checkout: payment, billing: payment }, (line) => (line.quantity === 2 ? charged : line.quantity));
       const lines = [...others, ["PACKAGE-1", charged]];

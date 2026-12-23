@@ -627,7 +627,7 @@ test("a card --select-package chose on an entry page: a --cart ref for another i
 
 // Several units picked on a page before the checkout, or set by a
 // forcePackageId link: the checkout displays the package and no card for it.
-function enteredOrder({ picked, charged, displayed = Object.keys(charged), packages = null, ...rest }) {
+function enteredOrder({ picked, charged, displayed = Object.keys(charged), checkoutCard = null, packages = null, ...rest }) {
   const { reconcileOrderAgainstDisplay } = __qaBrowserTestHooks;
   const catalogue = packages || [
     { ref_id: 1, qty: 1, product_sku: "DEMO-BOTTLE", product_id: 201 },
@@ -637,17 +637,18 @@ function enteredOrder({ picked, charged, displayed = Object.keys(charged), packa
   ];
   const unitQuantity = (ref) => catalogue.find((pkg) => String(pkg.ref_id) === ref).qty;
   const sku = (ref) => catalogue.find((pkg) => String(pkg.ref_id) === ref).product_sku;
+  const asCard = (card) => ({ items: Object.entries(card).map(([ref, quantity]) => ({ package_id: ref, quantity })) });
   return reconcileOrderAgainstDisplay({
     lines: Object.entries(charged).map(([ref, quantity]) => ({ title: `Package ${ref}`, quantity: unitQuantity(ref) * quantity, sku: sku(ref) })),
     display: {
       summary_present: true,
       summary_rows: displayed.map((ref) => ({ package_id: ref, text: `Package ${ref}` })),
       selected_bundle_package_ids: [],
-      selected_bundle_items: [],
+      selected_bundle_items: checkoutCard ? [asCard(checkoutCard)] : [],
       active_toggle_package_ids: [],
     },
     events: { responses: [{ body: { packages: catalogue } }] },
-    entered_cards: picked.map((card) => ({ items: Object.entries(card).map(([ref, quantity]) => ({ package_id: ref, quantity })) })),
+    entered_cards: picked.map(asCard),
     ...rest,
   });
 }
@@ -679,6 +680,33 @@ test("an order without one of the items entered before the checkout is still a b
     const order = enteredOrder({ picked: [{ 1: 2, 7: 1 }], charged: { 1: 2 }, displayed });
     assert.equal(order.ok, false, `displayed ${displayed}`);
     assert.ok(order.missing.includes("1"));
+  }
+});
+
+// Order lines of the one-unit bottle, each its own charge.
+const bottles = (...quantities) => quantities.map((quantity) => ({ title: "Package 1", quantity, sku: "DEMO-BOTTLE", price: "19.00" }));
+
+test("a picked item that the order charges a second time is a blocker", () => {
+  const packages = [{ ref_id: 1, qty: 1, product_sku: "DEMO-BOTTLE", product_id: 201 }];
+  for (const charged of [[2, 2], [2, 3]]) {
+    const order = enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 2 }, lines: bottles(...charged), packages });
+    assert.equal(order.ok, false, `charged ${charged}`);
+    assert.deepEqual(order.missing, ["1"]);
+  }
+});
+
+test("lines that add up to what was picked, and lines nobody has to pick, are no second charge", () => {
+  const gift = { ...bottles(1)[0], price: "0.00" };
+  for (const [name, order] of [
+    ["one unit a line", { picked: [{ 1: 2 }], lines: bottles(1, 1) }],
+    ["a free bottle on top", { picked: [{ 1: 2 }], lines: [...bottles(2), gift] }],
+    ["one pick shown on two pages", { picked: [{ 1: 2 }, { 1: 2 }], lines: bottles(2) }],
+    ["two cards, each with its own package of the product", { picked: [{ 1: 2 }, { 3: 1 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 2) }],
+    ["another package of the product, displayed at the checkout", { picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 2) }],
+    ["the checkout's own card, two of another package of the product", { picked: [{ 1: 2 }], charged: { 1: 2, 3: 2 }, checkoutCard: { 3: 2 }, lines: bottles(6, 2) }],
+  ]) {
+    const result = enteredOrder({ charged: { 1: 2 }, ...order });
+    assert.equal(result.ok, true, `${name}: ${JSON.stringify(result)}`);
   }
 });
 

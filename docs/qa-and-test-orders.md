@@ -2200,6 +2200,16 @@ package identity resolves them. Checkout total parity reads the standard
 readable, the total parity row is `warn`, says why the order total was not
 compared, and is listed with the verdict's exceptions rather than passed.
 
+Two or more units picked before the checkout (on an entry page, on a checkout
+step or through a `forcePackageId` link) are matched at that quantity too,
+though the checkout has no card for them. Each picked item takes one order
+line. When the order charges money for a picked product on one more line, the
+pick is not used, unless that line is another package the checkout shows; a
+free gift does not count. Without the pick, lines of one unit still match and
+any other quantity reads "displayed but never charged". The pick of a
+`data-next-defer` selector counts only when the clicked `addItem` button names
+that selector.
+
 Coupon plans stay single checkout orders in every variant: coupon proof is
 persisted-order read-back and does not need upsell traversal. Each planned
 order is labeled in assertions and evidence as `checkout@tier:<ref>`,
