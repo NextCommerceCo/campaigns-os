@@ -111,6 +111,7 @@ import {
   SDK_05_API_FIELD_NAMES,
   SDK_05_ONLY_ACTIONS,
   SDK_05_ONLY_ATTRIBUTES,
+  SDK_05_UPSELL_ACTIONS,
   isSdk05,
   isSdk05Attribute,
   sdk04Spelling,
@@ -528,6 +529,104 @@ function resolvePageSdkVersion(document, campaignVersion) {
   const campaign = typeof campaignVersion === "string" && campaignVersion.trim() ? campaignVersion.trim() : null;
   if (campaign) return { version: campaign, source: "campaigns_json" };
   return { version: null, source: null };
+}
+
+// The routing tag of each side of an offer: the SDK 0.5 action that replaces
+// it, and the older data-next-upsell-action spellings that read it.
+const UPSELL_ROUTE_TAGS = new Map([
+  ["next-upsell-accept-url", { action: SDK_05_UPSELL_ACTIONS.accept, older: ["add", "accept"] }],
+  ["next-upsell-decline-url", { action: SDK_05_UPSELL_ACTIONS.decline, older: ["skip", "decline"] }],
+]);
+// The CampaignSpec page types that come before the page that takes payment.
+const BEFORE_PAYMENT_PAGE_TYPES = new Set(["presell", "landing", "select", "checkout_step"]);
+// The actions such a page moves on with, once they succeed.
+const ONWARD_ACTIONS = new Set(["addItem", "select"]);
+
+/**
+ * The next page a built or served page names in SDK 0.5 markup, for a routing
+ * meta tag it does not carry. Doctor and QA both ask here before they report
+ * the tag, so neither demands one the other does without. Read from
+ * campaign-cart v0.5.3:
+ *   - the checkout form's data-next-go wins over next-success-url;
+ *   - an acceptUpsell or skipUpsell button follows its own data-next-go and
+ *     never reads the upsell tags;
+ *   - a page with no checkout form, or with a data-next-step form and no
+ *     express buttons, takes no order, so it never reads next-success-url.
+ *     It has to lead to the plan's next page: by the step form's or a
+ *     button's data-next-go, else by a link.
+ * Null means nothing on the page stands in for the tag, which is then missing
+ * as before. That includes a page pinned below 0.5.0, and a page that takes
+ * no order but has no SDK 0.5 markup, as in the starter templates.
+ *
+ * `url` is the page's address, `expected` the tag's route, `next` the route
+ * of the plan's next page (`expected` when the plan names none), and
+ * `samePath` how the caller compares a tag with its route.
+ */
+export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_version = null, expected, next = null, samePath }) {
+  const upsell = UPSELL_ROUTE_TAGS.get(tag);
+  const here = resolveUrl(url);
+  if (!here || (!upsell && tag !== "next-success-url")) return null;
+  const document = parse(String(content || ""));
+  const { version } = resolvePageSdkVersion(document, sdk_version);
+  if (sdkVersionAtLeast(version, "0.0.0") && !isSdk05(version)) return null;
+
+  const forms = [];
+  const buttons = [];
+  const links = [];
+  let base = null;
+  let markup05 = false;
+  let express = false;
+  let older = false;
+  walkElements(document, ({ tag: name, attrs: a, ancestors }) => {
+    const live = !ancestors.some((ancestor) => ancestor.tag === "template");
+    const action = a.get("data-next-action");
+    const go = a.get("data-next-go");
+    if (name === "form" && a.has("data-next-checkout")) forms.push({ go, live, step: a.has("data-next-step") });
+    if (action) buttons.push({ go, live, action });
+    if (name === "a" && live && a.has("href")) links.push(a.get("href"));
+    if (name === "base" && live && a.has("href")) base ??= resolveUrl(a.get("href"), here);
+    if (a.has("data-next-express") || a.has("data-next-express-checkout")) express = true;
+    if (a.has("data-next-checkout-step") || upsell?.older.includes(a.get("data-next-upsell-action"))) older = true;
+    if (a.has("data-campaign") || Object.hasOwn(SDK_05_ONLY_ACTIONS, action ?? "") || [...a.keys()].some((key) => SDK_05_ONLY_SET.has(key))) markup05 = true;
+  });
+  if (older) return null;
+
+  const shown = (target) => (target.origin === here.origin ? `${target.pathname}${target.search}${target.hash}` : target.href);
+  const sameRoute = (target, route) => target.origin === route.origin && samePath(shown(target), shown(route));
+  // Parameters, a section or a closing slash do not change which page opens.
+  const pageOf = ({ origin, pathname }) => `${origin}${pathname.replace(/\/$/, "")}`;
+  const opensPage = (target, route) => sameRoute(target, route) || (!route.search && pageOf(target) === pageOf(route));
+  const answer = (matches, target, route, by) => ({ matches, actual: shown(target), expected: shown(route), note: `no ${tag} tag: ${by}` });
+  // Each of `named` has to lead there. One that names no page, or another
+  // one, leaves some shoppers in the wrong place.
+  const judge = (named, route, by, leadsTo = sameRoute) => {
+    const targets = named.map(({ go }) => (go ? resolveUrl(go, here) : null));
+    if (!route || targets.includes(null) || !named.some(({ live }) => live)) return null;
+    const wrong = targets.find((target) => !leadsTo(target, route));
+    return answer(!wrong, wrong || targets[0], route, by);
+  };
+
+  const tagRoute = resolveUrl(expected, here);
+  if (upsell) return judge(buttons.filter(({ action }) => action === upsell.action), tagRoute, `SDK 0.5 follows the ${upsell.action} button's data-next-go`);
+  const steps = forms.filter(({ step }) => step);
+  if (forms.length && !steps.length) return judge(forms, tagRoute, "SDK 0.5 follows the checkout form's data-next-go");
+
+  const type = String(page_type || "").trim().toLowerCase();
+  if (!BEFORE_PAYMENT_PAGE_TYPES.has(type) || !markup05 || express || steps.length !== forms.length) return null;
+  const nextRoute = next ? resolveUrl(next, here) : tagRoute;
+  if (steps.length) return judge(steps, nextRoute, "the page takes no order, so SDK 0.5 follows the step form's data-next-go", opensPage);
+  const moving = buttons.filter(({ go }) => go);
+  if (moving.length) return moving.some(({ action, live }) => live && ONWARD_ACTIONS.has(action)) ? judge(moving, nextRoute, "the page takes no order, so its button's data-next-go counts", opensPage) : null;
+  const link = links.map((href) => resolveUrl(href, base || here)).find((target) => target && nextRoute && opensPage(target, nextRoute));
+  return link ? answer(true, link, nextRoute, "the page takes no order, so its link counts") : null;
+}
+
+function resolveUrl(value, base) {
+  try {
+    return new URL(String(value).trim(), base);
+  } catch {
+    return null;
+  }
 }
 
 function wrongFieldName(page_id, where, value, sdk) {

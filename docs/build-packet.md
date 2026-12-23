@@ -158,6 +158,12 @@ declares `campaign.route_root: "/"`. Rules:
   never `sdk_hints.meta_tags.missing` and never appear in the pre-build
   "CampaignSpec expects SDK meta tags (...)" list. The fix is an edit to the
   Map's page hints, not to the build.
+- A built page in Campaign Cart SDK 0.5 markup can name its next page with
+  `data-next-go` (or, where it takes no order, with a link) in place of a
+  routing meta tag. Doctor then does not report
+  `sdk_hints.meta_tags.missing`; a `data-next-go` that names another page is
+  `sdk_hints.meta_tags.route_mismatch`. QA applies the same rule
+  (`docs/qa-and-test-orders.md`).
 
 Page-kit also needs `campaign.store_url` for `_data/campaigns.json`. Additional Store Profile fields live under `campaign.store_*` as optional storefront/legal metadata because they are not Campaigns API data: the operator enters them, or `spec derive --from-store` derives them from the store (see "Deriving the spec from the repo" below).
 

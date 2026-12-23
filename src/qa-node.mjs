@@ -45,6 +45,7 @@ import { policyLinkNotRequestedRows, policyLinkQaAssertion } from "./qa-policy-l
 import { createVendorBeaconLedger, QA_VENDOR_BEACONS, vendorBeaconAssertion, vendorBeaconMode } from "./qa-vendor-beacons.mjs";
 import { createVerdict, formatTestOrderSummary, isFindingAssertion, QA_ASSERTION_FAMILY_VOCABULARY, SESSION_ENDING_DISPOSITIONS, SEVERITY, STATUS, validateVerdict } from "./qa-verdict.mjs";
 import { normalizeSdkMetaName, lookupSdkIgnoredMetaTag } from "./sdk-meta-tags.mjs";
+import { sdk05NextPage } from "./sdk-markup.mjs";
 import { annotateQaAssertionCauses, formatCauseReportLines, formatCauseTag } from "./finding-cause.mjs";
 import { promoteQaVerdict, writeQaSidecar } from "./qa-sidecar.mjs";
 import { publishQaVerdict, qaPortalUrl, qaVerdictPublishBlock, QA_VERDICT_PUBLISHERS, skippedQaVerdictPublish } from "./qa-verdict-publish.mjs";
@@ -3409,16 +3410,28 @@ async function runPageChecks(page, args, {
       }));
       continue;
     }
-    const matches = metaTagMatches(name, actual, expected);
+    // An SDK 0.5 page names its next page without the tag.
+    const named = actual ? null : sdk05NextPage({
+      content: html,
+      tag: normalizeMetaName(name),
+      page_type: page.page_type,
+      url: source.final_url || page.url,
+      expected,
+      next: page.expected_next_url,
+      samePath: (path, route) => metaTagMatches(name, path, route),
+    });
+    const matches = named ? named.matches : metaTagMatches(name, actual, expected);
     assertions.push(assertion({
       id: `meta:${page.page_id}:${name}`,
       family: "meta-tags",
       page,
       status: matches ? STATUS.PASS : STATUS.FAIL,
       severity: matches ? undefined : SEVERITY.BLOCKER,
-      expected,
-      actual,
-      evidence: matches ? undefined : { expected, actual },
+      expected: named ? named.expected : expected,
+      actual: named ? named.actual : actual,
+      evidence: named
+        ? { expected: named.expected, actual: named.actual, note: named.note }
+        : matches ? undefined : { expected, actual },
     }));
   }
 
