@@ -4888,7 +4888,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   if (choice.select_card) {
     // Another offer or an add-on on the page can have the same card: only one
     // whose pick this button takes along will do.
-    const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.deferred && !card.standalone_option);
+    const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.no_card && !card.deferred && !card.standalone_option);
     cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
   }
   // The package asked for, else the first one the control adds or takes along.
@@ -4909,7 +4909,8 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   }[control.kind] || "a[href]";
   const target = page.locator(controlSelector).nth(control.index);
   const perpetual = await scrollControlIntoView(target);
-  await clickControl(target, { timeout: 8000, perpetual });
+  // Forcing a click on a hidden control would press whatever lies in its place.
+  await clickControl(target, { timeout: 8000, forceFallback: control.visible, perpetual });
 
   // The SDK owns the navigation (data-next-url, or the link the SDK reads
   // forcePackageId from on arrival). Waiting for the URL is what proves the
@@ -4983,7 +4984,7 @@ async function enterOnCheckoutPage({ page, checkoutPage, controls, selectedPacka
   await tracking?.readDocument(page);
   const target = page.locator(CART_ENTRY_SCRIPT_CONTROL_SELECTOR).nth(control.index);
   const perpetual = await scrollControlIntoView(target);
-  await clickControl(target, { timeout: 8000, perpetual });
+  await clickControl(target, { timeout: 8000, forceFallback: control.visible, perpetual });
   await page.waitForLoadState("networkidle", { timeout: DEFAULT_SETTLE_TIMEOUT_MS }).catch(() => {});
   await page.waitForTimeout(750);
   if (!checkoutUrlPredicate(checkoutPage.url)(safePageUrl(page))) {
@@ -5795,7 +5796,8 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
       }
     };
     for (const [index, element] of elements.entries()) {
-      const card = element.closest("[data-next-bundle-card], [data-next-selector-card], [data-next-option]") || element;
+      const holder = element.closest("[data-next-bundle-card], [data-next-selector-card], [data-next-option]");
+      const card = holder || element;
       if (seen.has(card)) continue;
       seen.add(card);
       const isOptionCard = card.hasAttribute("data-next-option");
@@ -5813,6 +5815,8 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         items = [{ package_id: packageId, quantity: declaredQuantity }];
       }
       const candidate = { bundle_id: bundleId, package_id: packageId, items };
+      // Names a package without being a card: an add-to-cart button, a price.
+      if (!holder) candidate.no_card = true;
       let standaloneOption = false;
       if (isOptionCard) {
         const optionId = card.getAttribute("data-next-option") || "";

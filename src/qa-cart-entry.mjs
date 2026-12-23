@@ -417,18 +417,32 @@ export function cartEntryControlsScript() {
       : [];
     const cards = Array.from(document.querySelectorAll(bundleCardSelector || "[data-next-bundle-card]"))
       .filter((card) => !card.closest("[data-next-cart-summary], [data-next-upsell-context], [data-next-upsell], template"));
-    const packageIdsOf = (list) => [...new Set(list.flatMap((card) => {
-      const own = clean(card.getAttribute("data-next-package-id"));
-      const nested = Array.from(card.querySelectorAll("[data-next-package-id]")).map((node) => clean(node.getAttribute("data-next-package-id")));
-      return [own, ...nested, ...readItems(card).map((line) => line.package_id)].filter(Boolean);
-    }))];
+    // What an older card sells, read as selectPackageCard reads it: its
+    // data-next-bundle-items, else the package it names, at its quantity.
+    const olderCardItems = (card) => {
+      try {
+        return JSON.parse(card.getAttribute("data-next-bundle-items"))
+          .map((entry) => ({ package_id: String(entry?.packageId ?? entry?.package_id ?? ""), quantity: Number(entry?.quantity ?? 1) }))
+          .filter((line) => line.package_id && line.quantity > 0);
+      } catch {
+        const holder = card.hasAttribute("data-next-package-id") ? card : card.querySelector("[data-next-package-id]");
+        const named = clean(holder?.getAttribute("data-next-package-id"));
+        return named ? [{ package_id: named, quantity: readQuantity(card.getAttribute("data-next-quantity")) }] : [];
+      }
+    };
     // What a card sells: its items, each as often as its data-next-quantity
     // says, within its data-next-min-quantity and data-next-max-quantity.
     const cardItems = (card) => {
+      if (!card.getAttribute("data-next-items")) return olderCardItems(card);
       const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
       const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
       return readItems(card).map((line) => ({ ...line, quantity: line.quantity * units }));
     };
+    const packageIdsOf = (list) => [...new Set(list.flatMap((card) => {
+      const own = clean(card.getAttribute("data-next-package-id"));
+      const nested = Array.from(card.querySelectorAll("[data-next-package-id]")).map((node) => clean(node.getAttribute("data-next-package-id")));
+      return [own, ...nested, ...cardItems(card).map((line) => line.package_id)].filter(Boolean);
+    }))];
     // The cards whose pick a button takes to the checkout: for an addItem, the
     // options of the selector it names; for anything else, the cards whose pick
     // is already in the cart, which a data-next-defer selector's is not.
@@ -495,7 +509,7 @@ export function cartEntryControlsScript() {
 // sells it alone goes before one that sells it with others; otherwise a visible
 // control the page marked data-qa-cart-entry wins (the page declared it),
 // then the first visible SDK control, then the first visible checkout link,
-// and a hidden control is only used when nothing is visible. A marked control
+// and a hidden control is only used when nothing visible fits. A marked control
 // carries no package, so with --select-package only the other kinds can
 // satisfy the ref.
 export function chooseCartEntryControl(controls = [], requested = []) {
@@ -533,12 +547,10 @@ function chooseUnmarkedControl(controls = [], requested = []) {
     };
   }
   const byKind = (kind) => list.filter((control) => control.kind === kind);
-  const carriers = [...byKind("add_to_cart"), ...byKind("checkout_link")];
   const buttons = byKind("checkout_button");
-  if (!wanted.length) {
-    const pool = carriers.length ? carriers : buttons;
-    return { control: pool.find((control) => control.visible) || pool[0], reason: null };
-  }
+  const offers = [...byKind("add_to_cart"), ...byKind("checkout_link"), ...buttons];
+  const visible = (pool) => pool.find((control) => control.visible);
+  if (!wanted.length) return { control: visible(offers) || offers[0], reason: null };
   const { packageId, quantity = 1, quantityExplicit } = wanted[0];
   // What a control sells: the lines it adds, or for a select page's checkout
   // button, unless its next page forces packages, those of each card it takes.
@@ -552,15 +564,14 @@ function chooseUnmarkedControl(controls = [], requested = []) {
   // downgraded. A bare ref is one unit where one is sold, else whatever a
   // control adds, but only a card of one, as selectPackageCard does.
   const fits = (control) => (line) => isExact(line) || (isAsked(line) && !takesCard(control) && !quantityExplicit);
-  const selling = [...carriers, ...buttons].filter((control) => soldBy(control).some((lines) => lines.some(fits(control))));
+  const selling = offers.filter((control) => soldBy(control).some((lines) => lines.some(fits(control))));
   const aloneAs = (match) => selling.filter((control) => soldBy(control).some((lines) => lines.length === 1 && match(control)(lines[0])));
   const exactAmongOthers = selling.filter((control) => soldBy(control).some((lines) => lines.some(isExact)));
-  const ranked = [aloneAs(() => isExact), aloneAs(fits), exactAmongOthers, selling];
-  // Older cards state no items here, and others sell another quantity:
-  // selectPackageCard takes or refuses those by name.
+  // A card that sells another quantity, or does not say what it sells:
+  // selectPackageCard takes or refuses it by name.
   const withCard = cardButtons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(packageId)));
-  const visible = (pool) => pool.find((control) => control.visible);
-  const control = ranked.map(visible).find(Boolean) || ranked.flat()[0] || visible(withCard) || withCard[0];
+  const ranked = [aloneAs(() => isExact), aloneAs(fits), exactAmongOthers, selling, withCard];
+  const control = ranked.map(visible).find(Boolean) || ranked.flat()[0];
   if (control) return { control, ...(takesCard(control) ? { select_card: wanted[0] } : {}), reason: null };
 
   const carried = list.filter((entry) => !takesCard(entry)).flatMap(linesOf).filter(isAsked);

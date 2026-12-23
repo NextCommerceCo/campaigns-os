@@ -18,7 +18,8 @@
 //      holds fewer than 13 digits: a number that lost digits is refused
 //      before anything is tokenized, so no order posts.
 //   6. Multi-step checkout (campaigns-os#641): a swap-mode
-//      `[data-next-bundle-card]` click replaces the cart with its package, a
+//      `[data-next-bundle-card]` click replaces the cart with its
+//      `data-next-bundle-items`, or the package it names, a
 //      `[data-next-action="checkout"]` control navigates to its
 //      `data-next-url`, a `form[data-next-checkout-step]` submit navigates to
 //      that step URL only when the fields named by
@@ -65,15 +66,19 @@
   if (mainPackage && !read().length) add(mainPackage, 1);
 
   // A swap-mode bundle selector: the selected card IS the cart.
-  var bundleDefault = document.querySelector('[data-next-bundle-selector] [data-next-bundle-card].next-selected[data-next-package-id]');
-  if (bundleDefault && !read().length) add(bundleDefault.getAttribute("data-next-package-id"), 1);
+  function cardLines(card) {
+    return JSON.parse(card.getAttribute("data-next-bundle-items") || "null")
+      || [{ packageId: card.getAttribute("data-next-package-id"), quantity: 1 }];
+  }
+  var bundleDefault = document.querySelector('[data-next-bundle-selector] [data-next-bundle-card].next-selected:is([data-next-package-id], [data-next-bundle-items])');
+  if (bundleDefault && !read().length) write(cardLines(bundleDefault));
   document.addEventListener("click", function (event) {
-    var card = event.target.closest("[data-next-bundle-card][data-next-package-id]");
+    var card = event.target.closest("[data-next-bundle-card]:is([data-next-package-id], [data-next-bundle-items])");
     if (!card) return;
     Array.prototype.forEach.call(card.parentNode.querySelectorAll("[data-next-bundle-card]"), function (other) {
       other.classList.toggle("next-selected", other === card);
     });
-    write([{ packageId: card.getAttribute("data-next-package-id"), quantity: 1 }]);
+    write(cardLines(card));
   });
   document.addEventListener("click", function (event) {
     var control = event.target.closest('[data-next-action="checkout"]');

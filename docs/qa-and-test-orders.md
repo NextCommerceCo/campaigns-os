@@ -1921,7 +1921,8 @@ spelled any other way is not a cart entry, so a page that offers nothing else
 fails the step by name (`cart_entry_control_missing`) rather than clicking a
 control the SDK never wired and waiting out the navigation budget. A visible
 SDK control is preferred over a visible link, and a hidden control is used only
-when nothing is visible. `--select-package <ref>` is strict
+when nothing visible fits; a click on it is not forced, since that would press
+whatever lies in its place. `--select-package <ref>` is strict
 here as it is on checkout: the control must carry that package id (own
 attribute, nearest card, or the `forcePackageId` ref) or the step fails by
 name; an explicit quantity (`--select-package 1:2`) must match what the
@@ -1931,7 +1932,8 @@ Every item a control adds counts, each at its own quantity. When the page it
 opens has a `forcePackageId`, only those packages count, because the SDK empties
 the cart for them. With several offers on the page, the control or selector that
 sells the package alone goes before one that sells it with others, and for a ref
-without a quantity one that sells a single unit goes first. The card
+without a quantity one that sells a single unit goes first. An older card counts
+by its `data-next-bundle-items`. The card
 is looked for only among those the clicked button takes to the checkout. The
 runner then **waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;

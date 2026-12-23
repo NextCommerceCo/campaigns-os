@@ -832,6 +832,43 @@ browserTest("select → checkout with --select-package: a checkout button whose 
   assert.equal(server.orders.length, 0);
 });
 
+// An older select page as SDK 0.4 reads it, with another offer beside its cards.
+const TIER = (id, items) => `<div class="card" data-next-bundle-card data-next-bundle-id="${id}" data-next-bundle-items='${JSON.stringify(items)}'>${id}<b data-next-package-id="2"></b></div>`;
+const TIERS = TIER("one", [{ packageId: 2, quantity: 1 }]) + TIER("two", [{ packageId: 2, quantity: 2 }]).replace('"card"', '"card next-selected"');
+const SHUT = ' style="display:none"';
+const KIT = '<a href="/x/checkout/?forcePackageId=9:1,2:1">Buy the kit</a>';
+const ADD_TWO = '<button data-next-action="add-to-cart" data-next-package-id="2" data-next-quantity="2" data-next-url="/x/checkout/">Buy two</button>';
+
+for (const [name, other, args, quantity] of [
+  ["a kit link", KIT, { "select-package": "2" }, 1],
+  ["a kit link in a closed popup", `<div${SHUT}>${KIT}</div>`, { "select-package": "2" }, 1],
+  ["a button that adds two of the package", ADD_TWO, { "select-package": "2" }, 1],
+  ["a hidden button that adds as many", ADD_TWO.replace(">", `${SHUT}>`), { "select-package": "2:2" }, 2],
+  ["a hidden button and nothing asked for", ADD_TWO.replace('"2"', '"9"').replace(">", `${SHUT}>`), {}, 2],
+]) {
+  browserTest(`select → checkout, bundle cards beside ${name}: the visible card that sells the package alone is bought`, async () => {
+    const select = (html) => html.replace(/<div class="card[^]*<\/div>/, TIERS).replace(/<a href=.*<\/a>/, other);
+    const { result, steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, args, { select });
+    const byName = stepsByName(steps);
+    assert.equal(byName.entered_via_landing.status, "ok", byName.entered_via_landing.error);
+    assert.equal(byName.entered_via_landing.evidence.control_text, "Checkout now");
+    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [[["Package 2", quantity]]]);
+    assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "pass");
+  });
+}
+
+browserTest("a hidden button over another offer's button: neither is pressed, and no order starts", async () => {
+  const place = "position:absolute;left:0;top:0;width:220px;height:48px";
+  const button = (id, style) => `<button data-next-action="add-to-cart" data-next-package-id="${id}" data-next-url="/x/checkout/" style="${place};${style}">Buy ${id}</button>`;
+  const markup = `<div style="position:relative;height:60px">${button("9", "")}${button("2", "visibility:hidden")}</div>`;
+  const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args: { "select-package": "2" } });
+  const byName = stepsByName(steps);
+  assert.equal(byName.entered_via_landing.status, "failed");
+  assert.match(byName.entered_via_landing.error, /element is not visible/);
+  assert.equal(server.orders.length, 0, "no order was posted");
+  assert.equal(assertion.status, "fail");
+});
+
 browserTest("three-step: the runner submits each checkout_step, lands on its declared next page, and pays only on the Checkout", async () => {
   const { result, steps, server } = await runMultiStep("three-step-checkout", threeStepTopologies);
   const byName = stepsByName(steps);
