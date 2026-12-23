@@ -211,6 +211,30 @@ browserTest("QA CTA routes: upsell with an in-offer add action and an orphaned o
   assert.deepEqual(routeRows(entry).map((row) => row.selector), ["a.button.cc-xl"], JSON.stringify(entry.evidence.candidates));
 });
 
+// The SDK 0.5 guide's buy button: it adds the item and opens data-next-go.
+const buyButton = (attributes, tag = "button") => htmlPage(`<${tag} class="buy" data-next-action="addItem" ${attributes} style="${BOX}">Buy now</${tag}>`);
+
+browserTest("QA CTA routes: a landing whose only button is an SDK 0.5 addItem that opens the next route: it is the route control and the row passes", async () => {
+  for (const attributes of ['data-next-package-id="1" data-next-go="../checkout/"', 'data-next-selector-id="main" data-next-go="/checkout/"']) {
+    const entry = await primaryCta(buyButton(attributes), { pageType: "landing", path: "/lp/", next: "/checkout/" });
+    assert.deepEqual(outcome(entry), { status: "pass", reason: "ok" }, entry.actual);
+    assert.deepEqual(routeRows(entry).map((row) => row.selector), ["button.buy"], JSON.stringify(entry.evidence.candidates));
+  }
+});
+
+browserTest("QA CTA routes: a landing whose SDK 0.5 addItem opens another page, or none: the row reads missing_route_cta", async () => {
+  for (const [html, href] of [
+    [buyButton('data-next-package-id="1" data-next-go="/receipt/"'), "/receipt/"],
+    // The SDK stops the click, so the link under the action never opens.
+    [buyButton('data-next-package-id="1" href="/checkout/"', "a"), null],
+  ]) {
+    const entry = await primaryCta(html, { pageType: "landing", path: "/lp/", next: "/checkout/" });
+    assert.deepEqual(outcome(entry), { status: "fail", reason: "missing_route_cta" }, entry.actual);
+    const [button] = entry.evidence.candidates;
+    assert.equal(button.href && new URL(button.href).pathname, href);
+  }
+});
+
 // Unchanged-behaviour controls.
 
 browserTest("QA CTA routes (control): on a landing page a form's action is still the route of that form's own submit button", async () => {

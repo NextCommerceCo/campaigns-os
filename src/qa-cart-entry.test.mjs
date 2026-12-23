@@ -93,6 +93,16 @@ test("cartEntryHrefFor: an SDK control routes by data-next-url resolved against 
   assert.equal(cartEntryHrefFor(element({ attrs: { "data-next-action": "add-to-cart", "data-next-url": "http://[bad" } }), ROUTE_RULE), null, "an unparseable route is no route");
 });
 
+test("cartEntryHrefFor: an SDK 0.5 addItem routes by data-next-go read against the page's address, never by href", () => {
+  const addItem = (attrs, rest = {}) => element({ ...rest, attrs: { "data-next-action": "addItem", "data-next-package-id": "1", ...attrs } });
+  assert.equal(cartEntryHrefFor(addItem({ "data-next-go": "../checkout/" }), ROUTE_RULE), "https://campaign.example/lp/checkout/");
+  const anchor = addItem({ "data-next-go": "/checkout/", href: "/elsewhere/" }, { tag: "a", href: "https://campaign.example/elsewhere/" });
+  assert.equal(cartEntryHrefFor(anchor, ROUTE_RULE), "https://campaign.example/checkout/", "the SDK stops the click, so the link never opens");
+  const stays = addItem({ href: "/checkout/" }, { tag: "a", href: "https://campaign.example/checkout/" });
+  assert.equal(cartEntryHrefFor(stays, ROUTE_RULE), null, "no data-next-go: adds to cart and stays put");
+  assert.equal(cartEntryHrefFor(addItem({ "data-next-go": "http://[bad" }), ROUTE_RULE), null, "an unparseable route is no route");
+});
+
 test("cartEntryHrefFor: an HTML anchor keeps its natively resolved href, and data-next-url on a non-SDK element is a decoy", () => {
   const anchor = element({ tag: "a", attrs: { href: "../checkout/", "data-next-url": "/support/" }, href: "https://campaign.example/lp/checkout/" });
   assert.equal(cartEntryHrefFor(anchor, ROUTE_RULE), "https://campaign.example/lp/checkout/");

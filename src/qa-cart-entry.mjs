@@ -89,7 +89,9 @@ export const CART_ENTRY_ROUTE_ATTRIBUTE = "data-next-url";
 // carries: the SDK checkout form's submit button and an upsell's accept /
 // decline actions) goes to that url and nothing else, because the SDK
 // handles the submission or the click itself, so an href="#" or the form's
-// action never navigates. Anywhere else the SDK attribute has no navigation
+// action never navigates. An SDK 0.5 addItem goes to its `data-next-go`, read
+// against the page's own address, and without one it stays put like the older
+// control. Anywhere else the SDK attribute has no navigation
 // semantics: an HTML anchor's own resolved href (native, so a <base href> is
 // honoured), then an href attribute, then `data-href`, then a wrapping form's
 // action — for that form's submit button only, and never inside a form
@@ -117,6 +119,14 @@ export function cartEntryHrefFor(element, { cartEntrySelector, cartEntryRouteAtt
   if (declared) {
     try {
       return new URL(declared.url, baseHref).href;
+    } catch {
+      return null;
+    }
+  }
+  if (element.getAttribute("data-next-action") === "addItem") {
+    const go = String(element.getAttribute("data-next-go") || "").trim();
+    try {
+      return go ? new URL(go, baseHref).href : null;
     } catch {
       return null;
     }
