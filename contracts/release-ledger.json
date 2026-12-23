@@ -7959,8 +7959,8 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.2+agent.11",
-      "changelog_sha256": "db0ada08aa366e0f350323ecca53720336302204f2635c7d8faa3b053b26793b",
-      "agent_impact": "qa run: pages written from the SDK 0.5 guide now get their test orders, so a run that used to stop at the landing page, at a data-next-step form or at the pay button can now create store orders. A checkout with no pay button, or with several plain buttons and none marked, is not_created, and its message says why. browser-order-display-parity accepts two or more units picked before the checkout when the order charges exactly that quantity. An SDK 0.5 accept that charges another package or quantity now fails browser-test-order, where any new upsell line used to pass: read it as a wrong offer on the page. A demo-campaign-key blocker now also means that no test order was started: bind the merchant's key, then rerun. doctor and qa run do not ask for a routing meta tag on a page that names the expected next page in SDK 0.5 markup, so do not add the tag for that. spec.campaign_drift and spec derive ignore an empty offer packages list. The shipped starter logo strip is residue for PayPal only; on a plan without PayPal, doctor's spec.store_profile.payment_methods_default_on can now name it, and the strip has to be removed or replaced under a new name, because show_paypal=false does not remove it. No check id, gate, waiver, flag or command is added.",
+      "changelog_sha256": "9bed5c7326da9cb0dfe65fb77fe490ba1ba04cef10e5242e1ad0f3a5de3ad160",
+      "agent_impact": "qa run: pages written from the SDK 0.5 guide now get their test orders, so a run that used to stop at the landing page, at a data-next-step form or at the pay button can now create store orders. A checkout with no pay button, or with several plain buttons and none marked, is not_created, and its message says why. When a plain button was taken as the pay button, the order_submitted detail names it: check that it is the one. browser-order-display-parity accepts two or more units picked before the checkout when the order charges exactly that quantity. An SDK 0.5 accept that charges another package or quantity now fails browser-test-order, where any new upsell line used to pass: read it as a wrong offer on the page. A demo-campaign-key blocker now also means that no test order was started: bind the merchant's key, then rerun. doctor and qa run do not ask for a routing meta tag on a page that names the expected next page in SDK 0.5 markup, so do not add the tag for that. spec.campaign_drift and spec derive ignore an empty offer packages list. The shipped starter logo strip is residue for PayPal only; on a plan without PayPal, doctor's spec.store_profile.payment_methods_default_on can now name it, and the strip has to be removed or replaced under a new name, because show_paypal=false does not remove it. No check id, gate, waiver, flag or command is added.",
       "compatibility": "compatible",
       "migration": "none",
       "changes": [
@@ -7983,7 +7983,7 @@
           "summary": "sdk_hints.meta_tags.missing is not raised for a page that names the expected next page in SDK 0.5 markup; one that names another page is sdk_hints.meta_tags.route_mismatch."
         }
       ],
-      "entry_sha256": "4869a90647c1679bc7137c7319e5046397165b1a508db1c622f638ec5626c721"
+      "entry_sha256": "1e21e39c87a2b611ee931f449baf27c71424c3f95db9da31dc4dc4627a984365"
     }
   ]
 }
