@@ -4592,7 +4592,10 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
         order.verification.currency = refreshed.verification.currency;
       }
       if (step === "accept") {
-        const proof = acceptedUpsellStepProof(upsell, lateUpsellEvidence, acceptedUpsellProof(order.receipt_line_items, initialLineItems, upsell.expected_items, events, upsell[SDK_OFFER_LINES]));
+        const proof = acceptedUpsellStepProof(upsell, lateUpsellEvidence, acceptedUpsellProof(order.receipt_line_items, initialLineItems, upsell.expected_items, events, upsell[SDK_OFFER_LINES], {
+          // The line of an earlier accept that nothing has proven yet can turn up now.
+          allowOtherLines: order.upsell_steps.some((other) => other !== upsell && other.path === "accept" && other.verification?.accepted_upsell_line_present !== true),
+        }));
         upsell.verification = {
           accepted_upsell_line_present: proof.unverified ? null : proof.ok,
           accepted_upsell_match: proof,
@@ -6790,9 +6793,10 @@ async function clickUpsellPath(page, path, { trace = null, clickTimeoutMs, mutat
     return { path, clicked: false, error: `Missing upsell control ${selector}` };
   }
   // What this offer sells: what an accept buys, and what a decline turns down.
-  const expectedItems = await selectedUpsellItems(page);
-  // SDK 0.5 markup declares no such items; the SDK's model lists an accept's.
+  // The SDK's own model lists what an SDK 0.5 accept buys; a package id that
+  // older markup leaves on the page says nothing about it.
   const sdkAccept = path === "accept" && SDK_05_UPSELL_ACTION_NAMES.has(action);
+  const expectedItems = sdkAccept ? [] : await selectedUpsellItems(page);
   const offerLines = sdkAccept ? await sdkOfferLines(control) : [];
   const perpetual = await scrollControlIntoView(control);
   // Armed at the click, not before the scroll, and budgeted to outlast a
@@ -6886,17 +6890,24 @@ async function sdkOfferLines(control) {
       || /^selector\.([^.]+)/.exec(around?.getAttribute("data-next-for") || "")?.[1]
       || (selector ? selector.getAttribute("data-next-selector") || "default" : around && (around.getAttribute("data-next-option") || "offer"));
     const lines = id ? await window.next.query(`selector.${id}.lines`) : null;
-    return (lines || []).map((line) => ({ package_id: String(line.package_id), quantity: Number(line.quantity) }));
-  }).catch(() => []);
+    return (lines || []).map(({ package_id, packageId, quantity }) => ({ package_id, packageId, quantity }));
+  }).then(offerItems).catch(() => []);
 }
 
 // The packages and quantities the accept itself asked the order API to add.
 function postedUpsellLines(request) {
   try {
-    return request.postDataJSON().lines.map((line) => ({ package_id: String(line.package_id), quantity: Number(line.quantity) }));
+    return offerItems(request.postDataJSON().lines);
   } catch {
     return [];
   }
+}
+
+// The offer those lines spell. A line that names no package leaves the offer
+// unknown: the ones beside it are not the whole of it.
+function offerItems(lines) {
+  const items = lines.map((line) => ({ package_id: String(line.package_id ?? line.packageId ?? ""), quantity: Number(line.quantity ?? 1) }));
+  return items.every((item) => item.package_id) ? items : [];
 }
 
 function receiptProofEvidence(order) {
@@ -9599,7 +9610,8 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
       if (!response.body || typeof response.body !== "object" || Array.isArray(response.body)) continue;
       if (!(response.status >= 200 && response.status < 300)) continue;
       if (!ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)) continue;
-      const proof = acceptedUpsellProof(extractReceiptLines(response.body), initialLineItems, expectedItems, events, offerLines);
+      // Whether it carries more than the offer is for the proof to judge.
+      const proof = acceptedUpsellProof(extractReceiptLines(response.body), initialLineItems, expectedItems, events, offerLines, { allowOtherLines: true });
       if (proof.ok) return { source: "order_read_back", body: response.body };
     }
     return null;
@@ -9685,7 +9697,7 @@ function acceptedUpsellStepProof(upsell, lateEvidence, proof) {
   };
 }
 
-function acceptedUpsellProof(lines, initialLines, expectedItems, events, offerLines = []) {
+function acceptedUpsellProof(lines, initialLines, expectedItems, events, offerLines = [], { allowOtherLines = false } = {}) {
   if (!Array.isArray(lines) || lines.length === 0) {
     return { ok: false, reason: "final order lines were empty", expected_items: expectedItems || [], matched_lines: [] };
   }
@@ -9716,23 +9728,32 @@ function acceptedUpsellProof(lines, initialLines, expectedItems, events, offerLi
   if (!matchedLines.length) {
     return { ok: false, reason: "no new upsell line appeared after accept", expected_items: [], matched_lines: [] };
   }
-  // SDK 0.5 markup: every package the accept adds needs its own new line. A
-  // line counts units, so a three-unit package added once is a line of three.
-  // A package missing from the campaign's own list cannot be judged.
+  // SDK 0.5 markup: every package the accept adds needs its own new line, and
+  // no other new line may cost money (a free gift is no charge). A package
+  // missing from the campaign's own list cannot be judged, and may be any line.
+  const known = offerLines.filter((item) => campaignPackageMeta(events, item.package_id));
   const unclaimed = [...matchedLines];
-  const missing = offerLines.filter((item) => {
-    const pkg = campaignPackageMeta(events, item.package_id);
-    if (!pkg) return false;
-    const index = unclaimed.findIndex((line) => packageMatchesLine({ quantity: 1, ...pkg }, line, { purchaseMultiplier: item.quantity }));
+  const missing = known.filter((item) => {
+    const index = unclaimed.findIndex((line) => offerItemCanBeLine(item, line, events));
     if (index >= 0) unclaimed.splice(index, 1);
     return index < 0;
   });
-  return {
-    ok: missing.length === 0,
-    reason: missing.length ? `accepted upsell package(s) ${missing.map((item) => `${item.package_id} x${item.quantity}`).join(", ")} not found in the upsell line(s) the order gained: ${matchedLines.map((line) => `${line.title || "(no title)"} x${line.quantity}`).join(", ")}` : null,
-    expected_items: [],
-    matched_lines: missing.length ? [] : matchedLines,
-  };
+  const extra = known.length && known.length === offerLines.length && !allowOtherLines
+    ? unclaimed.filter((line) => Number(line.price) > 0)
+    : [];
+  const listed = (charged) => charged.map((line) => `${line.title || "(no title)"} x${line.quantity}`).join(", ");
+  const reason = missing.length
+    ? `accepted upsell package(s) ${missing.map((item) => `${item.package_id} x${item.quantity}`).join(", ")} not found in the upsell line(s) the order gained: ${listed(matchedLines)}`
+    : extra.length ? `the order also gained ${listed(extra)}, which the accepted offer does not list` : null;
+  return { ok: !reason, reason, expected_items: [], matched_lines: reason ? [] : matchedLines };
+}
+
+// Whether an order line can be this package of an SDK 0.5 offer. A line counts
+// units, so a three-unit package added once is a line of three. A package the
+// campaign's own list does not have can be any line.
+function offerItemCanBeLine(item, line, events) {
+  const pkg = campaignPackageMeta(events, item.package_id);
+  return !pkg || packageMatchesLine({ quantity: 1, ...pkg }, line, { purchaseMultiplier: item.quantity });
 }
 
 // The page a planned path declares step `stepIndex` leads to: the next offer
@@ -9760,11 +9781,13 @@ function declinedUpsellLineFailures(steps, lines, events) {
     // An accept explains a line it bought, at its quantity (as
     // acceptedUpsellProof matches). One whose items are unknown may have
     // bought anything.
-    const explained = (line) => steps.some((other) => other.path === "accept"
-      && canonicalHttpUrl(other.offer_url) !== offerKey
-      && (!other.expected_items?.length || other.expected_items.some((item) => (
+    const explained = (line) => steps.some((other) => {
+      if (other.path !== "accept" || canonicalHttpUrl(other.offer_url) === offerKey) return false;
+      if (other[SDK_OFFER_LINES]?.length) return other[SDK_OFFER_LINES].some((item) => offerItemCanBeLine(item, line, events));
+      return !other.expected_items?.length || other.expected_items.some((item) => (
         Number(line.quantity || 0) === Number(item.quantity || 1) && lineMatchesExpectedUpsell(line, item, events)
-      ))));
+      ));
+    });
     const carried = step.expected_items.filter((item) => upsellLines.some((line) => !explained(line) && lineIsDeclinedItem(line, item, events)));
     if (carried.length) {
       failures.push(`step ${index + 1}: the order carries upsell package(s) ${carried.map((item) => item.package_id).join(", ")} from the offer this path declined (${redactUrlQuery(step.offer_url)})`);
@@ -9828,7 +9851,7 @@ function campaignPackageMeta(events, packageId) {
   for (let index = events.responses.length - 1; index >= 0; index -= 1) {
     const body = events.responses[index]?.body;
     if (!Array.isArray(body?.packages)) continue;
-    const match = body.packages.find((pkg) => String(pkg.ref_id) === target);
+    const match = body.packages.find((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === target);
     if (match) return match;
   }
   return null;

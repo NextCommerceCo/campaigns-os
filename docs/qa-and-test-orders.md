@@ -2537,6 +2537,15 @@ accept/add control, observes the order upsell API mutation, and the final order
 evidence contains the selected upsell package. A pre-purchase bump line marked
 `is_upsell` is not enough to satisfy accepted-upsell proof.
 
+On an SDK 0.5 page the offer is the option that was picked, as the SDK itself
+lists it, or as the accept asked for it when the SDK lists none. A package id
+that older markup leaves on the page does not count. The order has to gain every
+package of that offer at its quantity and no other line that costs money, so an
+item the shopper did not accept, or the offer charged twice, fails the step. A
+free gift is fine, and a line that may belong to an earlier accept nothing has
+verified is not held against a later one. An offer with a package the campaign's
+own list does not have is judged only by the packages QA knows.
+
 For launch-grade proof on funnels with a checkout bump and post-checkout offers,
 use the declared topology instead of a single happy path:
 

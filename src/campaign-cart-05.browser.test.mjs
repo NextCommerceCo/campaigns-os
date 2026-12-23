@@ -346,6 +346,27 @@ browserTest("SDK 0.5: the upsell step clicks data-next-action=\"acceptUpsell\" a
   }
 });
 
+// The stand-in's model lists the offer as `model`; its accept posts `posted`.
+browserTest("SDK 0.5: the offer an accept is judged by is read from the SDK's model, or from the accept when the model leaves a package unnamed", async () => {
+  const PICKED = [{ package_id: "7", quantity: 2 }];
+  for (const [name, model, posted, expected] of [
+    ["the model, spelled as the SDK does", [{ package_id: 7, quantity: 2 }], [{ package_id: 9, quantity: 1 }], PICKED],
+    ["the model, spelled packageId", [{ packageId: 7, quantity: 2 }], [{ package_id: 9, quantity: 1 }], PICKED],
+    ["a line without an id", [{ quantity: 1 }], [{ package_id: 7, quantity: 2 }], PICKED],
+    ["one line of two without an id", [{ package_id: 7, quantity: 2 }, { quantity: 1 }], [{ packageId: 7, quantity: 2 }, { packageId: 9 }], [...PICKED, { package_id: "9", quantity: 1 }]],
+    ["no id anywhere", [{ quantity: 1 }], [{ quantity: 1 }], []],
+  ]) {
+    const sdk = `window.next = { query: async () => (${JSON.stringify(model)}) };${UPSELL_SDK.replace('body: "{}"', () => `body: '${JSON.stringify({ lines: posted })}'`)}`;
+    const { context, page } = await open("/upsell/", withSdk(fixture("upsell"), sdk));
+    try {
+      const step = await hooks.clickUpsellPath(page, "accept");
+      assert.deepEqual(step[hooks.SDK_OFFER_LINES], expected, name);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 browserTest("SDK 0.5: acceptUpsell and skipUpsell count as the rendered upsell controls", async () => {
   const { context, page } = await open("/upsell/", withSdk(fixture("upsell"), UPSELL_SDK));
   try {

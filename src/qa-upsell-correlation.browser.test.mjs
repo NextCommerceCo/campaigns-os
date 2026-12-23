@@ -17,8 +17,9 @@
 //    to the step by the chain's root request, and a chain with no final
 //    response is not taken as answered (campaigns-os#516).
 // 5. On SDK 0.5 markup the order has to gain what the picked option sells, at
-//    its quantity. When the accept's reply is lost as the page changes, the
-//    order is read again to decide that.
+//    its quantity and nothing else, also on a page that keeps older package
+//    ids. When the accept's reply is lost as the page changes, the order is
+//    read again to decide that.
 //
 // Chromium is not part of `npm ci --ignore-scripts`, so the file skips when it
 // cannot launch locally. The browser CI lane requires Chromium.
@@ -538,15 +539,16 @@ for (const path of ["decline-accept", "decline-decline"]) {
 // picked option's lines, and the accept posts them and opens data-next-go. `posts` makes the page send other
 // lines than the ones picked. With `replyLost` it leaves at once, before the
 // reply's body is there; otherwise it stays long enough for QA to read it.
-const sdk05Offer = ({ posts, replyLost }) => `<!doctype html>
+// `oldMarkup` is what a converted page keeps: the older package id in each option.
+const sdk05Offer = ({ posts = null, replyLost = false, oldMarkup = false, sells = 7, next = "/x/receipt/" }) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>One more thing</title></head>
 <body>
   <div data-next-selector="offer">
-    <div data-next-option="one" data-next-items="7">1 more</div>
-    <div data-next-option="two" data-next-items="7x2" data-next-selected>2 more</div>
+    <div data-next-option="one" data-next-items="${sells}"><p${oldMarkup ? ` data-next-package-id="${sells}"` : ""}>1 more</p></div>
+    <div data-next-option="two" data-next-items="${sells}x2" data-next-selected><p${oldMarkup ? ` data-next-package-id="${sells}"` : ""}>2 more</p></div>
   </div>
-  <button data-next-action="acceptUpsell" data-next-selector-id="offer" data-next-go="/x/receipt/">Add to my order</button>
-  <button data-next-action="skipUpsell" data-next-selector-id="offer" data-next-go="/x/receipt/">No thanks</button>
+  <button data-next-action="acceptUpsell" data-next-selector-id="offer" data-next-go="${next}">Add to my order</button>
+  <button data-next-action="skipUpsell" data-next-selector-id="offer" data-next-go="${next}">No thanks</button>
   <script>
     const order = "/api/v1/orders/" + new URLSearchParams(location.search).get("ref_id") + "/";
     const headers = { authorization: "example-key" };
@@ -568,8 +570,10 @@ const sdk05Offer = ({ posts, replyLost }) => `<!doctype html>
 </body></html>`;
 
 // `charged` is what the order API adds instead of the posted lines; with
-// `readable` false it no longer answers for the order once it has.
-async function runSdk05Offer({ charged = null, posts = null, replyLost = false, readable = true }) {
+// `readable` false it no longer answers for the order once it has. A path of
+// two accepts meets a second offer, whose reply is never lost.
+async function runSdk05Offer({ charged = null, posts = null, replyLost = false, readable = true, oldMarkup = false, path = "accept" }) {
+  const letters = path.split("-").map((_, index) => "ab"[index]);
   const titles = { 7: "Serum", 9: "Protection" };
   const orders = [];
   const reads = [];
@@ -585,10 +589,11 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
     const [, ref, upsells] = /^\/api\/v1\/orders\/(?:([^/]+)\/(upsells\/)?)?$/.exec(url.pathname) || [];
     const order = orders.find((candidate) => candidate.ref_id === ref);
     if (request.method === "POST" && upsells) {
+      const lost = replyLost && !order.lines.some((line) => line.is_upsell);
       for (const { package_id, quantity } of charged || JSON.parse(raw).lines) {
         order.lines.push({ product_title: titles[package_id], product_sku: `PACKAGE-${package_id}`, quantity, is_upsell: true, price_incl_tax: "12.00" });
       }
-      if (!replyLost) return json(201, order);
+      if (!lost) return json(201, order);
       response.writeHead(201, { "content-type": "application/json" });
       return response.write(" ");
     }
@@ -613,7 +618,8 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
     }
     if (url.pathname === "/shim.js") return send(200, await readFile(join(FIXTURES, "shim.js")), "text/javascript");
     if (url.pathname === "/x/checkout/") return send(200, await readFile(join(FIXTURES, "checkout.html")));
-    if (url.pathname === "/x/upsell-a/") return send(200, sdk05Offer({ posts, replyLost }));
+    if (url.pathname === "/x/upsell-a/") return send(200, sdk05Offer({ posts, replyLost, oldMarkup, next: letters.length > 1 ? "/x/upsell-b/" : "/x/receipt/" }));
+    if (url.pathname === "/x/upsell-b/") return send(200, sdk05Offer({ sells: 9 }));
     if (url.pathname === "/x/receipt/") {
       const rows = orders.at(-1).lines.map((line) => `<div data-next-order-item>${line.product_title} x${line.quantity}</div>`).join("");
       return send(200, (await readFile(join(FIXTURES, "receipt.html"), "utf8")).replace("__READ_BACK__", "no").replace("__ROWS__", rows));
@@ -622,8 +628,8 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
-    const result = await runBrowserTestOrders(topologies(`http://127.0.0.1:${server.address().port}`, ["a"]), {
-      "test-order": "accept",
+    const result = await runBrowserTestOrders(topologies(`http://127.0.0.1:${server.address().port}`, letters), {
+      "test-order": path,
       "step-timeout-ms": 18000,
       "order-timeout-ms": 150000,
       "browser-timeout": 10000,
@@ -632,7 +638,7 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
     return {
       step: result.orders[0].upsell_steps[0],
       order: result.orders[0],
-      assertion: result.assertions.find((entry) => entry.id === "browser-test-order:accept"),
+      assertion: result.assertions.find((entry) => entry.id === `browser-test-order:${path}`),
       placed: orders.length,
       reads,
     };
@@ -643,6 +649,7 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
 }
 
 const ACCEPTED_ONE_SERUM = [{ package_id: 7, quantity: 1 }];
+const PICKED = [{ package_id: 7, quantity: 2 }];
 const PROTECTION = [{ package_id: 9, quantity: 1 }];
 const OTHER_THAN_PICKED = /accepted upsell package\(s\) 7 x2 not found in the upsell line\(s\) the order gained: /;
 
@@ -664,6 +671,37 @@ browserTest("SDK 0.5: an accept passes when the picked option is charged, and fa
     assert.ok(run.assertion.actual.includes(gained), run.assertion.actual);
     assert.equal(run.step.verification.accepted_upsell_line_present, false);
   }
+});
+
+browserTest("SDK 0.5: an accept that also charges another item fails, whether its reply was read or lost", { timeout: 150000 }, async () => {
+  const charged = [...PICKED, ...PROTECTION];
+  const [read, lost] = await Promise.all([runSdk05Offer({ charged }), runSdk05Offer({ charged, replyLost: true })]);
+  for (const run of [read, lost]) {
+    assert.equal(run.assertion.status, "fail", run.assertion.actual);
+    assert.match(run.assertion.actual, /the order also gained Protection x1, which the accepted offer does not list/);
+    assert.equal(run.step.verification.accepted_upsell_line_present, false);
+  }
+  assert.equal(read.step.late_evidence, undefined);
+  assert.equal(lost.step.late_evidence?.source, "order_read_back");
+});
+
+browserTest("SDK 0.5: an accept on a page that keeps older package ids is judged by the option that was picked", { timeout: 150000 }, async () => {
+  const [right, oneUnit] = await Promise.all([
+    runSdk05Offer({ oldMarkup: true }),
+    runSdk05Offer({ oldMarkup: true, charged: ACCEPTED_ONE_SERUM }),
+  ]);
+  assert.equal(right.assertion.status, "pass", right.assertion.actual);
+  assert.equal(oneUnit.assertion.status, "fail", oneUnit.assertion.actual);
+  assert.match(oneUnit.assertion.actual, OTHER_THAN_PICKED);
+});
+
+// The first accept's line turns up only with the second's.
+browserTest("SDK 0.5: an accept is not blamed for the line of an earlier one that nothing could verify", { timeout: 150000 }, async () => {
+  const { order, assertion } = await runSdk05Offer({ path: "accept-accept", replyLost: true, readable: false });
+  assert.deepEqual(order.upsell_steps.map((step) => step.verification.accepted_upsell_line_present), [null, true]);
+  assert.equal(order.receipt_line_items.filter((line) => line.is_upsell).length, 2);
+  assert.equal(assertion.status, "manual_review", assertion.actual);
+  assert.match(assertion.actual, /accepted upsell unverified/);
 });
 
 browserTest("SDK 0.5: when the accept's reply is lost as the page changes, the order is read again to decide", { timeout: 150000 }, async () => {

@@ -189,7 +189,7 @@ test("accepted upsell proof requires exact expected quantity", () => {
 
 // An SDK 0.5 accept is judged by the lines its offer adds (the last argument);
 // expected_items is what older markup declares, and is empty there.
-function sdkAcceptProof(accepted, gained, { before = [{ product_title: "Bottle", quantity: 1, product_sku: "BOTTLE" }], packages } = {}) {
+function sdkAcceptProof(accepted, gained, { before = [{ product_title: "Bottle", quantity: 1, product_sku: "BOTTLE" }], packages, ...options } = {}) {
   const { acceptedUpsellProof, extractReceiptLines } = __qaBrowserTestHooks;
   const catalogue = packages || [
     { ref_id: 5, qty: 1, name: "Serum L", product_sku: "SERUM-L", product_id: 70, product_variant_id: 705 },
@@ -197,13 +197,14 @@ function sdkAcceptProof(accepted, gained, { before = [{ product_title: "Bottle",
     { ref_id: 8, qty: 3, name: "Serum 3-pack", product_sku: "SERUM", product_id: 70, product_variant_id: 707 },
     { ref_id: 9, qty: 1, name: "Protection", product_sku: "PLAN", product_id: 90, product_variant_id: 909 },
   ];
-  const upsell = ([title, product_sku, quantity]) => ({ product_title: title, product_sku, quantity, is_upsell: true });
+  const upsell = ([title, product_sku, quantity, price_incl_tax]) => ({ product_title: title, product_sku, quantity, price_incl_tax, is_upsell: true });
   return acceptedUpsellProof(
     extractReceiptLines({ lines: [...before, ...gained.map(upsell)] }),
     extractReceiptLines({ lines: before }),
     [],
     { responses: [{ body: { packages: catalogue } }] },
     accepted.map(([package_id, quantity]) => ({ package_id: String(package_id), quantity })),
+    options,
   );
 }
 
@@ -240,6 +241,45 @@ test("an SDK 0.5 accept fails when the order gained another item or another quan
     assert.equal(proof.ok, false, JSON.stringify([accepted, gained]));
     assert.equal(proof.reason, `accepted upsell package(s) ${missing} not found in the upsell line(s) the order gained: ${charged}`);
     assert.deepEqual(proof.matched_lines, []);
+  }
+});
+
+const SERUM_X2 = ["Serum", "SERUM", 2, "24.00"];
+
+test("an SDK 0.5 accept fails when the order was charged for more than the offer", () => {
+  for (const [accepted, gained, extra] of [
+    [[[7, 2]], [SERUM_X2, ["Protection", "PLAN", 1, "5.00"]], "Protection x1"],
+    // The offer itself, charged twice.
+    [[[7, 2]], [SERUM_X2, SERUM_X2], "Serum x2"],
+    [[[7, 2], [9, 1]], [["Protection", "PLAN", 1, "5.00"], ["Bottle", "BOTTLE", 1, "19.00"], SERUM_X2], "Bottle x1"],
+  ]) {
+    const proof = sdkAcceptProof(accepted, gained);
+    assert.equal(proof.ok, false, JSON.stringify([accepted, gained]));
+    assert.equal(proof.reason, `the order also gained ${extra}, which the accepted offer does not list`);
+    assert.deepEqual(proof.matched_lines, []);
+  }
+});
+
+test("an SDK 0.5 accept is not blamed for a free line, or for one that may be another accept's or an unknown package's", () => {
+  const protection = ["Protection", "PLAN", 1, "5.00"];
+  // A gift costs nothing; a line without a price says nothing about a charge.
+  for (const price of ["0.00", 0, undefined]) {
+    assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2, ["Gift", "GIFT", 1, price]]).ok, true, String(price));
+  }
+  assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2, protection], { allowOtherLines: true }).ok, true);
+  assert.equal(sdkAcceptProof([[7, 2]], [protection], { allowOtherLines: true }).ok, false);
+  assert.equal(sdkAcceptProof([[4, 1], [7, 2]], [SERUM_X2, protection]).ok, true);
+  assert.equal(sdkAcceptProof([], [SERUM_X2, protection]).ok, true);
+});
+
+test("an SDK 0.5 accept is judged by its packages however the package list spells their id", () => {
+  for (const key of ["ref_id", "package_id", "id"]) {
+    const packages = [
+      { [key]: 7, qty: 1, name: "Serum", product_sku: "SERUM" },
+      { [key]: 9, qty: 1, name: "Protection", product_sku: "PLAN" },
+    ];
+    assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2], { packages }).ok, true, key);
+    assert.match(sdkAcceptProof([[7, 2]], [["Protection", "PLAN", 1]], { packages }).reason || "", /package\(s\) 7 x2 not found/, key);
   }
 });
 
@@ -330,6 +370,29 @@ test("an accept explains a declined offer's line only at the accepted item's qua
     "step 1: the order carries upsell package(s) 7 from the offer this path declined (https://shop.example.com/upsell-a/)",
   ]);
   assert.deepEqual(declinedUpsellLineFailures(steps, lines.slice(1), events), []);
+});
+
+test("an SDK 0.5 accept explains a declined offer's line only when its own offer lists it", () => {
+  const { declinedUpsellLineFailures, SDK_OFFER_LINES } = __qaBrowserTestHooks;
+  const events = { responses: [{ body: { packages: [
+    { ref_id: "7", qty: 1, product_id: 70 },
+    { ref_id: "8", qty: 1, product_id: 80 },
+    { ref_id: "9", qty: 1, product_id: 70 },
+  ] } }] };
+  const steps = (...offerLines) => [
+    { path: "decline", offer_url: "https://shop.example.com/upsell-a/", expected_items: [{ package_id: "7", quantity: 1 }] },
+    { path: "accept", offer_url: "https://shop.example.com/upsell-b/", expected_items: [], [SDK_OFFER_LINES]: offerLines },
+  ];
+  const line = (product_id, quantity = 1) => ({ is_upsell: true, quantity, product_id, title: "Add-on" });
+  const carried = ["step 1: the order carries upsell package(s) 7 from the offer this path declined (https://shop.example.com/upsell-a/)"];
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "8", quantity: 1 }), [line(80), line(70)], events), carried);
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "9", quantity: 2 }), [line(70)], events), carried);
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "8", quantity: 1 }), [line(80)], events), []);
+  // The same product, sold by the accepted offer.
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "9", quantity: 2 }), [line(70, 2)], events), []);
+  // An offer nothing is known of, whole or in part, may have sold anything.
+  assert.deepEqual(declinedUpsellLineFailures(steps(), [line(70)], events), []);
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "4", quantity: 1 }), [line(70)], events), []);
 });
 
 test("upsell accept step: order read-back is authoritative over the live API observation", () => {
