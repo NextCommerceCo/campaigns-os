@@ -534,6 +534,19 @@ browserTest("SDK 0.5 guide checkout: the plain pay button places the order", asy
   assert.equal(assertion.status, "pass", assertion.actual);
 });
 
+// Another form's button does something else, whatever its type says.
+browserTest("SDK 0.5 guide landing page and checkout, with a typed Apply button in a coupon form above: the pay button places the order", async () => {
+  const coupon = '<form data-next-action="applyCoupon" onsubmit="return false"><input data-next-field="code"><button type="submit">Apply</button></form>';
+  const { steps, assertion, server } = await runFixture("landing-entry", {
+    edit: { ...landingWith(`${PICKER}${CONTINUE}`), checkout: (html) => guideCheckout(html).replace("<form data-next-checkout", `${coupon}$&`) },
+  });
+  const byName = stepsByName(steps);
+  assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
+  assert.equal(byName.order_submitted.detail, 'clicked "Complete order", taken as the pay button');
+  assert.equal(server.orders.length, 1, "exactly one order was posted");
+  assert.equal(assertion.status, "pass", assertion.actual);
+});
+
 browserTest("SDK 0.5 guide checkout whose pay button is hidden: another plain button is not pressed in its place", async () => {
   const { steps, assertion, server } = await runFixture("landing-entry", {
     edit: { checkout: (html) => guideCheckout(html).replace("<button>Complete order</button>", '<button>Show summary</button><button style="display:none">Complete order</button>') },
@@ -560,6 +573,30 @@ browserTest("SDK 0.5 guide checkout with no pay button: the run says so, and nev
   assert.equal(assertion.status, "fail");
   assert.match(assertion.actual, /no visible pay button on the checkout/);
   assert.doesNotMatch(assertion.actual, /the checkout was submitted/);
+  assert.equal(assertion.evidence.order_creation.classification, "not_created");
+  assert.equal(assertion.evidence.order_creation.submissions_reserved, 0);
+});
+
+// The step's time limit does not stop the look for the button, and the page
+// stays open a moment longer. An order placed then is one the run says does not
+// exist, so it places a second.
+browserTest("a pay button that turns up after the submit step has ended is not pressed, and no order starts", async (t) => {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  const pages = Object.getPrototypeOf(await browser.newPage());
+  await browser.close();
+  const { close } = pages;
+  t.mock.method(pages, "close", async function (...options) {
+    await this.evaluate(() => { document.querySelector("form button").style.display = ""; });
+    await this.waitForTimeout(1500);
+    return close.apply(this, options);
+  });
+  const { steps, assertion, server } = await runFixture("checkout-selector", {
+    edit: { checkout: (html) => html.replace('<button type="submit">', '<button type="submit" style="display:none">') },
+    args: { "step-timeout-ms": 8000, "max-order-creations": 2 },
+  });
+  assert.equal(stepsByName(steps).order_submitted.status, "timeout");
+  assert.equal(server.orders.length, 0, "no order was posted");
   assert.equal(assertion.evidence.order_creation.classification, "not_created");
   assert.equal(assertion.evidence.order_creation.submissions_reserved, 0);
 });
@@ -791,6 +828,18 @@ browserTest("SDK 0.5 guide split checkout: each data-next-step form leads on, an
   assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
   assert.equal(server.orders.length, 1, "exactly one order, placed from the payment page");
   assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "pass");
+});
+
+// A page that shows no email box yet: the run presses the first button that
+// says checkout or continue to get to the form. Here that is the wallet's box.
+browserTest("SDK 0.5 split checkout: a wallet button that says checkout is not pressed to get to the form", async () => {
+  const wallet = (html) => guideStep(html).replace("<div data-next-express>", '<div data-next-express class="buttons">').replace(">PayPal</button>", ' style="width:100%">Checkout with PayPal</button>');
+  const folded = (html) => wallet(html).replace(/<input data-next-checkout-field="email"[^>]*>/, "<details><summary>Email</summary>$&</details>");
+  for (const [information, ...expected] of [[folded, 0, "fail", "not_created"], [wallet, 1, "pass", undefined]]) {
+    const { result, server } = await runMultiStep("three-step-checkout", threeStepTopologies, {}, { ...guideSteps, information });
+    const { status, actual, evidence } = result.assertions.find((entry) => entry.id === "browser-test-order:checkout");
+    assert.deepEqual([server.orders.length, status, evidence.order_creation?.classification], expected, actual);
+  }
 });
 
 const SUMMARY = "<button>Show summary</button>";
