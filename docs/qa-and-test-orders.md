@@ -2034,6 +2034,18 @@ after the checkout was reached — a cart call the entry page made before the
 hand-off says nothing about the checkout's cart. There is no flag to skip the
 guard.
 
+**`order_submitted` — the pay button.** The runner clicks the page's
+`button[os-checkout-payment="combo"]` or its first `button[type="submit"]`. On
+a page with neither, it clicks the plain `<button>` the SDK 0.5 guide ends
+`form[data-next-checkout]` with (a browser submits the form with such a
+button), when exactly one visible button in that form can be the pay button.
+Express wallets, SDK actions, package cards and options, and discount-code
+buttons are set aside, and a button outside the form is never considered. The
+lookup comes before the creation reservation: a checkout with no visible pay
+button, or with several plain ones and none marked, fails by name as
+`not_created` and is never reported as submitted. Adding `type="submit"` to
+the pay button settles either.
+
 ### Package/bundle card selection and coupons
 
 Two flags target funnels the default-tier drive cannot prove:
@@ -2254,7 +2266,7 @@ deciding what to do next, it classifies what the attempt did to the store:
 
 | Classification | What it means | What the runner does |
 |---|---|---|
-| `not_created` | The path failed before the checkout was submitted (including the runner's own named refusals: `cart_entry_unresolved`, `cart_entry_control_missing`, `cart_entry_no_navigation`, `cart_entry_variant_unfilled`, `cart_empty_before_submit`), or the platform rejected every order create it saw. Nothing reached the store. | Re-runs the path once, if the creation budget has a slot no still-unrun planned path needs. This is the bounded retry for a transient miss; the re-run decides the assertion. |
+| `not_created` | The path failed before the checkout was submitted (including the runner's own named refusals: `cart_entry_unresolved`, `cart_entry_control_missing`, `cart_entry_no_navigation`, `cart_entry_variant_unfilled`, `cart_empty_before_submit`, or a checkout with no pay button), or the platform rejected every order create it saw. Nothing reached the store. | Re-runs the path once, if the creation budget has a slot no still-unrun planned path needs. This is the bounded retry for a transient miss; the re-run decides the assertion. |
 | `created` | An order exists and was read back — the failure happened after the purchase (most often a receipt that did not render its line items). | Runs a **read-only recovery pass**: reloads the receipt the order already produced, re-reads the persisted order, and re-checks the buyer-visible receipt surface and the voucher read-back. It clicks nothing, applies nothing, and submits nothing. |
 | `ambiguous` | The submit may have created an order this runner cannot see: a ref id with an unusable read-back, a lost create response, a network-failed create, or a 4xx that follows an earlier 2xx on the same endpoint. | Stops. It never resubmits, and the assertion names the check an operator should run — look for an existing order against the run's QA email or the observed ref id. |
 

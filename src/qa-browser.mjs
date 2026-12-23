@@ -4452,10 +4452,13 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       if (cartBeforeSubmit.empty) {
         throw codedError(CART_ENTRY_CODES.CART_EMPTY_BEFORE_SUBMIT, cartEmptyMessage(cartBeforeSubmit));
       }
+      // Found before the reservation: a checkout with no pay button to click was
+      // never submitted, and the failure must say so.
+      const payButton = await findPayButton(page);
       // Last gate before a real purchase. It throws rather than clicking, so an
       // exhausted budget can never be discovered by counting orders afterwards.
       if (typeof reserveOrderCreation === "function") reserveOrderCreation();
-      await submitCheckout(page);
+      await submitCheckout(payButton);
       await waitForCheckoutResult(page, events);
     }, { timeoutMs: budget(), evidence: () => (cartBeforeSubmit ? { cart_before_submit: cartBeforeSubmit } : null) });
   } catch (error) {
@@ -5980,6 +5983,7 @@ async function firstUsableCouponInput(page) {
 // button spelled any other way is not wired by the SDK, so it is found (if at
 // all) by its visible text like any hand-rolled control.
 const COUPON_APPLY_CONTROL_SELECTOR = '[data-next-coupon="apply"]';
+const COUPON_APPLY_TEXT = /^\s*apply\s*(?:code|coupon|discount)?\s*$/i;
 
 // The explicit branch is taken only when the SDK control is visible and the
 // click lands; a hidden or unclickable control (a collapsed disclosure, an
@@ -5991,7 +5995,7 @@ async function clickCouponApplyControl(page, input) {
     const clicked = await explicit.click({ timeout: 5000 }).then(() => true, () => false);
     if (clicked) return "clicked explicit apply control";
   }
-  const clicked = await clickVisibleControlByText(page, /^\s*apply\s*(?:code|coupon|discount)?\s*$/i, { within: "form" }).catch(() => false);
+  const clicked = await clickVisibleControlByText(page, COUPON_APPLY_TEXT, { within: "form" }).catch(() => false);
   if (clicked) return "clicked visible apply control";
   await input.press("Enter").catch(() => {});
   return "pressed Enter in the coupon input";
@@ -6391,10 +6395,50 @@ async function clickCreditPaymentMethod(page) {
   }
 }
 
-async function submitCheckout(page) {
+// The button that pays. A page that marks or types it keeps that choice. The
+// SDK 0.5 guide writes a plain <button> in the checkout form, which a browser
+// submits the form with, so on a page with neither it is that one, when it is
+// the only one it can be. Anything else is refused by name.
+async function findPayButton(page) {
   await closeAddressAutocomplete(page);
-  const submit = page.locator('button.submit-button[os-checkout-payment="combo"], button[os-checkout-payment="combo"], button[type="submit"]').first();
-  await submit.waitFor({ state: "visible" });
+  const marked = page.locator('button.submit-button[os-checkout-payment="combo"], button[os-checkout-payment="combo"], button[type="submit"]').first();
+  const plain = await marked.count() ? [] : await checkoutSubmitButtons(page, CHECKOUT_FORM_SELECTOR);
+  if (plain.length > 1) {
+    throw new Error(`the checkout form has ${plain.length} plain buttons (${plain.map(({ text }) => `"${text}"`).join(", ")}) and nothing says which one pays; add type="submit" to the pay button. The checkout was not submitted`);
+  }
+  const submit = plain[0]?.button || marked;
+  await submit.waitFor({ state: "visible" }).catch((error) => {
+    if (error?.name !== "TimeoutError") throw error;
+    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" or os-checkout-payment="combo" and, on a page with neither, a plain <button> in form[data-next-checkout] that is not a wallet, option or discount-code button. The checkout was not submitted');
+  });
+  return submit;
+}
+
+// What else a button in a checkout form can be for: an express wallet (it
+// places its own order), an SDK action, the SDK's discount-code block, or a
+// package card, option or bump.
+const OTHER_FORM_BUTTONS = `[data-next-express-checkout], [data-next-express], [data-next-action], [data-next-coupon], [data-next-toggle-card], ${PACKAGE_CARD_QUERY}`;
+
+// The visible buttons a browser submits `form` with, less the ones above and
+// a hand-written discount code's apply button: the one straight after the code
+// box, with no other field or button between them, or the one the coupon step
+// would click by its text.
+async function checkoutSubmitButtons(page, form) {
+  const buttons = page.locator(`:is(${form}) :is(button[type="submit"], button:not([type]), input[type="submit"])`).filter({ visible: true });
+  const codeBoxes = [...COUPON_INPUT_SELECTORS, '[data-next-field="code"]'].join(", ");
+  const found = await buttons.evaluateAll((elements, { form, others, codeBoxes }) => elements.flatMap((element, index) => {
+    const owner = element.form;
+    const other = element.closest(others);
+    if (!owner?.matches(form) || (other && owner.contains(other))) return [];
+    const controls = Array.from(owner.querySelectorAll('input:not([type="hidden"]), select, textarea, button, iframe'));
+    const before = controls[controls.indexOf(element) - 1];
+    if (before?.matches(codeBoxes) && !["checkbox", "radio"].includes(before.type)) return [];
+    return [{ index, text: String(element.textContent || element.value || "").replace(/\s+/g, " ").trim() }];
+  }), { form, others: OTHER_FORM_BUTTONS, codeBoxes });
+  return found.filter(({ text }) => !COUPON_APPLY_TEXT.test(text)).map(({ index, text }) => ({ text, button: buttons.nth(index) }));
+}
+
+async function submitCheckout(submit) {
   const perpetual = await scrollControlIntoView(submit);
   await clickControl(submit, { forceFallback: false, perpetual });
 }
@@ -9807,6 +9851,7 @@ export const __qaBrowserTestHooks = Object.freeze({
   waitForSdkDisplayReady,
   fillCardExpiry,
   hasVisibleCheckoutFields,
+  findPayButton,
   renderedUpsellControlAssertions,
   orderCurrencyAssertion,
   qaBrowserMissing,

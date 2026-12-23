@@ -112,8 +112,9 @@ function withCardBehaviour(html, behaviour) {
 
 // Serves one fixture under /x/ plus the shim and a fake orders API.
 // cardFields "next-payment" serves checkout with SDK 0.4.41's card iframes;
-// "both" serves the iFrame v1 and 0.4.41 pairs together.
-async function serveFixture(name, { cardFields = "iframe-v1", cardBehaviour = null, lateSdk = false } = {}) {
+// "both" serves the iFrame v1 and 0.4.41 pairs together. `edit` changes a
+// page's HTML before it is served, by page name.
+async function serveFixture(name, { cardFields = "iframe-v1", cardBehaviour = null, lateSdk = false, edit = {} } = {}) {
   const dir = join(FIXTURES, name);
   const orders = [];
   // Page-HTML loads by page name: every checkout load is an SDK boot and a
@@ -152,7 +153,7 @@ async function serveFixture(name, { cardFields = "iframe-v1", cardBehaviour = nu
     if (page) {
       pageLoads[page[1]] += 1;
       try {
-        const html = await readFile(join(dir, `${page[1]}.html`), "utf8");
+        const html = (edit[page[1]] || ((x) => x))(await readFile(join(dir, `${page[1]}.html`), "utf8"));
         const rewrite = page[1] === "checkout" ? CARD_FIELD_REWRITES[cardFields] : null;
         const rewritten = (lateSdk && page[1] === "checkout" ? withLateSdkBoot : (x) => x)(rewrite ? rewrite(html) : html);
         return send(200, page[1] === "checkout" && cardBehaviour ? withCardBehaviour(rewritten, cardBehaviour) : rewritten);
@@ -197,11 +198,11 @@ const ARGS = Object.freeze({
 // beforeRun reads the served pages through the same server the run drives.
 // cardReadyTimeoutMs, when given, replaces the card step's 15 s ready wait
 // (the runner's in-process seam).
-async function runFixture(name, { withLanding = true, cardFields, cardBehaviour, lateSdk, beforeRun = null, cardReadyTimeoutMs } = {}) {
-  const server = await serveFixture(name, { cardFields, cardBehaviour, lateSdk });
+async function runFixture(name, { withLanding = true, cardFields, cardBehaviour, lateSdk, edit, args = {}, beforeRun = null, cardReadyTimeoutMs } = {}) {
+  const server = await serveFixture(name, { cardFields, cardBehaviour, lateSdk, edit });
   try {
     if (beforeRun) await beforeRun(server);
-    const result = await runBrowserTestOrders(topologies(server.base, { withLanding }), { ...ARGS }, `qa-cart-entry-${name}`, { cardReadyTimeoutMs });
+    const result = await runBrowserTestOrders(topologies(server.base, { withLanding }), { ...ARGS, ...args }, `qa-cart-entry-${name}`, { cardReadyTimeoutMs });
     const order = result.orders[0];
     const attemptAssertion = result.assertions.find((entry) => entry.id === "browser-test-order:checkout");
     return { result, order, steps: order?.evidence?.steps || [], assertion: attemptAssertion, server };
@@ -412,6 +413,38 @@ browserTest("landing-entry-empty-cart: an empty cart at submit time fails by nam
   assert.match(attempt.actual, /cart_empty_before_submit/);
   assert.equal(order.ok, false);
   assert.equal(assertion.evidence.order_creation.action, "rerun", "a not_created failure keeps its bounded re-run");
+});
+
+// A checkout as the SDK 0.5 guide writes it: a bare data-next-checkout form
+// that ends in a plain <button>, which a browser submits the form with.
+const guideCheckout = (html) => html
+  .replace("<form data-fixture-checkout>", "<form data-next-checkout data-fixture-checkout>")
+  .replace('<button type="submit">Complete order</button>', "<button>Complete order</button>");
+
+browserTest("SDK 0.5 guide checkout: the plain pay button places the order", async () => {
+  const { steps, assertion, server } = await runFixture("landing-entry", { edit: { checkout: guideCheckout } });
+  const byName = stepsByName(steps);
+  assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
+  assert.equal(server.orders.length, 1, "exactly one order was posted");
+  assert.equal(assertion.status, "pass", assertion.actual);
+});
+
+// Before, the pay button was looked for after the order was reserved, so a
+// checkout without one was reported as submitted with an unknown outcome.
+browserTest("SDK 0.5 guide checkout with no pay button: the run says so, and never that the checkout was submitted", async () => {
+  const { steps, assertion, server } = await runFixture("landing-entry", {
+    edit: { checkout: (html) => guideCheckout(html).replace("<button>Complete order</button>", '<input name="promo_code"><button>Apply</button>') },
+    args: { "browser-timeout": 3000 },
+  });
+  const byName = stepsByName(steps);
+  assert.equal(byName.order_submitted.status, "failed");
+  assert.match(byName.order_submitted.error, /^no visible pay button on the checkout/);
+  assert.equal(server.orders.length, 0, "no order was posted");
+  assert.equal(assertion.status, "fail");
+  assert.match(assertion.actual, /no visible pay button on the checkout/);
+  assert.doesNotMatch(assertion.actual, /the checkout was submitted/);
+  assert.equal(assertion.evidence.order_creation.classification, "not_created");
+  assert.equal(assertion.evidence.order_creation.submissions_reserved, 0);
 });
 
 browserTest("no-entry-resolvable: no selector on checkout and no entry page is a named failure at the entry step, not a step timeout", async () => {

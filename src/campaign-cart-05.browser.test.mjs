@@ -2,8 +2,9 @@
 // (fixtures/sdk-05): the readiness wait ends on html[data-next-ready] and
 // stops on html[data-next-error], the checkout behaviour probe and the
 // test-order form fill find data-next-field inputs inside a bare
-// form[data-next-checkout], the card expiry is typed into card.expiry, and
-// the upsell step clicks data-next-action="acceptUpsell".
+// form[data-next-checkout], the card expiry is typed into card.expiry, the
+// pay button is found as the guide writes it, and the upsell step clicks
+// data-next-action="acceptUpsell".
 //
 // The pages are the committed fixture's built HTML, served from a routed fake
 // origin; every other request (the jsDelivr loader among them) is aborted. A
@@ -243,6 +244,65 @@ for (const testCountry of [undefined, "United States"]) {
     } finally {
       await context.close();
     }
+  });
+}
+
+// The pay button. The guide ends the checkout form with a plain
+// <button>Complete order</button>. Everything here that is not the pay button
+// also submits, applies or adds something when clicked, so picking it would
+// place an order from the wrong control.
+const COUPON_BOX = '<input name="promo_code" placeholder="Discount code"><button>Apply</button>';
+const OTHER_BUTTONS = `<div data-next-coupon><input name="coupon"><button>Apply coupon</button></div>
+  <div data-next-express><button>Wallet</button></div>
+  <button data-next-express-checkout="paypal">PayPal</button>
+  <button data-next-action="removeItem">Remove</button>
+  <button data-next-option="two" data-next-items="1x2">2 bottles</button>
+  <button data-next-toggle-card data-next-package-id="9">Add protection</button>
+  <button type="button">Details</button>
+  <button form="newsletter">Subscribe</button>
+  <button style="display:none">Complete order (phone)</button>`;
+const PAY = "<button>Complete order</button>";
+const OUTSIDE = `<form data-next-action="applyCoupon"><input data-next-field="code"><button>Apply</button></form><form id="newsletter"></form><button>Menu</button>`;
+
+async function payButtonOn(payBlock) {
+  const html = fixture("checkout")
+    .replace("<form data-next-checkout", `${OUTSIDE}<form data-next-checkout`)
+    .replace('<button type="submit">Complete order</button>', payBlock);
+  const { context, page } = await open("/checkout/", html);
+  try {
+    page.setDefaultTimeout(500);
+    const button = await hooks.findPayButton(page);
+    return await button.evaluate((element) => element.textContent || element.value);
+  } finally {
+    await context.close();
+  }
+}
+
+for (const [name, payBlock, expected] of [
+  ["the guide's plain button", PAY, "Complete order"],
+  ["the plain button among a checkout's other buttons", `${OTHER_BUTTONS}${COUPON_BOX}${PAY}`, "Complete order"],
+  ["a plain button after a consent checkbox named like a promo code", `<label><input type="checkbox" name="promo_emails"> Offers</label>${PAY}`, "Complete order"],
+  ["a typed pay button, before any plain one", '<button>Show summary</button><button type="submit">Pay now</button>', "Pay now"],
+  ["a marked pay button, before any plain one", '<button>Show summary</button><button os-checkout-payment="combo">Pay now</button>', "Pay now"],
+]) {
+  browserTest(`SDK 0.5 pay button: ${name} is the one`, async () => {
+    assert.equal(await payButtonOn(payBlock), expected);
+  });
+}
+
+for (const [name, payBlock, message] of [
+  ["a checkout with none of its own", "", /^Error: no visible pay button on the checkout: .*\. The checkout was not submitted$/],
+  ["wallets, actions, options and a coupon block alone", OTHER_BUTTONS, /^Error: no visible pay button/],
+  ["a discount-code box's button alone, in any language", COUPON_BOX.replace("Apply", "Anwenden"), /^Error: no visible pay button/],
+  ["an Apply button alone, after a code box with no telling name", '<input placeholder="Enter code"><p>One code per order</p><button>Apply</button>', /^Error: no visible pay button/],
+  ["a discount-code form nested in the checkout form, which leaves the pay button outside it", `<form data-next-action="applyCoupon"><input data-next-field="code"><button>Apply</button></form>${PAY}`, /^Error: no visible pay button/],
+  ["a button that does not submit", '<button type="button">Complete order</button>', /^Error: no visible pay button/],
+  ["a hidden plain button", '<button style="display:none">Complete order</button>', /^Error: no visible pay button/],
+  ["a hidden typed pay button beside another plain button", '<button>Show summary</button><button type="submit" style="display:none">Pay now</button>', /^Error: no visible pay button/],
+  ["two plain buttons", `<button>Show summary</button>${PAY}`, /^Error: the checkout form has 2 plain buttons \("Show summary", "Complete order"\) and nothing says which one pays; add type="submit" to the pay button\. The checkout was not submitted$/],
+]) {
+  browserTest(`SDK 0.5 pay button: ${name} is refused by name`, async () => {
+    await assert.rejects(() => payButtonOn(payBlock), message);
   });
 }
 
