@@ -298,9 +298,10 @@ export function summarizeSelectionSurface(surface) {
 //                   page whose own script writes the cart before it navigates
 //                   (campaigns-os#804). It carries no package: the page decides
 //                   the cart, so --select-package cannot name one.
-// Each control reports its visibility, text, and the package id it carries
-// (own attribute, nearest card, or the forcePackageId ref), so the caller can
-// prefer a visible SDK control and honour --select-package in one round trip.
+// Each control reports its visibility, text, and the packages it leaves in the
+// cart (the ones its next page forces, else its own attributes or nearest
+// card), so the caller can prefer a visible SDK control and honour
+// --select-package in one round trip.
 export function cartEntryControlsScript() {
   return ({ selector, checkoutUrl, checkoutButtonSelector = null, bundleCardSelector = null, scriptControlSelector = null }) => {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
@@ -337,17 +338,37 @@ export function cartEntryControlsScript() {
       const match = /^\s*(\d+)\s*(?:x\s*(\d+))?\s*$/i.exec(part);
       return match ? [{ package_id: String(Number(match[1])), quantity: readQuantity(match[2]) }] : [];
     });
+    // The packages a next page's forcePackageId names. The SDK empties the cart
+    // for them, so they replace whatever the control itself adds.
+    const forcedItems = (href) => {
+      try {
+        return (new URL(href, document.baseURI).searchParams.get("forcePackageId") || "").split(",").flatMap((part) => {
+          const [ref, qty] = part.split(":");
+          return clean(ref) ? [{ package_id: clean(ref), quantity: readQuantity(qty) }] : [];
+        });
+      } catch {
+        return [];
+      }
+    };
     const checkout = canonical(checkoutUrl);
-    // Whether an addItem button opens another page, such as a cart page. The
-    // SDK reads data-next-go against the page's own address.
-    const elsewhere = (element) => element.getAttribute("data-next-action") === "addItem"
-      && canonical(element.getAttribute("data-next-go"), location.href) !== checkout;
+    // Whether a click opens no checkout: an addItem button can open another
+    // page, such as a cart page (the SDK reads data-next-go against the page's
+    // own address), and the SDK stops the click on a link that is any other
+    // action.
+    const elsewhere = (element) => {
+      const action = element.getAttribute("data-next-action");
+      return action === "addItem"
+        ? canonical(element.getAttribute("data-next-go"), location.href) !== checkout
+        : Boolean(action) && action !== "checkout" && action !== "add-to-cart";
+    };
     // `index` is the control's position among the elements its own locator
     // matches (the SDK-control selector, or every `a[href]`), so the caller
     // can replay it with nth() instead of rebuilding a selector from the
     // attribute value.
     const actions = Array.from(document.querySelectorAll(selector)).map((element, index) => {
-      const items = readItems(element);
+      const nextUrl = clean(element.getAttribute("data-next-url") || element.getAttribute("data-next-go")) || null;
+      const forced = forcedItems(nextUrl);
+      const items = forced.length ? forced : readItems(element);
       const [line] = items;
       return {
         kind: "add_to_cart",
@@ -356,7 +377,7 @@ export function cartEntryControlsScript() {
         text: label(element),
         package_id: line?.package_id || readPackageId(element),
         quantity: line?.quantity || readQuantity(element.getAttribute("data-next-quantity")),
-        next_url: clean(element.getAttribute("data-next-url") || element.getAttribute("data-next-go")) || null,
+        next_url: nextUrl,
         tag: element.tagName.toLowerCase(),
         ...(items.length ? { items } : {}),
         ...(elsewhere(element) ? { elsewhere: true } : {}),
@@ -365,24 +386,19 @@ export function cartEntryControlsScript() {
     const links = checkout
       ? Array.from(document.querySelectorAll("a[href]")).flatMap((element, index) => {
         const href = element.getAttribute("href");
-        if (canonical(href) !== checkout) return [];
-        let forced = null;
-        try {
-          forced = new URL(href, document.baseURI).searchParams.get("forcePackageId");
-        } catch {
-          forced = null;
-        }
-        if (!forced) return [];
-        const [ref, qty] = forced.split(",")[0].split(":");
+        const items = canonical(href) === checkout ? forcedItems(href) : [];
+        if (!items.length) return [];
         return [{
           kind: "checkout_link",
           index,
           visible: isVisible(element),
           text: label(element),
-          package_id: clean(ref) || null,
-          quantity: readQuantity(qty),
+          package_id: items[0].package_id,
+          quantity: items[0].quantity,
           next_url: href,
           tag: "a",
+          items,
+          ...(elsewhere(element) ? { elsewhere: true } : {}),
         }];
       })
       : [];
@@ -393,6 +409,10 @@ export function cartEntryControlsScript() {
       const nested = Array.from(card.querySelectorAll("[data-next-package-id]")).map((node) => clean(node.getAttribute("data-next-package-id")));
       return [own, ...nested, ...readItems(card).map((line) => line.package_id)].filter(Boolean);
     }))];
+    // What a card sells: its items, each as often as its data-next-quantity says.
+    const cardItems = (card) => readItems(card).map((line) => (
+      { ...line, quantity: line.quantity * readQuantity(card.getAttribute("data-next-quantity")) }
+    ));
     // The cards whose pick a button takes to the checkout: for an addItem, the
     // options of the selector it names; for anything else, the cards whose pick
     // is already in the cart, which a data-next-defer selector's is not.
@@ -409,25 +429,20 @@ export function cartEntryControlsScript() {
         const selectorId = action === "addItem" ? element.getAttribute("data-next-selector-id") || "" : null;
         const taken = cardsFor(selectorId);
         if (!taken.length) return [];
-        if (!isAction) {
-          const href = element.getAttribute("href");
-          if (!checkout || canonical(href) !== checkout) return [];
-          try {
-            if (new URL(href, document.baseURI).searchParams.get("forcePackageId")) return [];
-          } catch {
-            return [];
-          }
-        }
+        const nextUrl = element.getAttribute(isAction ? "data-next-go" : "href");
+        const forced = forcedItems(nextUrl);
+        if (!isAction && (!checkout || canonical(nextUrl) !== checkout || forced.length)) return [];
         return [{
           kind: "checkout_button",
           index,
           visible: isVisible(element),
           text: label(element),
-          package_id: null,
+          package_id: forced[0]?.package_id || null,
           selector_id: selectorId,
-          bundle_package_ids: packageIdsOf(taken),
+          bundle_package_ids: forced.length ? forced.map((line) => line.package_id) : packageIdsOf(taken),
+          bundle_items: forced.length ? [forced] : taken.map(cardItems),
           quantity: 1,
-          next_url: isAction ? element.getAttribute("data-next-go") : element.getAttribute("href"),
+          next_url: nextUrl,
           tag: element.tagName.toLowerCase(),
           ...(elsewhere(element) ? { elsewhere: true } : {}),
         }];
@@ -445,16 +460,16 @@ export function cartEntryControlsScript() {
         tag: element.tagName.toLowerCase(),
       }))
       : [];
-    // A button that opens another page is left out while a visible control
-    // leads to the checkout.
+    // A control that opens no checkout is left out while a visible one does.
     const controls = [...actions, ...links, ...buttons, ...scripted];
     const onward = controls.filter((control) => !control.elsewhere);
     return onward.some((control) => control.visible) ? onward : controls;
   };
 }
 
-// Pick the control to click. A requested --select-package ref must match the
-// control's package id (strict, like selectPackageCard); otherwise a visible
+// Pick the control to click. A requested --select-package ref must match a
+// package the control sells (strict, like selectPackageCard), and one that
+// sells it alone goes before one that sells it with others; otherwise a visible
 // control the page marked data-qa-cart-entry wins (the page declared it),
 // then the first visible SDK control, then the first visible checkout link,
 // and a hidden control is only used when nothing is visible. A marked control
@@ -494,46 +509,46 @@ function chooseUnmarkedControl(controls = [], requested = []) {
       reason: `--select-package requested ${wanted.length} refs, but a landing-page entry can select at most one package before the SDK navigates to checkout`,
     };
   }
-  // A select page's checkout button carries no package of its own: the
-  // requested package is the bundle card the runner clicks before it. Used
-  // only when no add-to-cart control or forcePackageId link carries the ref.
-  const buttons = list.filter((control) => control.kind === "checkout_button");
-  const carriers = list.filter((control) => control.kind !== "checkout_button");
-  const byRef = wanted.length
-    ? carriers.filter((control) => String(control.package_id) === String(wanted[0].packageId))
-    : carriers;
-  if (!byRef.length && buttons.length) {
-    const pick = (pool) => pool.find((control) => control.visible) || pool[0];
-    if (!wanted.length) return { control: pick(buttons), reason: null };
-    const withCard = buttons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(wanted[0].packageId)));
-    if (withCard.length) return { control: pick(withCard), select_card: wanted[0], reason: null };
+  const byKind = (kind) => list.filter((control) => control.kind === kind);
+  const carriers = [...byKind("add_to_cart"), ...byKind("checkout_link")];
+  const buttons = byKind("checkout_button");
+  if (!wanted.length) {
+    const pool = carriers.length ? carriers : buttons;
+    return { control: pool.find((control) => control.visible) || pool[0], reason: null };
+  }
+  const { packageId, quantity = 1, quantityExplicit } = wanted[0];
+  // What a control sells: the lines it adds, or for a select page's checkout
+  // button, which carries no package of its own, those of each card it takes.
+  const linesOf = (control) => control.items || [control];
+  const soldBy = (control) => (control.kind === "checkout_button" ? control.bundle_items || [] : [linesOf(control)]);
+  const isAsked = (line) => String(line.package_id) === String(packageId);
+  // An explicit quantity is a claim about what the click adds, so it is never
+  // downgraded. A bare ref takes whatever a control adds, but only a card of
+  // one, as selectPackageCard does.
+  const fits = (control) => (line) => isAsked(line)
+    && (Number(line.quantity ?? 1) === Number(quantity) || (control.kind !== "checkout_button" && !quantityExplicit));
+  const selling = [...carriers, ...buttons].filter((control) => soldBy(control).some((lines) => lines.some(fits(control))));
+  const alone = selling.filter((control) => soldBy(control).some((lines) => lines.length === 1 && lines.every(fits(control))));
+  // Older cards state no items here, and others sell another quantity:
+  // selectPackageCard takes or refuses those by name.
+  const withCard = buttons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(packageId)));
+  const visible = (pool) => pool.find((control) => control.visible);
+  const control = visible(alone) || visible(selling) || alone[0] || selling[0] || visible(withCard) || withCard[0];
+  if (control) return { control, ...(control.kind === "checkout_button" ? { select_card: wanted[0] } : {}), reason: null };
+
+  const carried = carriers.flatMap(linesOf).filter(isAsked);
+  if (carried.length) {
     return {
       control: null,
-      reason: `--select-package ${wanted[0].packageId}: no bundle card on the entry page carries package ${wanted[0].packageId} (rendered: ${[...new Set(buttons.flatMap((control) => control.bundle_package_ids || []))].join(", ") || "(none)"})`,
+      reason: `--select-package ${packageId}:${quantity}: the entry-page control(s) for package ${packageId} add quantity ${[...new Set(carried.map((line) => line.quantity ?? 1))].join("/")}, not ${quantity}`,
     };
   }
-  if (!byRef.length) {
-    return {
-      control: null,
-      reason: `--select-package ${wanted[0].packageId}: no cart-entry control on the entry page carries package ${wanted[0].packageId} (rendered: ${list.map((control) => control.package_id || "(none)").join(", ")})`,
-    };
-  }
-  // An explicit quantity is a claim about what the click adds. The control
-  // states its own quantity (data-next-quantity, or the forcePackageId
-  // `ref:qty`), so a request the control cannot satisfy is refused rather
-  // than silently downgraded to whatever the control adds.
-  const pool = wanted.length && wanted[0].quantityExplicit
-    ? byRef.filter((control) => Number(control.quantity ?? 1) === Number(wanted[0].quantity))
-    : byRef;
-  if (!pool.length) {
-    return {
-      control: null,
-      reason: `--select-package ${wanted[0].packageId}:${wanted[0].quantity}: the entry-page control(s) for package ${wanted[0].packageId} add quantity ${[...new Set(byRef.map((control) => control.quantity ?? 1))].join("/")}, not ${wanted[0].quantity}`,
-    };
-  }
-  const byKind = (kind) => pool.filter((control) => control.kind === kind);
-  const ordered = [...byKind("add_to_cart"), ...byKind("checkout_link")];
-  return { control: ordered.find((control) => control.visible) || ordered[0], reason: null };
+  return {
+    control: null,
+    reason: buttons.length
+      ? `--select-package ${packageId}: no bundle card on the entry page carries package ${packageId} (rendered: ${[...new Set(buttons.flatMap((entry) => entry.bundle_package_ids || []))].join(", ") || "(none)"})`
+      : `--select-package ${packageId}: no cart-entry control on the entry page carries package ${packageId} (rendered: ${carriers.flatMap(linesOf).map((line) => line.package_id || "(none)").join(", ")})`,
+  };
 }
 
 // evaluate() body: the SDK cart as the page sees it. Reads the public API

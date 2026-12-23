@@ -569,6 +569,43 @@ test("an explicit --select-package quantity must match what the control adds; it
   assert.equal(chooseCartEntryControl([twoPack], [{ packageId: "1", quantity: 1, quantityExplicit: false }]).control, twoPack);
 });
 
+// What an SDK 0.5 control sells: the lines it adds, or one card of its selector.
+const line = (package_id, quantity = 1) => ({ package_id, quantity });
+const adds = (...items) => ({ ...visibleAction, ...items[0], items });
+const takes = (...cards) => ({ ...checkoutButton, bundle_package_ids: cards.flat().map((entry) => entry.package_id), bundle_items: cards });
+
+test("--select-package reads every item a control adds, each at its own quantity", () => {
+  const ask = (quantity, quantityExplicit = true) => [{ packageId: "1", quantity, quantityExplicit }];
+  for (const kit of [adds(line("9"), line("1", 3)), { ...link, ...line("9"), items: [line("9"), line("1", 3)] }]) {
+    assert.equal(chooseCartEntryControl([kit], ask(3)).control, kit);
+    assert.equal(chooseCartEntryControl([kit], ask(1, false)).control, kit, "a bare ref takes the quantity the control adds");
+    assert.match(chooseCartEntryControl([kit], ask(1)).reason, /--select-package 1:1: the entry-page control\(s\) for package 1 add quantity 3, not 1/);
+    assert.match(chooseCartEntryControl([kit], [{ packageId: "7", quantity: 1 }]).reason, /carries package 7 \(rendered: 9, 1\)/);
+  }
+});
+
+test("--select-package takes the control or selector that sells the package alone, then one that sells it with others", () => {
+  const ask = (packageId, quantity) => [{ packageId, quantity: quantity || 1, quantityExplicit: Boolean(quantity) }];
+  const [kitButton, single] = [adds(line("1"), line("9")), adds(line("1"))];
+  const [kitCards, singleCards] = [takes([line("1"), line("9")], [line("1", 2), line("9")]), takes([line("1", 2)], [line("1")])];
+  for (const [controls, wanted, expected] of [
+    [[kitButton, single], ask("1"), single],
+    [[kitButton, single], ask("9"), kitButton],
+    [[kitButton, singleCards], ask("1", 1), singleCards],
+    [[kitCards, singleCards], ask("1"), singleCards],
+    [[kitCards, singleCards], ask("1", 2), singleCards],
+    [[kitCards, singleCards], ask("9"), kitCards],
+    [[single, singleCards], ask("1", 2), singleCards],
+    [[takes([line("1", 2), line("9")]), kitCards], ask("1", 1), kitCards],
+    [[kitButton, { ...single, visible: false }], ask("1"), kitButton],
+    [[kitCards, { ...singleCards, visible: false }], ask("1"), kitCards],
+  ]) {
+    const { control, select_card: card } = chooseCartEntryControl(controls, wanted);
+    assert.equal(control, expected);
+    assert.equal(card, control.kind === "checkout_button" ? wanted[0] : undefined);
+  }
+});
+
 test("the pre-submit guard trusts the SDK read first, the cart API second, and never guesses", () => {
   assert.deepEqual(assessCartBeforeSubmit({ readable: true, source: "window.next", count: 0, line_count: 0, package_ids: [] }), {
     empty: true, source: "window.next", count: 0, line_count: 0, package_ids: [],

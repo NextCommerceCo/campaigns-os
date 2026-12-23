@@ -4865,10 +4865,15 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   // selects for itself; otherwise the page's pre-selected card stands.
   let cardSelection = null;
   const selectedCards = [];
-  if (control.kind === "checkout_button") {
-    cardSelection = choice.select_card ? await selectPackageCard(page, choice.select_card, selectedCards) : null;
-    control.package_id = choice.select_card?.packageId || await selectedBundleCardPackage(page, control.selector_id);
+  if (choice.select_card) {
+    // Another offer on the page can have the same card: only one whose pick
+    // this button takes along will do.
+    const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.deferred);
+    cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
   }
+  // The package asked for, else the first one the control adds or takes along.
+  control.package_id = selectedPackages[0]?.packageId || control.package_id
+    || (control.kind === "checkout_button" ? await selectedBundleCardPackage(page, control.selector_id) : null);
   // Each bundle slot may need a variant (size, colour) before the page lets
   // Next through (campaigns-os#667). Fill every visible empty slot variant
   // select with its first in-stock option now, after the card that decides
@@ -5103,11 +5108,15 @@ async function fillSlotVariants(page) {
 }
 
 // The package of the bundle card a select page shows as selected, or null.
-// `selectorId` limits it to the SDK 0.5 selector the clicked button names.
+// `selectorId` limits it to the SDK 0.5 selector the clicked button names;
+// without one, a data-next-defer selector's pick is not in the cart.
 async function selectedBundleCardPackage(page, selectorId = null) {
   return page.evaluate(({ cardSelector, selectorId }) => {
+    const taken = (selector) => (selectorId
+      ? (selector?.getAttribute("data-next-selector") || "default") === selectorId
+      : !selector?.hasAttribute("data-next-defer"));
     const card = Array.from(document.querySelectorAll(cardSelector)).find((node) => (
-      (!selectorId || (node.closest("[data-next-selector]")?.getAttribute("data-next-selector") || "default") === selectorId)
+      taken(node.closest("[data-next-selector]"))
       && (node.classList.contains("next-selected") || node.getAttribute("data-next-selected") === "true" || node.getAttribute("aria-checked") === "true")
     ));
     const holder = card && (card.hasAttribute("data-next-package-id") ? card : card.querySelector("[data-next-package-id]"));
@@ -5118,14 +5127,15 @@ async function selectedBundleCardPackage(page, selectorId = null) {
 
 // What leaving the entry page puts in the cart, as cards: the packages a
 // forcePackageId link names, those an add-to-cart control adds, or the
-// card(s) selected on the page.
+// card(s) selected on the page. A button takes the pick of a data-next-defer
+// selector only when it names the selector; a page's own script may take any.
 async function entryPageCards(page, control) {
   const forced = parseCart(forcedPackageIds(control.next_url));
   if (forced.length) return [{ items: forced.map(({ packageId, quantity }) => ({ package_id: packageId, quantity })) }];
   if (control.kind === "add_to_cart" && control.package_id) {
     return [{ items: control.items || [{ package_id: control.package_id, quantity: control.quantity }] }];
   }
-  return selectedPageCards(page);
+  return selectedPageCards(page, (option) => control.kind === "script_cart" || option.selector_id === control.selector_id);
 }
 
 function forcedPackageIds(href) {
@@ -5136,8 +5146,11 @@ function forcedPackageIds(href) {
   }
 }
 
-async function selectedPageCards(page) {
-  return (await checkoutDisplayEvidence(page)).selected_bundle_items || [];
+// The selected card(s) whose pick the cart carries on from this page. A
+// data-next-defer selector only remembers its pick until something adds it.
+async function selectedPageCards(page, addedDeferred = () => false) {
+  const inCart = (option) => !option.deferred || addedDeferred(option);
+  return (await checkoutDisplayEvidence(page, { counts: inCart })).selected_bundle_items || [];
 }
 
 // One checkout_step rung: the page must be on this step, its form's submit is
@@ -5681,8 +5694,10 @@ async function selectRequestedPackages(page, requested, cards = []) {
   return details.join("; ");
 }
 
-async function selectPackageCard(page, item, cards = []) {
-  const candidate = resolvePackageCardCandidate(await renderedPackageCardCandidates(page), item);
+// `takes` limits the search to the cards the caller can use.
+async function selectPackageCard(page, item, cards = [], takes = () => true) {
+  const offered = async () => (await renderedPackageCardCandidates(page)).filter(takes);
+  const candidate = resolvePackageCardCandidate(await offered(), item);
   const selector = packageCardClickSelector(candidate);
   const target = page.locator(selector).first();
   const perpetual = await scrollControlIntoView(target);
@@ -5696,7 +5711,7 @@ async function selectPackageCard(page, item, cards = []) {
   }
   // Re-read after the click. Dynamic selectors may rewrite bundle contents;
   // the composition at submit time, not the pre-click markup, is the proof.
-  const selected = resolvePackageCardCandidate(await renderedPackageCardCandidates(page), item);
+  const selected = resolvePackageCardCandidate(await offered(), item);
   if (packageCardIdentity(selected) !== packageCardIdentity(candidate)) {
     throw new Error(`--select-package ${item.packageId}: rendered selection changed to a different card after click`);
   }
@@ -5790,6 +5805,10 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         const inUpsell = Boolean(upsellParent && upsellParent !== card);
         standaloneOption = !inSelector && !inUpsell;
         candidate.option_id = optionId;
+        if (inSelector) {
+          candidate.selector_id = selectorParent.getAttribute("data-next-selector") || "default";
+          candidate.deferred = selectorParent.hasAttribute("data-next-defer");
+        }
         if (standaloneOption) candidate.standalone_option = true;
         if (!items && rawItems) candidate.option = {
           rawItems,
@@ -5810,8 +5829,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
           if (optionSelector) {
             if (inSelector) {
               const selectorId = selectorParent.getAttribute("data-next-selector") || "";
-              const selectorPrefix = selectorId ? `[data-next-selector="${esc(selectorId)}"]` : "[data-next-selector]";
-              candidate.click_selector = `${selectorPrefix} ${optionSelector}`;
+              candidate.click_selector = `[data-next-selector="${esc(selectorId)}"] ${optionSelector}`;
             } else {
               candidate.click_selector = optionSelector;
             }
@@ -6950,7 +6968,8 @@ function checkoutTotalSelectors() {
   return [...CHECKOUT_TOTAL_SELECTORS];
 }
 
-async function checkoutDisplayEvidence(browserPage) {
+// `counts` says which selected SDK 0.5 options belong in it.
+async function checkoutDisplayEvidence(browserPage, { counts = () => true } = {}) {
   const display = await browserPage.evaluate(async (totalSelectors) => {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
     const ID_ATTRIBUTES = ["data-package-id", "data-next-package-id", "data-next-bundle-id"];
@@ -7081,6 +7100,8 @@ async function checkoutDisplayEvidence(browserPage) {
       .flatMap((card) => declaredItems(card)?.map((item) => item.package_id) || [idOf(card)])
       .filter(Boolean);
     const optionData = (card) => ({
+      selector_id: card.closest("[data-next-selector]").getAttribute("data-next-selector") || "default",
+      deferred: card.closest("[data-next-selector]").hasAttribute("data-next-defer"),
       bundle_id: card.getAttribute("data-next-option") || null,
       rawItems: card.getAttribute("data-next-items"),
       quantity: card.getAttribute("data-next-quantity"),
@@ -7135,7 +7156,7 @@ async function checkoutDisplayEvidence(browserPage) {
   }));
   if (!display.options && !display.bumps) return display;
   const { options = [], bumps = [], ...evidence } = display;
-  const optionCards = options.map((option) => ({ bundle_id: option.bundle_id, items: sdkOptionItems(option) }));
+  const optionCards = options.filter(counts).map((option) => ({ bundle_id: option.bundle_id, items: sdkOptionItems(option) }));
   const bumpItems = bumps.flatMap((option) => sdkOptionItems(option) || []);
   const selectedIds = optionCards.flatMap((card) => (card.items || []).map((item) => item.package_id));
   evidence.selected_bundle_items.push(...optionCards);

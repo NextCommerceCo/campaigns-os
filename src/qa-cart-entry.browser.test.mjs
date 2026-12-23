@@ -438,13 +438,18 @@ const BUY_PICK = '<button data-next-action="addItem" data-next-selector-id="main
 const ADD_AND_LEAVE = '<button data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-go="/x/receipt/">Add to cart</button>';
 const landingWith = (markup) => ({ landing: (html) => html.replace(/<button type="button" data-next-action="add-to-cart".*<\/button>/, markup) });
 
-for (const [name, markup, args, kind, line] of [
+for (const [name, markup, args, kind, ...lines] of [
   ["a selector and a plain link", `${ADD_ON}${BUMP}${PICKER}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["a selector's other option, asked for with --select-package,", `${PICKER}${CONTINUE}`, { "select-package": "1:1" }, "checkout_button", ["Package 1", 1]],
   ["an addItem button with its own package", '<button data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-replace data-next-go="/x/checkout/">Buy now</button>', {}, "add_to_cart", ["Package 1", 2]],
   ["a link beside an addItem button that opens another page", `${ADD_AND_LEAVE}<a href="/x/checkout/?forcePackageId=1">Buy now</a>`, {}, "checkout_link", ["Package 1", 1]],
   ["a picked option's plain link beside a button that opens another page", `${PICKER}${ADD_AND_LEAVE.replace('data-next-package-id="1"', 'data-next-selector-id="main"')}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["an addItem button that names a deferred selector", `<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${CONTINUE}${DEFERRED_PICKER}${BUY_PICK}`, {}, "checkout_button", ["Package 1", 3]],
+  ["a selector and a plain link, below a deferred selector the link does not use,", `${CONTINUE}<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${PICKER}`, {}, "checkout_button", ["Package 1", 3]],
+  ["a plain link below one whose click the SDK stops for another action", `${PICKER}<a href="/x/checkout/" data-next-action="removeItem" data-next-package-id="9" onclick="event.preventDefault()">Remove</a>${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
+  ["an addItem button whose second item is asked for with --select-package", '<button data-next-action="addItem" data-next-items="9, 1x3" data-next-go="/x/checkout/">Buy the kit</button>', { "select-package": "1:3" }, "add_to_cart", ["Package 9", 1], ["Package 1", 3]],
+  ["a forcePackageId link whose second package is asked for with --select-package", '<a href="/x/checkout/?forcePackageId=9:1,1:3">Buy the kit</a>', { "select-package": "1:3" }, "checkout_link", ["Package 9", 1], ["Package 1", 3]],
+  ["an addItem button whose next page forces the package --select-package asks for", '<button data-next-action="addItem" data-next-package-id="9" data-next-go="/x/checkout/?forcePackageId=1:2">Buy now</button>', { "select-package": "1:2" }, "add_to_cart", ["Package 1", 2]],
 ]) {
   browserTest(`SDK 0.5 guide landing page: ${name} fills the cart, and the order carries the pick`, async () => {
     const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args });
@@ -453,8 +458,32 @@ for (const [name, markup, args, kind, line] of [
     assert.equal(byName.entered_via_landing.evidence.control_kind, kind);
     assert.equal(byName.entered_via_landing.evidence.package_id, "1");
     assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
-    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [[line]]);
+    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [lines]);
     assert.equal(assertion.status, "pass", assertion.actual);
+  });
+}
+
+// Two offers on one landing page, each with a button of its own. The order
+// must hold only what the pressed button sells, and be checked only by that.
+const offer = (id, ...options) => `<div data-next-selector="${id}" data-next-defer>${options.map((items, index) => `<div data-next-option="${index}" data-next-items="${items}">${items}</div>`).join("")}</div><button data-next-action="addItem" data-next-selector-id="${id}" data-next-go="/x/checkout/">Buy ${id}</button>`;
+
+for (const [name, markup, args, button, lines] of [
+  ["a kit first, and the package asked for alone", offer("kit", "1, 2") + offer("single", "1x2", "1"), { "select-package": "1:1" }, "Buy single", [["Package 1", 1]]],
+  ["a kit with two of it first, and the package asked for alone", offer("kit", "1x2, 2") + offer("single", "1x2", "1"), { "select-package": "1:1" }, "Buy single", [["Package 1", 1]]],
+  ["the package asked for alone in both", offer("first", "1x2", "1") + offer("second", "1x3", "1"), { "select-package": "1:1" }, "Buy first", [["Package 1", 1]]],
+  ["the kit asked for by its own package", offer("single", "1") + offer("kit", "1, 2"), { "select-package": "2" }, "Buy kit", [["Package 1", 1], ["Package 2", 1]]],
+  ["the same package at another quantity in the other, and nothing asked for", offer("first", "1x2", "1") + offer("second", "1x3", "1"), {}, "Buy first", [["Package 1", 2]]],
+]) {
+  browserTest(`SDK 0.5 landing page with two offers, ${name}: the right one is bought, and the order check passes`, async () => {
+    const catalogue = (html) => html.replace("</body>", `<script>fetch("${CATALOGUE_PATH}");</script></body>`);
+    const { result, steps, assertion, server } = await runFixture("landing-entry", { edit: { ...landingWith(markup), checkout: catalogue }, args });
+    const byName = stepsByName(steps);
+    assert.equal(byName.entered_via_landing.status, "ok", byName.entered_via_landing.error);
+    assert.equal(byName.entered_via_landing.evidence.control_text, button);
+    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [lines]);
+    assert.equal(assertion.status, "pass", assertion.actual);
+    const parity = result.assertions.find((entry) => entry.id === "browser-order-display-parity:checkout");
+    assert.equal(parity.status, "pass", parity.actual);
   });
 }
 
@@ -466,6 +495,8 @@ for (const [name, markup, args, message] of [
   ["an addItem button that opens no page", ADD_ON, {}, /no add-to-cart control/],
   ["an addItem button that names a selector the page does not have", `${DEFERRED_PICKER}${BUY_PICK.replace('"main"', '"mian"')}`, {}, /no add-to-cart control/],
   ["an addItem button that adds another quantity than --select-package asks for", '<button data-next-action="addItem" data-next-items="1x3" data-next-go="/x/checkout/">Buy 3</button>', { "select-package": "1:1" }, /add quantity 3, not 1/],
+  ["an addItem button whose next page forces another package than --select-package asks for", '<button data-next-action="addItem" data-next-package-id="1" data-next-go="/x/checkout/?forcePackageId=9">Buy now</button>', { "select-package": "1" }, /carries package 1 \(rendered: 9\)/],
+  ["an addItem button that names a selector, when its next page forces another package than --select-package asks for,", `${DEFERRED_PICKER}${BUY_PICK.replace("/x/checkout/", "/x/checkout/?forcePackageId=9")}`, { "select-package": "1:1" }, /carries package 1 \(rendered: 9\)/],
 ]) {
   browserTest(`SDK 0.5 landing page: ${name} is no way into the checkout, and no order starts`, async () => {
     const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args });
