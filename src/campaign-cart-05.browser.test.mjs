@@ -260,18 +260,20 @@ const OTHER_BUTTONS = `<div data-next-coupon><input name="coupon"><button>Apply 
   <button data-next-toggle-card data-next-package-id="9">Add protection</button>
   <button type="button">Details</button>
   <button form="newsletter">Subscribe</button>
-  <button style="display:none">Complete order (phone)</button>`;
+  <button style="display:none">Complete order</button>`;
 const PAY = "<button>Complete order</button>";
 const OUTSIDE = `<form data-next-action="applyCoupon"><input data-next-field="code"><button>Apply</button></form><form id="newsletter"></form><button>Menu</button>`;
 
-async function payButtonOn(payBlock) {
-  const html = fixture("checkout")
+// `later` runs in the page once the button is found, before it is read.
+async function payButtonOn(payBlock, { edit = (html) => html, timeout = 500, later = null } = {}) {
+  const html = edit(fixture("checkout")
     .replace("<form data-next-checkout", `${OUTSIDE}<form data-next-checkout`)
-    .replace('<button type="submit">Complete order</button>', payBlock);
+    .replace('<button type="submit">Complete order</button>', payBlock));
   const { context, page } = await open("/checkout/", html);
   try {
-    page.setDefaultTimeout(500);
-    const button = await hooks.findPayButton(page);
+    page.setDefaultTimeout(timeout);
+    const { button } = await hooks.findPayButton(page);
+    if (later) await page.evaluate(later);
     return await button.evaluate((element) => element.textContent || element.value);
   } finally {
     await context.close();
@@ -299,12 +301,29 @@ for (const [name, payBlock, message] of [
   ["a button that does not submit", '<button type="button">Complete order</button>', /^Error: no visible pay button/],
   ["a hidden plain button", '<button style="display:none">Complete order</button>', /^Error: no visible pay button/],
   ["a hidden typed pay button beside another plain button", '<button>Show summary</button><button type="submit" style="display:none">Pay now</button>', /^Error: no visible pay button/],
+  ["a hidden plain pay button beside another plain button", '<button>Show summary</button><button style="display:none">Complete order</button>', /^Error: the checkout form has 2 plain buttons \("Show summary", "Complete order"\) and nothing says which one pays/],
   ["two plain buttons", `<button>Show summary</button>${PAY}`, /^Error: the checkout form has 2 plain buttons \("Show summary", "Complete order"\) and nothing says which one pays; add type="submit" to the pay button\. The checkout was not submitted$/],
 ]) {
   browserTest(`SDK 0.5 pay button: ${name} is refused by name`, async () => {
     await assert.rejects(() => payButtonOn(payBlock), message);
   });
 }
+
+// The page can change before the click, as when a cart bar appears on scroll.
+browserTest("SDK 0.5 pay button: a button that turns up above it later does not take its place", async () => {
+  const bar = '<div id="bar" hidden><button data-next-action="removeItem">Remove</button></div>';
+  assert.equal(await payButtonOn(`${bar}${PAY}`, { later: () => { document.querySelector("#bar").hidden = false; } }), "Complete order");
+  assert.equal(await payButtonOn(`<div id="bar"></div>${PAY}`, { later: () => { document.querySelector("#bar").innerHTML = '<button data-next-action="removeItem">Remove</button>'; } }), "Complete order");
+});
+
+// 0.4.x markup keeps the old rule: only a typed or marked button pays, and one
+// the page adds late is waited for.
+browserTest("a checkout form in 0.4.x markup never pays with a plain button", async () => {
+  const older = (html) => html.replace(/ data-next-go="[^"]*"/, "").replaceAll("data-next-field=", "data-next-checkout-field=");
+  await assert.rejects(() => payButtonOn(PAY, { edit: older }), /^Error: no visible pay button/);
+  const late = `<button>Show summary</button><div id="late"></div><script>setTimeout(() => { document.querySelector("#late").innerHTML = '<button type="submit">Pay now</button>'; }, 400);</script>`;
+  assert.equal(await payButtonOn(late, { edit: older, timeout: 5000 }), "Pay now");
+});
 
 const UPSELL_SDK = `document.documentElement.setAttribute("data-next-ready", "");
 document.querySelector('[data-next-action="acceptUpsell"]').addEventListener("click", async () => {

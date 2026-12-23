@@ -2017,11 +2017,13 @@ A step whose form carries neither, or whose submit never reaches the declared
 next page (usually a required field the step validates), fails the rung by
 name; nothing is reserved or submitted, so the creation classifier reads it as
 `not_created`. A `data-next-step` form without `data-next-go` is never
-submitted: the SDK would place the order from it. Evidence: `step_page_id`,
-`step_number`, `expected_next_url`, `arrived_url` and the arrived page's
-`fields` trace. A path that starts on its first step, with no page routing into
-it, skips `entered_via_landing`: the step page fills the cart and the guard
-before submit checks it.
+submitted: the SDK would place the order from it. In a `data-next-step` form a
+typed `submit` button goes before a plain one, and when buttons with different
+labels are left, hidden ones included, the rung fails by name and nothing is
+clicked. Evidence: `step_page_id`, `step_number`, `expected_next_url`,
+`arrived_url` and the arrived page's `fields` trace. A path that starts on its
+first step, with no page routing into it, skips `entered_via_landing`: the step
+page fills the cart and the guard before submit checks it.
 
 **`cart_created` — cart-API observation.** The step reports what the cart API
 actually returned: the most recent `POST /api/v1/carts/` response's `status`, an
@@ -2058,11 +2060,14 @@ guard.
 
 **`order_submitted` — the pay button.** The runner clicks the page's
 `button[os-checkout-payment="combo"]` or its first `button[type="submit"]`. On
-a page with neither, it clicks the plain `<button>` the SDK 0.5 guide ends
-`form[data-next-checkout]` with (a browser submits the form with such a
-button), when exactly one visible button in that form can be the pay button.
-Express wallets, SDK actions, package cards and options, and discount-code
-buttons are set aside, and a button outside the form is never considered. The
+a page with neither, whose checkout form is in SDK 0.5 markup (`data-next-go` or
+`data-next-field`), it clicks the plain `<button>` the SDK 0.5 guide ends that
+form with (a browser submits the form with such a button), when it is the only
+one that can be the pay button. A hidden plain button with another label counts
+too: it may be the pay button. Express wallets, SDK actions, package cards and
+options, and discount-code buttons are set aside, and a button outside the form
+is never considered. Markup does not say whether a form's only plain button is
+meant to pay, so the step's detail names the one that was clicked. The
 lookup comes before the creation reservation: a checkout with no visible pay
 button, or with several plain ones and none marked, fails by name as
 `not_created` and is never reported as submitted. Adding `type="submit"` to

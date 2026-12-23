@@ -4467,12 +4467,13 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       }
       // Found before the reservation: a checkout with no pay button to click was
       // never submitted, and the failure must say so.
-      const payButton = await findPayButton(page);
+      const { button, detail } = await findPayButton(page);
       // Last gate before a real purchase. It throws rather than clicking, so an
       // exhausted budget can never be discovered by counting orders afterwards.
       if (typeof reserveOrderCreation === "function") reserveOrderCreation();
-      await submitCheckout(payButton);
+      await submitCheckout(button);
       await waitForCheckoutResult(page, events);
+      return { detail };
     }, { timeoutMs: budget(), evidence: () => (cartBeforeSubmit ? { cart_before_submit: cartBeforeSubmit } : null) });
   } catch (error) {
     if (error?.code === ORDER_CREATION_BUDGET_EXHAUSTED) throw error;
@@ -5184,11 +5185,14 @@ async function submitCheckoutStep(page) {
   const notWallet = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
   const marked = page.locator([`button[type="submit"]`, "button:not([type])", `input[type="submit"]`]
     .map((control) => `${scope} ${control}${notWallet}`).join(", ")).first();
-  const submit = await marked.count().catch(() => 0)
-    ? marked
-    : (await checkoutSubmitButtons(page, SDK_05_STEP_FORM_SELECTOR))[0]?.button;
+  const found = await marked.count().catch(() => 0) ? [{ button: marked }] : await checkoutSubmitButtons(page, SDK_05_STEP_FORM_SELECTOR);
+  const labels = [...new Set(found.map(({ text }) => text))];
+  if (labels.length > 1) {
+    throw new Error(`the checkout step form has ${labels.length} buttons that submit it (${labels.map((text) => `"${text}"`).join(", ")}) and nothing says which one continues; put type="submit" on that one only`);
+  }
+  const submit = found[0]?.button;
   if (!submit) {
-    throw new Error("checkout step page renders no form[data-next-checkout-step] with a submit control; the step form must carry data-next-checkout-step and data-next-step-number, or in SDK 0.5 markup data-next-step and the next page in data-next-go");
+    throw new Error("checkout step page renders no form[data-next-checkout-step] with a visible submit control; the step form must carry data-next-checkout-step and data-next-step-number, or in SDK 0.5 markup data-next-step and the next page in data-next-go");
   }
   await submit.waitFor({ state: "visible" });
   const perpetual = await scrollControlIntoView(submit);
@@ -6445,23 +6449,27 @@ async function clickCreditPaymentMethod(page) {
   }
 }
 
+// A checkout form in SDK 0.5 markup.
+const SDK_05_CHECKOUT_FORM_SELECTOR = "form[data-next-checkout]:is([data-next-go], :has([data-next-field]))";
+
 // The button that pays. A page that marks or types it keeps that choice. The
 // SDK 0.5 guide writes a plain <button> in the checkout form, which a browser
-// submits the form with, so on a page with neither it is that one, when it is
-// the only one it can be. Anything else is refused by name.
+// submits the form with, so in such a form with neither it is that one, when it
+// is the only one it can be, and the step's detail names it. Anything else is
+// refused by name.
 async function findPayButton(page) {
   await closeAddressAutocomplete(page);
   const marked = page.locator('button.submit-button[os-checkout-payment="combo"], button[os-checkout-payment="combo"], button[type="submit"]').first();
-  const plain = await marked.count() ? [] : await checkoutSubmitButtons(page, CHECKOUT_FORM_SELECTOR);
+  const plain = await marked.count() ? [] : await checkoutSubmitButtons(page, SDK_05_CHECKOUT_FORM_SELECTOR);
   if (plain.length > 1) {
     throw new Error(`the checkout form has ${plain.length} plain buttons (${plain.map(({ text }) => `"${text}"`).join(", ")}) and nothing says which one pays; add type="submit" to the pay button. The checkout was not submitted`);
   }
-  const submit = plain[0]?.button || marked;
-  await submit.waitFor({ state: "visible" }).catch((error) => {
+  const button = plain[0]?.button || marked;
+  await button.waitFor({ state: "visible" }).catch((error) => {
     if (error?.name !== "TimeoutError") throw error;
-    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" or os-checkout-payment="combo" and, on a page with neither, a plain <button> in form[data-next-checkout] that is not a wallet, option or discount-code button. The checkout was not submitted');
+    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" or os-checkout-payment="combo" and, in an SDK 0.5 checkout form on a page with neither, a plain <button> that is not a wallet, option or discount-code button. The checkout was not submitted');
   });
-  return submit;
+  return { button, detail: plain.length ? `clicked "${plain[0].text || "(no text)"}", taken as the pay button` : null };
 }
 
 // What else a button in a checkout form can be for: an express wallet (it
@@ -6469,23 +6477,32 @@ async function findPayButton(page) {
 // package card, option or bump.
 const OTHER_FORM_BUTTONS = `[data-next-express-checkout], [data-next-express], [data-next-action], [data-next-coupon], [data-next-toggle-card], ${PACKAGE_CARD_QUERY}`;
 
-// The visible buttons a browser submits `form` with, less the ones above and
-// a hand-written discount code's apply button: the one straight after the code
+// The buttons a browser submits `form` with, less the ones above and a
+// hand-written discount code's apply button: the one straight after the code
 // box, with no other field or button between them, or the one the coupon step
-// would click by its text.
+// would click by its text. Typed ones leave the plain ones out. A hidden one
+// stays in when it says something no visible one says: it may be the one meant.
 async function checkoutSubmitButtons(page, form) {
-  const buttons = page.locator(`:is(${form}) :is(button[type="submit"], button:not([type]), input[type="submit"])`).filter({ visible: true });
+  const buttons = page.locator(`:is(${form}) :is(button[type="submit"], button:not([type]), input[type="submit"]):not(${OTHER_FORM_BUTTONS}, :is(${form}) :is(${OTHER_FORM_BUTTONS}) *)`);
   const codeBoxes = [...COUPON_INPUT_SELECTORS, '[data-next-field="code"]'].join(", ");
-  const found = await buttons.evaluateAll((elements, { form, others, codeBoxes }) => elements.flatMap((element, index) => {
+  const found = await buttons.evaluateAll((elements, { form, codeBoxes }) => elements.flatMap((element, index) => {
     const owner = element.form;
-    const other = element.closest(others);
-    if (!owner?.matches(form) || (other && owner.contains(other))) return [];
+    if (!owner?.matches(form)) return [];
     const controls = Array.from(owner.querySelectorAll('input:not([type="hidden"]), select, textarea, button, iframe'));
     const before = controls[controls.indexOf(element) - 1];
     if (before?.matches(codeBoxes) && !["checkbox", "radio"].includes(before.type)) return [];
-    return [{ index, text: String(element.textContent || element.value || "").replace(/\s+/g, " ").trim() }];
-  }), { form, others: OTHER_FORM_BUTTONS, codeBoxes });
-  return found.filter(({ text }) => !COUPON_APPLY_TEXT.test(text)).map(({ index, text }) => ({ text, button: buttons.nth(index) }));
+    return [{ index, typed: element.hasAttribute("type"), text: String(element.textContent || element.value || "").replace(/\s+/g, " ").trim() }];
+  }), { form, codeBoxes });
+  const own = found.filter(({ text }) => !COUPON_APPLY_TEXT.test(text));
+  const typed = own.filter((entry) => entry.typed);
+  const visible = [];
+  const hidden = [];
+  for (const { index, text } of typed.length ? typed : own) {
+    const button = buttons.nth(index);
+    (await button.isVisible() ? visible : hidden).push({ text, button });
+  }
+  if (!visible.length) return [];
+  return [...visible, ...hidden.filter(({ text }) => !visible.some((entry) => entry.text === text))];
 }
 
 async function submitCheckout(submit) {

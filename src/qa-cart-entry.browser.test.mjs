@@ -479,15 +479,28 @@ for (const [name, markup, args, message] of [
 // A checkout as the SDK 0.5 guide writes it: a bare data-next-checkout form
 // that ends in a plain <button>, which a browser submits the form with.
 const guideCheckout = (html) => html
-  .replace("<form data-fixture-checkout>", "<form data-next-checkout data-fixture-checkout>")
+  .replace("<form data-fixture-checkout>", '<form data-next-checkout data-next-go="/x/receipt/" data-fixture-checkout>')
   .replace('<button type="submit">Complete order</button>', "<button>Complete order</button>");
 
 browserTest("SDK 0.5 guide checkout: the plain pay button places the order", async () => {
   const { steps, assertion, server } = await runFixture("landing-entry", { edit: { checkout: guideCheckout } });
   const byName = stepsByName(steps);
   assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
+  assert.equal(byName.order_submitted.detail, 'clicked "Complete order", taken as the pay button');
   assert.equal(server.orders.length, 1, "exactly one order was posted");
   assert.equal(assertion.status, "pass", assertion.actual);
+});
+
+browserTest("SDK 0.5 guide checkout whose pay button is hidden: another plain button is not pressed in its place", async () => {
+  const { steps, assertion, server } = await runFixture("landing-entry", {
+    edit: { checkout: (html) => guideCheckout(html).replace("<button>Complete order</button>", '<button>Show summary</button><button style="display:none">Complete order</button>') },
+  });
+  const byName = stepsByName(steps);
+  assert.equal(byName.order_submitted.status, "failed");
+  assert.match(byName.order_submitted.error, /^the checkout form has 2 plain buttons \("Show summary", "Complete order"\)/);
+  assert.equal(server.orders.length, 0, "no order was posted");
+  assert.equal(assertion.status, "fail");
+  assert.equal(assertion.evidence.order_creation.classification, "not_created");
 });
 
 // Before, the pay button was looked for after the order was reserved, so a
@@ -722,7 +735,7 @@ const guideStep = (html) => html
   .replace(/data-next-checkout="form" data-next-checkout-step="([^"]*)" data-next-step-number="\d"/, 'data-next-checkout data-next-step data-next-go="$1"')
   .replace('<button type="submit">', `${WALLET}<button>`);
 const guidePayment = (html) => html
-  .replace('data-next-checkout="form"', "data-next-checkout")
+  .replace('data-next-checkout="form"', 'data-next-checkout data-next-go="/x/receipt/"')
   .replace('<button type="submit">', "<button>");
 const guideSteps = { information: guideStep, shipping: guideStep, billing: guidePayment };
 
@@ -736,6 +749,36 @@ browserTest("SDK 0.5 guide split checkout: each data-next-step form leads on, an
   assert.equal(server.orders.length, 1, "exactly one order, placed from the payment page");
   assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "pass");
 });
+
+const SUMMARY = "<button>Show summary</button>";
+const CONTINUE_ON = "<button>Continue to shipping</button>";
+const stepWith = (buttons) => ({ ...guideSteps, information: (html) => guideStep(html).replace(CONTINUE_ON, buttons) });
+
+// The plain one only opens the summary, so pressing it leads nowhere.
+browserTest("SDK 0.5 split checkout: a typed Continue button is pressed, not the plain one above it", async () => {
+  const { result, steps, server } = await runMultiStep("three-step-checkout", threeStepTopologies, { "browser-timeout": 3000 }, stepWith(`${SUMMARY.replace(">", ' onclick="event.preventDefault()">')}${CONTINUE_ON.replace(">", ' type="submit">')}`));
+  const stepRungs = steps.filter((entry) => entry.step === "checkout_step_submitted");
+  assert.deepEqual(stepRungs.map((entry) => entry.status), ["ok", "ok"], stepRungs.map((entry) => entry.error).join("; "));
+  assert.equal(server.orders.length, 1);
+  assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "pass");
+});
+
+// A shopper cannot go on from these pages, so pressing the other button that
+// submits the form would hide the fault.
+for (const [name, buttons, message] of [
+  ["a hidden plain Continue button", `${SUMMARY}${CONTINUE_ON.replace(">", ' style="display:none">')}`, /^the checkout step form has 2 buttons that submit it \("Show summary", "Continue to shipping"\) and nothing says which one continues/],
+  ["a hidden typed Continue button", `${SUMMARY}${CONTINUE_ON.replace(">", ' type="submit" style="display:none">')}`, /^checkout step page renders no form\[data-next-checkout-step\] with a visible submit control/],
+]) {
+  browserTest(`SDK 0.5 split checkout: ${name} beside another plain button is reported, and nothing is pressed`, async () => {
+    const { result, steps, server } = await runMultiStep("three-step-checkout", threeStepTopologies, { "browser-timeout": 3000 }, stepWith(buttons));
+    const rung = steps.find((entry) => entry.step === "checkout_step_submitted");
+    assert.equal(rung.status, "failed");
+    assert.match(rung.error, message);
+    assert.equal(server.pageLoads.shipping, 0, "the step was never submitted");
+    assert.equal(server.orders.length, 0, "no order was posted");
+    assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "fail");
+  });
+}
 
 // Submitting such a form places the order from step one, so it must fail
 // before anything is clicked.
