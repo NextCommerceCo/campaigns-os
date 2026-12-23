@@ -92,7 +92,11 @@ A brand contract may declare what a shared payment-chrome asset pictures with
 shows PayPal and no other contract method, so residue QA attributes it to
 PayPal only. An asset listed with `[]` pictures none of the contract's methods.
 Without an entry, an asset whose file name names no method counts as residue
-for every unsupported method.
+for every unsupported method. The shared commerce contract carries this entry
+for the starter strip. An entry describes the file as shipped: where the
+contract records its `asset_sha256`, a copy that was edited or cannot be read is
+still judged for every unsupported method, so a strip redrawn to show Klarna
+counts as Klarna.
 
 ## Page IDs and page types are different namespaces
 

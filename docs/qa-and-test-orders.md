@@ -803,7 +803,10 @@ asset the contract lists must carry a hash — a missing or malformed entry fail
 contract load naming the asset — so the markup test only decides for a contract
 that carries no `asset_sha256` map at all; the shipped
 `upsell-payment-logos.svg` draws its marks as bare path data and names no method
-in its markup, which is why the bytes decide.
+in its markup, which is why the bytes decide. That strip shows card brands and
+PayPal, and the contract says so (`payment_chrome.asset_methods`): its shipped
+bytes are residue for PayPal and never for Klarna, while a copy that was edited
+or cannot be read is judged for both.
 
 Fresh Build Packets record the proof contract in `qa.proof_policy`, and
 Assembly Reports mirror it at `report.proof_policy`. The important fields are

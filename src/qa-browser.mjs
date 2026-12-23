@@ -73,6 +73,7 @@ import { isSdkApiRequest, sentKeyAssertions } from "./qa-binding-evidence.mjs";
 import { CHECKOUT_FORM_SELECTOR, SDK_05_ERROR_ATTRIBUTE, SDK_05_ERROR_VALUES, SDK_05_READY_ATTRIBUTE, SDK_05_UPSELL_ACTIONS, checkoutFieldSelector, checkoutFieldSelectors } from "./campaign-cart-05.mjs";
 import {
   RESIDUE_PAGE_TYPES,
+  clearedPaymentChromeAssets,
   demoAssetConfig,
   forbiddenComputedColors,
   normalizeCssColor,
@@ -2655,10 +2656,12 @@ async function templateResidueAssertions(browserPage, page, options = {}) {
       for (const method of unsupported) {
         const artifacts = artifactsByMethod.get(method);
         const visibleMatches = allVisibleMatches.filter((match) => artifacts.selectors.includes(match.selector));
+        const clearedAssets = clearedPaymentChromeAssets(chrome, method);
         const { residue, edited, starter } = await partitionReferencedAssets(browserPage, {
           html,
           pageUrl: page.url,
-          referencedAssets: referencedAssetBasenames(html, artifacts.assets),
+          referencedAssets: referencedAssetBasenames(html, [...artifacts.assets, ...clearedAssets]),
+          clearedAssets: referencedAssetBasenames(html, clearedAssets),
           method,
           cache: assetTextCache,
           shippedHashes,
@@ -3014,8 +3017,10 @@ function referencedAssetUrl(html, basename, pageUrl) {
 // bytes decide: equal is the untouched starter asset, residue, also listed under
 // `starter` so the verdict can say why; different is edited in place, unless the
 // edited bytes still name the method, which is residue still. Without a hash the
-// token match alone decides, as before.
-async function partitionReferencedAssets(browserPage, { html, pageUrl, referencedAssets, method, cache, assetBounds, shippedHashes }) {
+// token match alone decides, as before. An asset in `clearedAssets` is one the
+// contract says does not show this method as shipped: its shipped bytes are
+// dropped, and any others are judged like the rest.
+async function partitionReferencedAssets(browserPage, { html, pageUrl, referencedAssets, clearedAssets = [], method, cache, assetBounds, shippedHashes }) {
   const residue = [];
   const edited = [];
   const starter = [];
@@ -3046,6 +3051,7 @@ async function partitionReferencedAssets(browserPage, { html, pageUrl, reference
     }
     const shipped = shippedHashes instanceof Map ? shippedHashes.get(basename) : undefined;
     if (shipped && assetBytesMatchShipped(bytes, shipped)) {
+      if (clearedAssets.includes(basename)) continue;
       residue.push(basename);
       starter.push(basename);
       continue;
@@ -10080,6 +10086,7 @@ export const __qaBrowserTestHooks = Object.freeze({
   pathCurrencyLoad,
   createSelectorProbeCache,
   RESIDUE_PAGE_TYPES,
+  templateResidueAssertions,
   computedStyleResidueAssertions,
   logoResidueAssertion,
   methodPaymentArtifacts,

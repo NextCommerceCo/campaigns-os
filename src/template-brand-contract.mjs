@@ -296,6 +296,18 @@ export function paymentChromeArtifacts(chrome, method) {
   return { selectors, assets };
 }
 
+// The assets a contract declares without this method. The declaration describes
+// the file as shipped, and an edited copy can show any method, so browser QA
+// still reads their bytes and clears only the shipped ones. With no shipped
+// hashes on record nothing can tell the two apart, and the declaration stands.
+export function clearedPaymentChromeAssets(chrome, method) {
+  if (!isPlainObject(chrome?.asset_sha256)) return [];
+  return (chrome.assets || []).filter((asset) => {
+    const declared = declaredAssetMethodTokens(chrome, asset);
+    return declared && !declared.includes(compactChromeToken(method));
+  });
+}
+
 function compactChromeToken(value) {
   return String(value || "").toLowerCase().replace(/[\s_-]+/g, "");
 }
@@ -438,9 +450,10 @@ export function paymentMethodMarkupMatches(html, method, chrome = null) {
 }
 
 // The part of a method's payment_chrome a static HTML scan cannot attribute:
-// compound selectors (need a live DOM) and shared chrome assets naming no
-// method (need a fetch to attribute the mark). Browser QA covers both; doctor
-// names them so "no markup found" is never read as "nothing left to check".
+// compound selectors (need a live DOM), and shared chrome assets naming no
+// method or declared without this one (need a fetch to attribute the mark).
+// Browser QA covers both; doctor names them so "no markup found" is never read
+// as "nothing left to check".
 export function paymentMethodStaticScanGaps(chrome, method) {
   const canonical = String(method || "").toLowerCase().replace(/[\s-]+/g, "_");
   if (!canonical) return { compound_selectors: [], shared_assets: [] };
@@ -449,7 +462,10 @@ export function paymentMethodStaticScanGaps(chrome, method) {
   const token = compact(canonical);
   return {
     compound_selectors: artifacts.selectors.filter((selector) => !SIMPLE_CLASS_SELECTOR.test(selector)),
-    shared_assets: artifacts.assets.filter((asset) => !compact(asset).includes(token) && !declaredAssetMethodTokens(chrome, asset)).map((asset) => asset.split("/").pop()).filter(Boolean),
+    shared_assets: [
+      ...artifacts.assets.filter((asset) => !compact(asset).includes(token) && !declaredAssetMethodTokens(chrome, asset)),
+      ...clearedPaymentChromeAssets(chrome, canonical),
+    ].map((asset) => asset.split("/").pop()).filter(Boolean),
   };
 }
 
