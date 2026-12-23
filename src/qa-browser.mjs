@@ -3011,10 +3011,12 @@ function referencedAssetUrl(html, basename, pageUrl) {
   return null;
 }
 
-// Every path the page HTML writes this basename with.
-function referencedPaths(html, basename) {
+// Every file of this name the page HTML points to, by full address: images/ and
+// ./images/ are one folder. A match ends at the name, so ?v=2 is no other file.
+function referencedFiles(html, basename, pageUrl) {
   const escaped = basename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new Set(String(html || "").match(new RegExp(`[^"'\\s(=,;]*${escaped}`, "gi")));
+  const paths = String(html || "").match(new RegExp(`[^"'\\s(=,;]*${escaped}`, "gi")) || [];
+  return new Set(paths.map((path) => (URL.canParse(path, pageUrl) ? new URL(path, pageUrl).href : path)));
 }
 
 // Splits the referenced basenames into the ones that still carry the method and
@@ -3061,7 +3063,7 @@ async function partitionReferencedAssets(browserPage, { html, pageUrl, reference
     }
     const shipped = shippedHashes instanceof Map ? shippedHashes.get(basename) : undefined;
     if (shipped && assetBytesMatchShipped(bytes, shipped)) {
-      if (clearedAssets.includes(basename) && referencedPaths(html, basename).size === 1) continue;
+      if (clearedAssets.includes(basename) && referencedFiles(html, basename, pageUrl).size === 1) continue;
       residue.push(basename);
       starter.push(basename);
       continue;

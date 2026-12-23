@@ -613,8 +613,12 @@ test("the starter logo strip is not Klarna residue; one that shows Klarna still 
     const cardsAndPaypal = { family, method: "klarna", supported: ["card", "paypal"] };
     const shipped = { [strip]: UNTOUCHED_STRIP };
     assert.equal((await row({ ...cardsAndPaypal, served: shipped })).status, "pass", family);
-    // The starter pages name the strip twice, once per screen size.
-    assert.equal((await row({ ...cardsAndPaypal, html: `${stripHtml}<img srcset="images/upsell-payment-logos.svg?v=2 2x">`, served: shipped })).status, "pass", `${family}: one file named twice`);
+    // The starter pages name the strip twice, once per screen size, and the
+    // second time the path may be spelled another way.
+    for (const folder of ["images/", "./images/", "/c/upsell/images/", "https://example.test/c/upsell/images/"]) {
+      const html = `${stripHtml}<img srcset="${folder}upsell-payment-logos.svg?v=2 2x">`;
+      assert.equal((await row({ ...cardsAndPaypal, html, served: shipped })).status, "pass", `${family}: one file named twice, the second time in ${folder}`);
+    }
     // A store that does not take PayPal still has to remove the strip.
     const paypal = await row({ family, method: "paypal", supported: ["card"], served: shipped });
     assert.equal(paypal.severity, "blocker");
@@ -629,7 +633,8 @@ test("the starter logo strip is not Klarna residue; one that shows Klarna still 
     // Only the first of two files with this name is read, so the other may show
     // Klarna, also when the first one is an old line in a comment.
     const second = stripHtml.replace("images/", "custom/");
-    for (const html of [`${stripHtml}${second}`, `<!-- ${stripHtml} -->${second}`]) {
+    const oneFolderUp = stripHtml.replace("images/", "../images/");
+    for (const html of [`${stripHtml}${second}`, `<!-- ${stripHtml} -->${second}`, `${stripHtml}${oneFolderUp}`]) {
       const both = await row({ ...cardsAndPaypal, html, served: { ...shipped, "https://example.test/c/upsell/custom/upsell-payment-logos.svg": klarnaStrip } });
       assert.equal(both.actual, "residue found: upsell-payment-logos.svg [starter]", `${family}: ${html}`);
       assert.equal(both.severity, "blocker");
