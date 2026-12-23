@@ -1923,9 +1923,10 @@ name; an explicit quantity (`--select-package 1:2`) must match what the
 control adds (`data-next-quantity`, `data-next-items`, or the link's `ref:qty`) and is never
 downgraded; and only one ref can be selected before the SDK navigates away. The
 runner then **waits for the page to reach the checkout URL** — the SDK owns
-that navigation through `data-next-url`; the runner never opens the checkout
-itself after the click, because a fresh navigation is what would throw the
-cart away. `opened_checkout` then records the arrival instead of re-opening.
+that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
+the runner never opens the checkout itself after the click, because a fresh
+navigation is what would throw the cart away. `opened_checkout` then records
+the arrival instead of re-opening.
 
 Evidence: `landing_url`, `landing_page_id`, `landing_page_type`,
 `landing_resolution` (`routes_into_checkout`, `entry_page_fallback`,

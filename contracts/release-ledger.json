@@ -7951,6 +7951,39 @@
         }
       ],
       "entry_sha256": "5e866ea21023ccc8146b39678385477cc80814df2835e46b778f290dd6b5eb9e"
+    },
+    {
+      "id": "RL-0409",
+      "sequence": 391,
+      "date": "2026-12-23",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.2+agent.11",
+      "changelog_sha256": "db0ada08aa366e0f350323ecca53720336302204f2635c7d8faa3b053b26793b",
+      "agent_impact": "qa run: pages written from the SDK 0.5 guide now get their test orders, so a run that used to stop at the landing page, at a data-next-step form or at the pay button can now create store orders. A checkout with no pay button, or with several plain buttons and none marked, is not_created, and its message says why. browser-order-display-parity accepts two or more units picked before the checkout when the order charges exactly that quantity. An SDK 0.5 accept that charges another package or quantity now fails browser-test-order, where any new upsell line used to pass: read it as a wrong offer on the page. A demo-campaign-key blocker now also means that no test order was started: bind the merchant's key, then rerun. doctor and qa run do not ask for a routing meta tag on a page that names the expected next page in SDK 0.5 markup, so do not add the tag for that. spec.campaign_drift and spec derive ignore an empty offer packages list. The shipped starter logo strip is residue for PayPal only; on a plan without PayPal, doctor's spec.store_profile.payment_methods_default_on can now name it, and the strip has to be removed or replaced under a new name, because show_paypal=false does not remove it. No check id, gate, waiver, flag or command is added.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "An SDK 0.5 page can name its next page with data-next-go, or with a link where it takes no order, in place of a routing meta tag; an empty live packages list on an offer means the Campaigns API did not send it."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/qa-and-test-orders.md",
+          "surface_entry": "docs/qa-and-test-orders.md",
+          "summary": "How a test order enters from an SDK 0.5 landing page, follows a data-next-step checkout and finds the pay button; the SDK 0.5 next-page rule; no order run while a demo key is in place; the starter logo strip is PayPal and not Klarna; the tier row names an offer that lists no packages."
+        },
+        {
+          "class": "cli_surface",
+          "path": "src/doctor/checks.mjs",
+          "surface_entry": null,
+          "summary": "sdk_hints.meta_tags.missing is not raised for a page that names the expected next page in SDK 0.5 markup; one that names another page is sdk_hints.meta_tags.route_mismatch."
+        }
+      ],
+      "entry_sha256": "4869a90647c1679bc7137c7319e5046397165b1a508db1c622f638ec5626c721"
     }
   ]
 }
