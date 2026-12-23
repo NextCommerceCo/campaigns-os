@@ -266,6 +266,12 @@ export function demoExpectedAssertion(expected) {
     evidence: { observation: 'expected_credential', source: expected.source || null, contract: 'contracts/demo-campaign-keys.v0.json' } };
 }
 
+// Any of the three demo-key blockers: the campaign's expected key, a page that
+// declares one, or a page whose SDK sent one.
+export function isDemoKeyBlocker(row) {
+  return row?.status === 'fail' && /^demo-campaign-key(?:-sent)?:/.test(String(row.id));
+}
+
 export function sentDemoKey(sentKeys) {
   return Array.isArray(sentKeys) && sentKeys.some(isDemoCampaignKey);
 }

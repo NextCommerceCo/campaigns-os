@@ -9317,14 +9317,15 @@ function isPlacedTestOrder(order) {
 }
 
 // The coverage row for a run that drove no browser test order at all
-// (`--test-order off`), so its verdict never reads as every decline clicked.
-// Null when no funnel has offer pages, as in a run that placed orders.
-export function upsellActionCoverageWithoutOrders(topologies = []) {
+// (`--test-order off`, or orders asked for but not started), so its verdict
+// never reads as every decline clicked. Null when no funnel has offer pages,
+// as in a run that placed orders.
+export function upsellActionCoverageWithoutOrders(topologies = [], { testOrdersOff = true } = {}) {
   return upsellActionCoverageAssertion({
     topologies,
     orders: [],
     checkoutPage: findPaymentPage(topologies),
-    testOrdersOff: true,
+    testOrdersOff,
   });
 }
 

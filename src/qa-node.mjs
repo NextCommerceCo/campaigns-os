@@ -4,7 +4,7 @@ import { campaignSpecIdentity, resolveCampaignIdentity, campaignIdentitiesMatch 
 import { applyLocalPreviewToCheckpoint, applyLocalPreviewToPolishGate, applyPageOnlyChangeToCheckpoint, applyPageOnlyChangeToPolishGate, carriedForwardMessage, CARRIED_FORWARD, ensureUrlTrailingSlash, isPageOnlyCarry, normalizeQaBaseUrl, starterResidueIsExpected } from "./local-preview-policy.mjs";
 import { assessEvidenceDebt } from "./evidence-debt.mjs";
 import { routePageIdForUrl } from "./change-scope.mjs";
-import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion, demoBoundAssertion, demoExpectedAssertion } from './qa-binding-evidence.mjs';
+import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion, demoBoundAssertion, demoExpectedAssertion, isDemoKeyBlocker } from './qa-binding-evidence.mjs';
 import { shellToken } from "./shell-token.mjs";
 import { currentBriefMaterial, deriveInputCurrency } from "./input-currency.mjs";
 import { applyQaBuildScope, specForQaScope } from "./qa-build-scope.mjs";
@@ -3643,6 +3643,18 @@ async function maybeRunTestOrders(
   const mode = String(args["test-order"] || "off").toLowerCase();
   const legacyMode = String(args["legacy-api-test-order"] || "off").toLowerCase();
   const emptyReceiptAnalytics = () => ({ plannedPlanIds: [], attempts: [] });
+  // While a demo key is in place, an order proves nothing about the merchant's
+  // campaign and can land on NEXT's demo one: no order run starts, and the
+  // blocker and the coverage row say so.
+  const demoKeyRows = assertions.filter(isDemoKeyBlocker);
+  if (demoKeyRows.length && (mode !== "off" || legacyMode !== "off")) {
+    for (const row of demoKeyRows) row.actual = `${row.actual} No test order was started, because the demo key is still in place.`;
+    operations.runLegacy = async () => [];
+    operations.runBrowser = async () => {
+      const coverage = upsellActionCoverageWithoutOrders(resolved.topologies, { testOrdersOff: false });
+      return { orders: [], assertions: coverage ? [{ ...coverage, actual: `the demo campaign key stopped the test orders: ${coverage.actual}` }] : [] };
+    };
+  }
   if (!mode || mode === "off") {
     // No browser order clicks an upsell control, legacy API orders included,
     // so the coverage row says so instead of going missing (#530).
