@@ -12,6 +12,7 @@ const {
   summarizeOrderCreateActivity,
   confirmedOrderCreates,
   testOrderAssertion,
+  REQUEST_IDENTITY,
 } = __qaBrowserTestHooks;
 
 // A typed-card path that failed AFTER the platform created the order used to be
@@ -370,10 +371,11 @@ test("a 4xx after an earlier 2xx create is ambiguous, not a licence to buy again
 });
 
 // The attempt whose submit left these create requests and answers behind.
-function submittedAttempt(error, { requests = 1, statuses = [] } = {}) {
+function submittedAttempt(error, { requests = 1, statuses = [], readStatuses = [] } = {}) {
+  const reply = (method) => (status) => ({ status, url: ORDERS_API, body: null, [REQUEST_IDENTITY]: { method: () => method } });
   const events = eventLog({
     requests: Array.from({ length: requests }, () => ({ method: "POST", url: ORDERS_API })),
-    responses: statuses.map((status) => ({ status, url: ORDERS_API, body: null })),
+    responses: [...statuses.map(reply("POST")), ...readStatuses.map(reply("GET"))],
   });
   return {
     ok: false,
@@ -418,6 +420,9 @@ test("a refusal speaks only for the create it answers", async () => {
   assert.equal(classifyTestOrderCreation(half).creation, "ambiguous");
   const mixed = submittedAttempt("order create rejected: HTTP 400", { requests: 2, statuses: [504, 400] });
   assert.equal(classifyTestOrderCreation(mixed).creation, "ambiguous");
+  // A refused read of the same address answers no create.
+  const read = submittedAttempt("order create failed: HTTP 504", { statuses: [504], readStatuses: [405] });
+  assert.equal(classifyTestOrderCreation(read).creation, "ambiguous");
 
   // Every create refused: nothing was bought, so a spare order still pays for a re-run.
   const refused = submittedAttempt("order create rejected: HTTP 422", { requests: 2, statuses: [422, 422] });

@@ -2204,8 +2204,8 @@ Two or more units picked before the checkout (on an entry page, on a checkout
 step or through a `forcePackageId` link) are matched at that quantity too,
 though the checkout has no card for them. Each picked item takes one order
 line. When the order charges money for a picked product on one more line, the
-pick is not used, unless that line is another package the checkout shows; a
-free gift does not count. Without the pick, lines of one unit still match and
+pick is not used, unless that line is another package the checkout shows (one
+line for each); a free gift does not count. Without the pick, lines of one unit still match and
 any other quantity reads "displayed but never charged". The pick of a
 `data-next-defer` selector counts only when the clicked `addItem` button names
 that selector, or when a `data-qa-cart-entry` control ran the page's own script.
@@ -2550,11 +2550,11 @@ evidence contains the selected upsell package. A pre-purchase bump line marked
 On an SDK 0.5 page the offer is the option that was picked, as the SDK itself
 lists it, or as the accept asked for it when the SDK lists none. A package id
 that older markup leaves on the page does not count. The order has to gain every
-package of that offer at its quantity and no other line that costs money, so an
-item the shopper did not accept, or the offer charged twice, fails the step. A
-free gift is fine, and a line that may belong to an earlier accept nothing has
-verified is not held against a later one. An offer with a package the campaign's
-own list does not have is judged only by the packages QA knows.
+package of that offer at its quantity and no other upsell line that costs money,
+so an upsell the shopper did not accept, or the offer charged twice, fails the
+step. A free gift is fine, and a line that may belong to an earlier accept
+nothing has verified is not held against a later one. An offer with a package
+the campaign's own list does not have is judged only by the packages QA knows.
 
 For launch-grade proof on funnels with a checkout bump and post-checkout offers,
 use the declared topology instead of a single happy path:

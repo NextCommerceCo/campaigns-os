@@ -266,6 +266,8 @@ test("an SDK 0.5 accept is not blamed for a free line, or for one that may be an
   for (const price of ["0.00", 0, undefined]) {
     assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2, ["Gift", "GIFT", 1, price]]).ok, true, String(price));
   }
+  // The gift can be the offer's own item, and stand before it.
+  assert.equal(sdkAcceptProof([[7, 2]], [["Serum", "SERUM", 2, "0.00"], SERUM_X2]).ok, true);
   assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2, protection], { allowOtherLines: true }).ok, true);
   assert.equal(sdkAcceptProof([[7, 2]], [protection], { allowOtherLines: true }).ok, false);
   assert.equal(sdkAcceptProof([[4, 1], [7, 2]], [SERUM_X2, protection]).ok, true);

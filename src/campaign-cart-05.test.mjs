@@ -189,6 +189,12 @@ test("a plan that leads to another site is held to that site, in QA as in doctor
   // The campaign's own site written out in full is still this site.
   const own = { hints: { "next-success-url": `https://fixture.example.test${at("upsell/")}` } };
   assert.deepEqual((await routingChecks("checkout", html05(form('data-next-go="../upsell/"')), own)).qa, [["pass", at("upsell/")]]);
+
+  // A checkout on another site has to name the way back in full.
+  const back = `https://fixture.example.test${at("upsell/")}`;
+  const away = { url: "https://pay.example.test/checkout/", hints: { "next-success-url": back } };
+  assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${back}"`)), away)).qa, [["pass", back]]);
+  assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${at("upsell/")}"`)), away)).qa, [["fail", at("upsell/")]]);
 });
 
 test("a page that a redirect serves from another host is judged on that host", async () => {

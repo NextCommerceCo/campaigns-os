@@ -4018,7 +4018,7 @@ function extractExpectedMetaTags(page, { baseUrl, pageById, urlById, publicRoute
     if (typeof value !== "string") continue;
     if (isRoutingMetaTag(key)) {
       const resolved = resolveSibling(pageById || new Map(), urlById || new Map(), value, baseUrl, publicRouteSlug, mapPublicRouteSlug);
-      out[key] = ownRoute(resolved || value, [baseUrl, urlById?.get(page.id)]);
+      out[key] = ownRoute(resolved || value, urlById?.get(page.id) || baseUrl);
     } else {
       out[key] = value;
     }
@@ -4630,11 +4630,11 @@ function stripOrigin(value) {
   }
 }
 
-// A page of this campaign is compared by its path, whichever host serves it.
-// A page on another site keeps its address. `sites` are the campaign's own.
-function ownRoute(value, sites) {
+// A next page on the site the plan gives this page (`from`) is compared by its
+// path, whichever host serves it. One on another site keeps its full address.
+function ownRoute(value, from) {
   const originOf = (address) => (URL.canParse(address) ? new URL(address).origin : null);
-  return sites.map(originOf).includes(originOf(value)) ? stripOrigin(value) : value;
+  return originOf(value) === originOf(from) ? stripOrigin(value) : value;
 }
 
 function isRoutingMetaTag(name) {

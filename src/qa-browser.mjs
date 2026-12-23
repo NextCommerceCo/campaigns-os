@@ -7257,9 +7257,9 @@ function selectedBundleDeclarations(display) {
 // checkout, for the lines of an order that carries them. A card counts only
 // when every item it declares is charged at its quantity; otherwise, or when
 // two cards declare a package at different quantities, the order is judged
-// without it. Each item takes one line, and no card counts when another line
-// costs money for a picked product, unless that line is one more package the
-// checkout itself shows (`shown`, at its quantity).
+// without it. Each item takes one line, a paid one first, and no card counts
+// when another line costs money for a picked product, unless that line is one
+// more package the checkout itself shows (`shown`, at its quantity).
 function chargedCardQuantities(cards, lines, events, shown) {
   const packages = latestEventPackages(events) || [];
   const packageOf = (ref) => packages.find((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === ref);
@@ -7276,16 +7276,28 @@ function chargedCardQuantities(cards, lines, events, shown) {
   const items = new Map(picks
     .filter((pick) => [...pick].every(([ref, quantity]) => agreed(ref, quantity) && lineIndex(lines, ref, quantity) >= 0))
     .flatMap((pick) => [...pick]));
-  const left = [...lines];
+  const left = paidLinesFirst(lines);
   for (const [ref, quantity] of items) {
     const index = lineIndex(left, ref, quantity);
     if (index < 0) return [];
     left.splice(index, 1);
   }
-  const chargedMore = left.some((line) => Number(line.price) > 0
-    && [...items.keys()].some((ref) => packageIdentityMatchesLine(packageOf(ref), line))
-    && !shown.some((other) => !items.has(other.packageId) && lineIndex([line], other.packageId, other.quantity) >= 0));
+  const explained = new Set(items.keys());
+  const chargedMore = left.some((line) => {
+    if (!lineCostsMoney(line) || ![...items.keys()].some((ref) => packageIdentityMatchesLine(packageOf(ref), line))) return false;
+    const other = shown.find((item) => !explained.has(item.packageId) && lineIndex([line], item.packageId, item.quantity) >= 0);
+    if (other) explained.add(other.packageId);
+    return !other;
+  });
   return chargedMore ? [] : [...items].map(([packageId, quantity]) => ({ packageId, quantity }));
+}
+
+const lineCostsMoney = (line) => Number(line.price) > 0;
+
+// A free gift can be the bought item itself, so a line that costs money is the
+// one a purchase is matched with first.
+function paidLinesFirst(lines) {
+  return [...lines].sort((a, b) => Number(lineCostsMoney(b)) - Number(lineCostsMoney(a)));
 }
 
 function reconcileOrderAgainstDisplay({ lines = [], display = null, events = null, selected_packages = [], requested_cart = [], selected_cards = [], entered_cards = [] } = {}) {
@@ -7695,6 +7707,7 @@ function summarizeOrderCreateActivity(events) {
   const responses = Array.isArray(events?.responses) ? events.responses : [];
   const requests = Array.isArray(events?.requests) ? events.requests : [];
   const failed = Array.isArray(events?.failed) ? events.failed : [];
+  const isPost = (entry) => String(entry.method || entry[REQUEST_IDENTITY]?.method() || "POST").toUpperCase() === "POST";
   const createResponses = responses.filter(isCreate);
   const accepted = createResponses.filter((response) => response.status >= 200 && response.status < 300);
   // The ref id an accepted create announced, even when the attempt failed
@@ -7702,10 +7715,11 @@ function summarizeOrderCreateActivity(events) {
   // for when the runner refuses to re-run an ambiguous path.
   const observedRefId = accepted.map((response) => stringArg(response?.body?.ref_id)).find(Boolean) || null;
   return {
-    create_requests: requests.filter((entry) => isCreate(entry) && String(entry.method || "POST").toUpperCase() === "POST").length,
+    create_requests: requests.filter((entry) => isCreate(entry) && isPost(entry)).length,
     accepted_create_responses: accepted.length,
-    // Only a 4xx refuses the order. A 5xx can follow an order the platform took.
-    rejected_create_responses: createResponses.filter((response) => response.status >= 400 && response.status < 500).length,
+    // Only a 4xx refuses the order. A 5xx can follow an order the platform took,
+    // and a refused read of the same address answers no create.
+    rejected_create_responses: createResponses.filter((response) => isPost(response) && response.status >= 400 && response.status < 500).length,
     failed_create_requests: failed.filter(isCreate).length,
     ...(observedRefId ? { observed_ref_id: observedRefId } : {}),
   };
@@ -9754,14 +9768,14 @@ function acceptedUpsellProof(lines, initialLines, expectedItems, events, offerLi
   // no other new line may cost money (a free gift is no charge). A package
   // missing from the campaign's own list cannot be judged, and may be any line.
   const known = offerLines.filter((item) => campaignPackageMeta(events, item.package_id));
-  const unclaimed = [...matchedLines];
+  const unclaimed = paidLinesFirst(matchedLines);
   const missing = known.filter((item) => {
     const index = unclaimed.findIndex((line) => offerItemCanBeLine(item, line, events));
     if (index >= 0) unclaimed.splice(index, 1);
     return index < 0;
   });
   const extra = known.length && known.length === offerLines.length && !allowOtherLines
-    ? unclaimed.filter((line) => Number(line.price) > 0)
+    ? unclaimed.filter(lineCostsMoney)
     : [];
   const listed = (charged) => charged.map((line) => `${line.title || "(no title)"} x${line.quantity}`).join(", ");
   const reason = missing.length

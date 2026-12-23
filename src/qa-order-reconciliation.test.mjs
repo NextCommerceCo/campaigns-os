@@ -693,6 +693,9 @@ test("a picked item that the order charges a second time is a blocker", () => {
     assert.equal(order.ok, false, `charged ${charged}`);
     assert.deepEqual(order.missing, ["1"]);
   }
+  // A package the checkout shows explains one line, not two.
+  const twice = enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 3, 2) });
+  assert.equal(twice.ok, false, JSON.stringify(twice));
 });
 
 test("lines that add up to what was picked, and lines nobody has to pick, are no second charge", () => {
@@ -700,6 +703,7 @@ test("lines that add up to what was picked, and lines nobody has to pick, are no
   for (const [name, order] of [
     ["one unit a line", { picked: [{ 1: 2 }], lines: bottles(1, 1) }],
     ["a free bottle on top", { picked: [{ 1: 2 }], lines: [...bottles(2), gift] }],
+    ["as many free ones, listed first", { picked: [{ 1: 2 }], lines: [{ ...bottles(2)[0], price: "0.00" }, ...bottles(2)] }],
     ["one pick shown on two pages", { picked: [{ 1: 2 }, { 1: 2 }], lines: bottles(2) }],
     ["two cards, each with its own package of the product", { picked: [{ 1: 2 }, { 3: 1 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 2) }],
     ["another package of the product, displayed at the checkout", { picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 2) }],
