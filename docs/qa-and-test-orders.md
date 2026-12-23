@@ -806,7 +806,8 @@ that carries no `asset_sha256` map at all; the shipped
 in its markup, which is why the bytes decide. That strip shows card brands and
 PayPal, and the contract says so (`payment_chrome.asset_methods`): its shipped
 bytes are residue for PayPal and never for Klarna, while a copy that was edited
-or cannot be read is judged for both.
+or cannot be read is judged for both. A page that names a second file of that
+name in another folder keeps the Klarna row, because QA reads only the first.
 
 Fresh Build Packets record the proof contract in `qa.proof_policy`, and
 Assembly Reports mirror it at `report.proof_policy`. The important fields are

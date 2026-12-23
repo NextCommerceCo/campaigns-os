@@ -95,8 +95,8 @@ Without an entry, an asset whose file name names no method counts as residue
 for every unsupported method. The shared commerce contract carries this entry
 for the starter strip. An entry describes the file as shipped: where the
 contract records its `asset_sha256`, a copy that was edited or cannot be read is
-still judged for every unsupported method, so a strip redrawn to show Klarna
-counts as Klarna.
+still judged for every unsupported method: a strip edited to name Klarna counts
+as Klarna, and one redrawn without the name goes to manual review.
 
 ## Page IDs and page types are different namespaces
 

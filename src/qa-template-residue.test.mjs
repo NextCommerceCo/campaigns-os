@@ -613,6 +613,8 @@ test("the starter logo strip is not Klarna residue; one that shows Klarna still 
     const cardsAndPaypal = { family, method: "klarna", supported: ["card", "paypal"] };
     const shipped = { [strip]: UNTOUCHED_STRIP };
     assert.equal((await row({ ...cardsAndPaypal, served: shipped })).status, "pass", family);
+    // The starter pages name the strip twice, once per screen size.
+    assert.equal((await row({ ...cardsAndPaypal, html: `${stripHtml}<img srcset="images/upsell-payment-logos.svg?v=2 2x">`, served: shipped })).status, "pass", `${family}: one file named twice`);
     // A store that does not take PayPal still has to remove the strip.
     const paypal = await row({ family, method: "paypal", supported: ["card"], served: shipped });
     assert.equal(paypal.severity, "blocker");
@@ -624,6 +626,14 @@ test("the starter logo strip is not Klarna residue; one that shows Klarna still 
     // Redrawn without naming a method: nobody can tell from the text, so a person looks.
     assert.equal((await row({ ...cardsAndPaypal, served: { [strip]: EDITED_STRIP } })).status, "manual_review");
     assert.equal((await row({ ...cardsAndPaypal })).severity, "blocker", "a strip that cannot be read is not cleared");
+    // Only the first of two files with this name is read, so the other may show
+    // Klarna, also when the first one is an old line in a comment.
+    const second = stripHtml.replace("images/", "custom/");
+    for (const html of [`${stripHtml}${second}`, `<!-- ${stripHtml} -->${second}`]) {
+      const both = await row({ ...cardsAndPaypal, html, served: { ...shipped, "https://example.test/c/upsell/custom/upsell-payment-logos.svg": klarnaStrip } });
+      assert.equal(both.actual, "residue found: upsell-payment-logos.svg [starter]", `${family}: ${html}`);
+      assert.equal(both.severity, "blocker");
+    }
     // Klarna's own logo beside the shipped strip.
     const logo = await row({ ...cardsAndPaypal, html: `${stripHtml}<img src="images/klarna-logo.svg">`, served: { ...shipped, "https://example.test/c/upsell/images/klarna-logo.svg": '<svg id="klarna"/>' } });
     assert.equal(logo.actual, "residue found: klarna-logo.svg");

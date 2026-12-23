@@ -3008,6 +3008,12 @@ function referencedAssetUrl(html, basename, pageUrl) {
   return null;
 }
 
+// Every path the page HTML writes this basename with.
+function referencedPaths(html, basename) {
+  const escaped = basename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new Set(String(html || "").match(new RegExp(`[^"'\\s(=,;]*${escaped}`, "gi")));
+}
+
 // Splits the referenced basenames into the ones that still carry the method and
 // the ones that no longer do. Anything we could not read — not textual, no
 // resolvable URL, a failed or non-OK fetch — stays residue: an asset we cannot
@@ -3019,7 +3025,8 @@ function referencedAssetUrl(html, basename, pageUrl) {
 // edited bytes still name the method, which is residue still. Without a hash the
 // token match alone decides, as before. An asset in `clearedAssets` is one the
 // contract says does not show this method as shipped: its shipped bytes are
-// dropped, and any others are judged like the rest.
+// dropped, and any others are judged like the rest. A page that names a second
+// file of that name keeps the row, because only the first one is read.
 async function partitionReferencedAssets(browserPage, { html, pageUrl, referencedAssets, clearedAssets = [], method, cache, assetBounds, shippedHashes }) {
   const residue = [];
   const edited = [];
@@ -3051,7 +3058,7 @@ async function partitionReferencedAssets(browserPage, { html, pageUrl, reference
     }
     const shipped = shippedHashes instanceof Map ? shippedHashes.get(basename) : undefined;
     if (shipped && assetBytesMatchShipped(bytes, shipped)) {
-      if (clearedAssets.includes(basename)) continue;
+      if (clearedAssets.includes(basename) && referencedPaths(html, basename).size === 1) continue;
       residue.push(basename);
       starter.push(basename);
       continue;
