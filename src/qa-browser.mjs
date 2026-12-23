@@ -371,7 +371,7 @@ async function dispatchTestOrderPlans({ context, plans, checkoutPage, args = {},
         // again, and recovery cannot re-check an upsell read-only, so the
         // attempt stands and goes to manual review.
       } else if (!firstAttempt.ok) {
-        const classification = classifyTestOrderCreation(firstAttempt);
+        let classification = classifyTestOrderCreation(firstAttempt);
         if (classification.creation === "not_created") {
           // The failure is provably pre-submit, so re-running costs nothing and
           // answers "was that real?". One re-run per path per run, never a loop.
@@ -403,8 +403,10 @@ async function dispatchTestOrderPlans({ context, plans, checkoutPage, args = {},
               } else {
                 // The re-run decides the assertion. A first failure that does
                 // not reproduce was not a defect in this build; one that does,
-                // still is.
+                // still is. A failed re-run also decides what is said about the
+                // store, because it may have submitted where the first did not.
                 result = rerunAttempt;
+                if (!rerunAttempt.ok && !rerunAttempt.upsell_unverified) classification = classifyTestOrderCreation(rerunAttempt);
               }
             } catch (error) {
               // A re-run that throws must not escape the loop: this plan would
@@ -415,6 +417,7 @@ async function dispatchTestOrderPlans({ context, plans, checkoutPage, args = {},
                 error: `re-run threw: ${error instanceof Error ? error.message : String(error)}`,
                 order: firstAttempt.order,
               };
+              classification = classifyTestOrderCreation(null);
             }
           } else {
             rerunSkipped = `not re-run: this run's remaining order-creation budget (${creationBudget.remaining()}) is reserved for ${pathsStillPlanned} planned path(s) that have not run yet. Raise --max-order-creations to re-run a path that already submitted.`;
@@ -6557,7 +6560,7 @@ const DUPLICATE_ORDER_REMEDY =
 function orderCreateRejectionMessage(rejected) {
   const body = rejected?.body;
   const reason = [body?.detail, body?.payment_details].find((value) => typeof value === "string" && value.trim());
-  const base = `order create rejected: HTTP ${rejected?.status}${reason ? `: ${trim(reason)}` : ""}`;
+  const base = `order create ${rejected?.status >= 500 ? "failed" : "rejected"}: HTTP ${rejected?.status}${reason ? `: ${trim(reason)}` : ""}`;
   return reason && DUPLICATE_ORDER_PATTERN.test(reason) ? `${base} (${DUPLICATE_ORDER_REMEDY})` : base;
 }
 
@@ -7638,7 +7641,7 @@ function orderCurrencyAssertion(page, planIdentifier, order, args) {
 // same thing twice. A boolean cannot express the distinction that matters, so
 // this returns the distinction instead:
 //
-//   not_created — provably nothing reached the platform. Safe to re-run.
+//   not_created — provably no order was taken. Safe to re-run.
 //   created     — an order exists and was read back. Never resubmit; inspect it.
 //   ambiguous   — the submit may have created an order this runner cannot see.
 //                 Never resubmit, and say what the operator should check.
@@ -7668,7 +7671,8 @@ function summarizeOrderCreateActivity(events) {
   return {
     create_requests: requests.filter((entry) => isCreate(entry) && String(entry.method || "POST").toUpperCase() === "POST").length,
     accepted_create_responses: accepted.length,
-    rejected_create_responses: createResponses.filter((response) => response.status >= 400).length,
+    // Only a 4xx refuses the order. A 5xx can follow an order the platform took.
+    rejected_create_responses: createResponses.filter((response) => response.status >= 400 && response.status < 500).length,
     failed_create_requests: failed.filter(isCreate).length,
     ...(observedRefId ? { observed_ref_id: observedRefId } : {}),
   };
@@ -7745,8 +7749,12 @@ function classifyTestOrderCreation(attempt) {
     return decide("ambiguous", "an order create failed at the network level after it was sent, so the platform may still have processed it");
   }
   if (signals.submitted) {
-    if (signals.rejected_create_responses > 0) {
-      return decide("not_created", "the platform rejected every observed order create and none succeeded");
+    // A refusal speaks only for the create it answers.
+    if (signals.rejected_create_responses > 0 && signals.rejected_create_responses >= signals.create_requests) {
+      return decide("not_created", "the platform rejected every order create that was sent");
+    }
+    if (signals.create_requests > 0) {
+      return decide("ambiguous", "an order create got no answer or a server error, so the platform may still have taken the order");
     }
     return decide("ambiguous", "the checkout was submitted and no order-create outcome was observed");
   }
@@ -7758,7 +7766,7 @@ function classifyTestOrderCreation(attempt) {
 }
 
 const AMBIGUOUS_CREATION_OPERATOR_CHECK =
-  "Look for an existing order against this run's QA email (and the observed ref id, when there is one) before running this path again. The runner did not resubmit, because a duplicate purchase is worse than an unproved path.";
+  "Look for an existing order against this run's QA email (and the observed ref id, when there is one) before running this path again. The runner does not submit again, because a duplicate purchase is worse than an unproved path.";
 
 // --- The actual-creation budget ----------------------------------------------
 //
@@ -8126,10 +8134,9 @@ function testOrderAssertion(page, plan, result, firstAttempt = null, creationRec
     });
   }
   const failureText = result.error || result.order?.verification?.error || "order not created";
-  // An ambiguous creation outcome is not just a failure — it is a failure the
-  // runner deliberately refused to re-run, and the operator needs to know that
-  // before they run the path again by hand.
-  const stoppedForAmbiguity = creationRecord?.action === "stopped";
+  // An ambiguous creation outcome is not just a failure: an order may exist,
+  // and the operator needs to know that before they run the path again by hand.
+  const orderMayExist = creationRecord?.classification?.creation === "ambiguous";
   // The order was created and nothing failed, but an accepted upsell could
   // not be checked: its mutation body never loaded and no read-back arrived.
   // Neither proved nor disproved, so a human decides, as for a hosted checkout.
@@ -8155,8 +8162,8 @@ function testOrderAssertion(page, plan, result, firstAttempt = null, creationRec
       ? upsellUnverified
         ? `${result.order.next_order_id || result.order.ref_id}; ${upsellUnverified.join("; ")}`
         : result.order.next_order_id || result.order.ref_id
-      : stoppedForAmbiguity
-        ? `${failureText} — not re-run: ${creationRecord.classification.reason}. Check for an existing order against this run's QA email before running this path again.`
+      : orderMayExist
+        ? `${failureText} — ${creationRecord.action === "stopped" ? "not re-run: " : ""}${creationRecord.classification.reason}. Check for an existing order against this run's QA email before running this path again.`
         : failureText,
     evidence: created
       ? {

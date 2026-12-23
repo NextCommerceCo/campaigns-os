@@ -1684,6 +1684,8 @@ test("a duplicate-order rejection keeps its reason through capture and names the
   // Any other rejection keeps its own reason and gains no remedy.
   assert.equal(orderCreateRejectionMessage({ status: 400, body: { detail: "Unknown voucher" } }), "order create rejected: HTTP 400: Unknown voucher");
   assert.equal(orderCreateRejectionMessage({ status: 400, body: { ref_id: "abc" } }), "order create rejected: HTTP 400");
+  // A server error is no refusal: the platform may have taken the order.
+  assert.equal(orderCreateRejectionMessage({ status: 504, body: null }), "order create failed: HTTP 504");
 });
 
 test("voucher extraction skips identity-less entries so bare amount rows cannot suppress the discount_total fallback", () => {
