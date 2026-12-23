@@ -441,11 +441,15 @@ export function cartEntryControlsScript() {
     const buttons = cards.length && checkoutButtonSelector
       ? Array.from(document.querySelectorAll(checkoutButtonSelector)).flatMap((element, index) => {
         const action = element.getAttribute("data-next-action");
+        // The SDK adds an item instead of following such a link.
+        if (action === "add-to-cart") return [];
         const isAction = action === "checkout" || action === "addItem";
         const selectorId = action === "addItem" ? element.getAttribute("data-next-selector-id") || "" : null;
         const taken = cardsFor(selectorId);
         if (!taken.length) return [];
-        const nextUrl = element.getAttribute(isAction ? "data-next-go" : "href");
+        const nextUrl = action === "addItem"
+          ? element.getAttribute("data-next-go")
+          : (isAction && element.getAttribute("data-next-url")) || element.getAttribute("href");
         const forced = forcedItems(nextUrl);
         if (action === "addItem" && !nextUrl) return [];
         if (!isAction && (!checkout || canonical(nextUrl) !== checkout || forced.length)) return [];
@@ -550,7 +554,8 @@ function chooseUnmarkedControl(controls = [], requested = []) {
   const fits = (control) => (line) => isExact(line) || (isAsked(line) && !takesCard(control) && !quantityExplicit);
   const selling = [...carriers, ...buttons].filter((control) => soldBy(control).some((lines) => lines.some(fits(control))));
   const aloneAs = (match) => selling.filter((control) => soldBy(control).some((lines) => lines.length === 1 && match(control)(lines[0])));
-  const ranked = [aloneAs(() => isExact), aloneAs(fits), selling];
+  const exactAmongOthers = selling.filter((control) => soldBy(control).some((lines) => lines.some(isExact)));
+  const ranked = [aloneAs(() => isExact), aloneAs(fits), exactAmongOthers, selling];
   // Older cards state no items here, and others sell another quantity:
   // selectPackageCard takes or refuses those by name.
   const withCard = cardButtons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(packageId)));

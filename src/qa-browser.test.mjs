@@ -1823,6 +1823,15 @@ test("rejected order-create: the most recent create response decides, and query 
     { status: 400, url: "https://api.example.test/api/v1/orders/?expand=line_items", body: {} },
   ] });
   assert.equal(withQuery.status, 400);
+
+  // Reading that address is no create: neither after one, nor as the page one was sent on to.
+  const orders = "https://api.example.test/api/v1/orders/";
+  for (const status of [201, 303]) {
+    assert.equal(rejectedOrderCreateResponse({ responses: [
+      { status, method: "POST", url: orders, body: {} },
+      { status: 405, method: "GET", url: orders, body: {} },
+    ] }), null, `HTTP ${status}`);
+  }
 });
 
 test("network-level order-create failures are detected, but never alongside a successful create", () => {
@@ -1840,6 +1849,7 @@ test("network-level order-create failures are detected, but never alongside a su
     responses: [{ status: 201, url: "https://api.example.test/api/v1/orders/", body: {} }],
     failed: [failedCreate],
   }), null);
+  assert.equal(failedOrderCreateRequest({ responses: [], failed: [{ ...failedCreate, method: "GET" }] }), null);
 });
 
 test("browser QA names its own rerun command for a missing Playwright package or Chromium", () => {

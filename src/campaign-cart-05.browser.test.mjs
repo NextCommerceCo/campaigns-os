@@ -293,6 +293,8 @@ for (const [name, payBlock, expected, edit] of [
   ["a marked pay button, before any plain one", '<button>Show summary</button><button os-checkout-payment="combo">Pay now</button>', "Pay now"],
   ["the plain button, below a coupon form with a typed one", PAY, "Complete order", TYPED_APPLY],
   ["the plain button, below a closed popup with a typed one", PAY, "Complete order", CLOSED_POPUP],
+  ["the plain button, below the typed button of a discount-code pair", `<input data-next-coupon="input"><button type="submit" data-next-coupon="apply">Apply</button>${PAY}`, "Complete order"],
+  ["the plain button, below a typed one in the checkout's own discount-code block", `<div data-next-coupon><input name="coupon"><button type="submit">Apply</button></div>${PAY}`, "Complete order"],
   ["a typed pay button, below a coupon form with a typed one", PAY_NOW, "Pay now", TYPED_APPLY],
   ["a marked pay button, below a coupon form with a typed one", PAY.replace(">", ' os-checkout-payment="combo">'), "Complete order", TYPED_APPLY],
   ["a typed pay button outside every form", "", "Pay now", (html) => html.replace("<button>Menu</button>", PAY_NOW)],
@@ -360,18 +362,22 @@ browserTest("SDK 0.5: the upsell step clicks data-next-action=\"acceptUpsell\" a
 // The stand-in's model lists the offer as `model`; its accept posts `posted`.
 browserTest("SDK 0.5: the offer an accept is judged by is read from the SDK's model, or from the accept when the model leaves a package unnamed", async () => {
   const PICKED = [{ package_id: "7", quantity: 2 }];
-  for (const [name, model, posted, expected] of [
+  for (const [name, model, posted, expected, edit = (html) => html] of [
     ["the model, spelled as the SDK does", [{ package_id: 7, quantity: 2 }], [{ package_id: 9, quantity: 1 }], PICKED],
+    ["the model, when the button keeps its older action too", [{ package_id: 7, quantity: 2 }], [{ package_id: 9, quantity: 1 }], PICKED, (html) => html
+      .replace('data-next-action="acceptUpsell"', 'data-next-upsell-action="add" data-next-action="acceptUpsell"')
+      .replace("<body", '<body data-next-upsell="offer" data-next-package-id="3"')],
     ["the model, spelled packageId", [{ packageId: 7, quantity: 2 }], [{ package_id: 9, quantity: 1 }], PICKED],
     ["a line without an id", [{ quantity: 1 }], [{ package_id: 7, quantity: 2 }], PICKED],
     ["one line of two without an id", [{ package_id: 7, quantity: 2 }, { quantity: 1 }], [{ packageId: 7, quantity: 2 }, { packageId: 9 }], [...PICKED, { package_id: "9", quantity: 1 }]],
     ["no id anywhere", [{ quantity: 1 }], [{ quantity: 1 }], []],
   ]) {
     const sdk = `window.next = { query: async () => (${JSON.stringify(model)}) };${UPSELL_SDK.replace('body: "{}"', () => `body: '${JSON.stringify({ lines: posted })}'`)}`;
-    const { context, page } = await open("/upsell/", withSdk(fixture("upsell"), sdk));
+    const { context, page } = await open("/upsell/", edit(withSdk(fixture("upsell"), sdk)));
     try {
       const step = await hooks.clickUpsellPath(page, "accept");
       assert.deepEqual(step[hooks.SDK_OFFER_LINES], expected, name);
+      assert.deepEqual(step.expected_items, [], name);
     } finally {
       await context.close();
     }

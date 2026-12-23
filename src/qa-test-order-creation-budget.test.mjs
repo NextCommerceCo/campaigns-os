@@ -13,7 +13,6 @@ const {
   confirmedOrderCreates,
   testOrderAssertion,
   sanitizedEvents,
-  REQUEST_IDENTITY,
 } = __qaBrowserTestHooks;
 
 // A typed-card path that failed AFTER the platform created the order used to be
@@ -373,7 +372,7 @@ test("a 4xx after an earlier 2xx create is ambiguous, not a licence to buy again
 
 // The attempt whose submit left these create requests and answers behind.
 function submittedAttempt(error, { requests = 1, statuses = [], readStatuses = [] } = {}) {
-  const reply = (method) => (status) => ({ status, url: ORDERS_API, body: null, [REQUEST_IDENTITY]: { method: () => method } });
+  const reply = (method) => (status) => ({ status, method, url: ORDERS_API, body: null });
   const events = eventLog({
     requests: Array.from({ length: requests }, () => ({ method: "POST", url: ORDERS_API })),
     responses: [...statuses.map(reply("POST")), ...readStatuses.map(reply("GET"))],
@@ -425,6 +424,9 @@ test("a refusal speaks only for the create it answers", async () => {
   // A refused read of the same address answers no create.
   const read = submittedAttempt("order create failed: HTTP 504", { statuses: [504], readStatuses: [405] });
   assert.equal(classifyTestOrderCreation(read).creation, "ambiguous");
+  // Nor does the refused page a create was sent on to.
+  const sentOn = submittedAttempt("order create rejected: HTTP 405", { statuses: [303], readStatuses: [405] });
+  assert.equal(classifyTestOrderCreation(sentOn).creation, "ambiguous");
 
   // Every create refused: nothing was bought, so a spare order still pays for a re-run.
   const refused = submittedAttempt("order create rejected: HTTP 422", { requests: 2, statuses: [422, 422] });
@@ -920,6 +922,7 @@ test("a re-run whose only open point is an unverified upsell asks for no order c
   const result = testOrderAssertionFor(assertions);
   assert.equal(result.status, "manual_review");
   assert.doesNotMatch(JSON.stringify(result), /existing order/i);
+  assert.equal(result.evidence.order_creation.classification, "created");
 });
 
 test("two tries that both stop before the submit stay not_created", async () => {

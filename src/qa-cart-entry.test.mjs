@@ -613,6 +613,8 @@ test("--select-package takes the control or selector that sells the package alon
     [[twoPack, single], ask("1"), single],
     [[twoPack, singleCards], ask("1"), singleCards],
     [[twoPack, kitButton], ask("1"), twoPack],
+    [[adds(line("1", 2), line("9")), kitButton], ask("1"), kitButton],
+    [[takes([line("1", 2), line("9")], [line("1", 3), line("9")]), kitCards], ask("1"), kitCards],
   ]) {
     const { control, select_card: card } = chooseCartEntryControl(controls, wanted);
     assert.equal(control, expected);

@@ -119,17 +119,17 @@ function acceptFixture() {
 }
 
 // Mirrors the runner's accept branch: refresh the evidence, then judge it.
-async function judgeAccept({ page, events, upsell, initialLineItems, responseIndexBefore, lateWaitMs }) {
+async function judgeAccept({ page, events, upsell, initialLineItems, responseIndexBefore, lateWaitMs, preferredOrderBody = null, orderRef = null }) {
   const { refreshed, lateUpsellEvidence } = await hooks.refreshUpsellStepEvidence({
     page, events, path: "accept", email: null, checkoutPage: { url: "http://127.0.0.1/checkout/" }, args: {},
-    step: "accept", upsell, preferredOrderBody: null, initialLineItems, responseIndexBefore, lateWaitMs,
+    step: "accept", upsell, preferredOrderBody, initialLineItems, responseIndexBefore, orderRef, lateWaitMs,
   });
   const proof = hooks.acceptedUpsellStepProof(
     upsell,
     lateUpsellEvidence,
     hooks.acceptedUpsellProof(refreshed.receipt_line_items, initialLineItems, upsell.expected_items, events),
   );
-  return { proof, lateUpsellEvidence, failures: hooks.upsellActionStepFailures(0, "accept", upsell, proof) };
+  return { proof, lateUpsellEvidence, refreshed, failures: hooks.upsellActionStepFailures(0, "accept", upsell, proof) };
 }
 
 async function checkoutEvidence(fixture) {
@@ -243,6 +243,29 @@ test("a read-back of another order is no evidence about this one, for or against
     assert.equal(lateUpsellEvidence.source, "none");
     assert.equal(proof.unverified, true);
     assert.deepEqual(failures, []);
+  }
+});
+
+// An offer page can hold on to an order from an earlier run.
+test("an accept that went to another order than the one this checkout created fails, and leaves this order's lines alone", { timeout: 15000 }, async () => {
+  for (const read of ["completed", "timed out"]) {
+    const fixture = acceptFixture();
+    const before = await checkoutEvidence(fixture);
+    const olderOrder = { ...fixture.orderBody([BASE_LINE, UPSELL_LINE]), ref_id: "OLDERREF1" };
+    const olderUrl = fixture.upsellsUrl.replace(UPSELL_REF, "OLDERREF1");
+    fixture.upsell[hooks.REQUEST_IDENTITY] = fixture.respond(olderUrl, 201, olderOrder);
+    fixture.upsell.api_response_url = olderUrl;
+    if (read === "completed") fixture.upsell.api_response_body_read = { outcome: "completed", timed_out: false };
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const { proof, refreshed, failures } = await judgeAccept({
+      ...fixture, ...before, lateWaitMs: 800, orderRef: UPSELL_REF, preferredOrderBody: read === "completed" ? olderOrder : null,
+    });
+
+    assert.equal(proof.ok, false, read);
+    assert.notEqual(proof.unverified, true, read);
+    assert.match(failures.join("; "), /the accept went to another order than the one this checkout created/);
+    assert.deepEqual(refreshed.receipt_line_items, before.initialLineItems, read);
   }
 });
 

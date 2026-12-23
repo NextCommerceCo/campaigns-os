@@ -470,6 +470,9 @@ for (const [name, markup, args, kind, ...lines] of [
   ["an addItem button that names a deferred selector", `<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${CONTINUE}${DEFERRED_PICKER}${BUY_PICK}`, {}, "checkout_button", ["Package 1", 3]],
   ["a selector and a plain link, below a deferred selector the link does not use,", `${CONTINUE}<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${PICKER}`, {}, "checkout_button", ["Package 1", 3]],
   ["a plain link below one whose click the SDK stops for another action", `${PICKER}<a href="/x/checkout/" data-next-action="removeItem" data-next-package-id="9" onclick="event.preventDefault()">Remove</a>${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
+  ["a picked option's plain link, below a link that adds another package,", `${PICKER}<a href="/x/checkout/" data-next-action="add-to-cart" data-next-package-id="9" data-next-url="/x/checkout/">Add a case</a>${CONTINUE}`, { "select-package": "1:3" }, "checkout_button", ["Package 1", 3]],
+  ["a selector's option, asked for with --select-package below an order bump of the same package,", `${BUMP.replace('"9"', '"1"')}${PICKER}${CONTINUE}`, { "select-package": "1:1" }, "checkout_button", ["Package 1", 1]],
+  ["the second of two options that differ in their quantity alone, asked for with --select-package,", `<div data-next-selector="main"><div data-next-option data-next-items="1">1 bottle</div><div data-next-option data-next-items="1" data-next-min-quantity="2">2 bottles</div></div>${CONTINUE}`, { "select-package": "1:2" }, "checkout_button", ["Package 1", 2]],
   ["an addItem button whose second item is asked for with --select-package", '<button data-next-action="addItem" data-next-items="9, 1x3" data-next-go="/x/checkout/">Buy the kit</button>', { "select-package": "1:3" }, "add_to_cart", ["Package 9", 1], ["Package 1", 3]],
   ["a forcePackageId link whose second package is asked for with --select-package", '<a href="/x/checkout/?forcePackageId=9:1,1:3">Buy the kit</a>', { "select-package": "1:3" }, "checkout_link", ["Package 9", 1], ["Package 1", 3]],
   ["an addItem link whose href, which the SDK does not follow, forces another package", '<a data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-go="/x/checkout/" href="/x/checkout/?forcePackageId=9">Buy two</a>', { "select-package": "1:2" }, "add_to_cart", ["Package 1", 2]],
@@ -822,6 +825,13 @@ browserTest("select → checkout with --select-package: the runner clicks the ma
   assert.equal(server.orders.length, 1);
 });
 
+browserTest("select → checkout with --select-package: a checkout button whose next page forces another package is refused by name", async () => {
+  const select = (html) => html.replace(/<a href=.*<\/a>/, "").replace('data-next-url="/x/checkout/"', 'data-next-url="/x/checkout/?forcePackageId=2:1"');
+  const { steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "1" }, { select });
+  assert.match(stepsByName(steps).entered_via_landing.error, /^cart_entry_control_missing: --select-package 1: .*carries package 1 \(rendered: 2\)/);
+  assert.equal(server.orders.length, 0);
+});
+
 browserTest("three-step: the runner submits each checkout_step, lands on its declared next page, and pays only on the Checkout", async () => {
   const { result, steps, server } = await runMultiStep("three-step-checkout", threeStepTopologies);
   const byName = stepsByName(steps);
@@ -1163,6 +1173,19 @@ browserTest("one unit bought beside a two-unit pick nobody added fails the order
   const parity = result.assertions.find((entry) => entry.id === "browser-order-display-parity:checkout");
   assert.equal(parity.status, "fail", parity.actual);
   assert.match(parity.actual, /displayed but never charged: 1/);
+});
+
+browserTest("a one-unit tier is not covered by a landing page that sells two", async () => {
+  const oneUnitTier = (base) => topologies(base).map((topology) => ({
+    ...topology,
+    pages: topology.pages.map((page) => (page.page_type === "checkout" ? { ...page, packages: [{ ref_id: "1", qty: 1, name: "1 bottle" }] } : page)),
+  }));
+  const { landing } = landingWith('<button data-next-action="addItem" data-next-items="1x2" data-next-go="/x/checkout/">Buy two</button>');
+  const { result, server } = await runMultiStep("landing-entry", oneUnitTier, { "test-order": "tiers" }, { landing, checkout: payment });
+  assert.deepEqual(server.orders.map((entry) => entry.lines.map((line) => [line.product_sku, line.quantity])), [[["PACKAGE-1", 2]]]);
+  const parity = result.assertions.find((entry) => entry.id === "browser-order-display-parity:checkout@tier:1");
+  assert.equal(parity?.status, "fail", parity?.actual);
+  assert.match(parity.actual, /package 1 requested 1 unit\(s\) .* but persisted 2/);
 });
 
 for (const [label, { fixture, topologiesFor, page, rewrite, others = [] }] of Object.entries(TWO_UNIT_PAGES)) {

@@ -644,6 +644,11 @@ test("the starter logo strip is not Klarna residue; one that shows Klarna still 
     assert.equal(logo.actual, "residue found: klarna-logo.svg");
     assert.equal(logo.severity, "blocker");
   }
+  // A photo inlined in the page is one very long word.
+  const inlined = `${stripHtml}<img src="data:image/png;base64,${"A".repeat(2 ** 17)}">`;
+  const started = performance.now();
+  assert.equal((await row({ family: "olympus", method: "klarna", supported: ["card", "paypal"], html: inlined, served: { [strip]: UNTOUCHED_STRIP } })).status, "pass");
+  assert.ok(performance.now() - started < 2000, "the page is searched in time that grows with its length, not with its square");
 });
 
 test("without a shipped hash on record the token match alone decides", async () => {

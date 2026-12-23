@@ -697,6 +697,13 @@ test("a picked item that the order charges a second time is a blocker", () => {
       ]);
     }
   }
+  // Split over several lines, none of them the pick itself.
+  for (const [units, charged, persisted] of [[2, [1, 1, 1], 3], [3, [2, 2], 4]]) {
+    const order = enteredOrder({ picked: [{ 1: units }], charged: { 1: units }, lines: bottles(...charged), packages });
+    assert.deepEqual(order.quantity_mismatches?.map((entry) => entry.reason), [
+      `package 1 requested ${units} unit(s) (1 per package × ${units}) but persisted ${persisted}`,
+    ]);
+  }
   // A package the checkout shows explains one line, not two.
   const twice = enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 3, 2) });
   assert.equal(twice.ok, false, JSON.stringify(twice));
@@ -716,6 +723,10 @@ test("lines that add up to what was picked, and lines nobody has to pick, are no
     ["one unit a line", { picked: [{ 1: 2 }], lines: bottles(1, 1) }],
     ["a free bottle on top", { picked: [{ 1: 2 }], lines: [...bottles(2), gift] }],
     ["as many free ones, listed first", { picked: [{ 1: 2 }], lines: [{ ...bottles(2)[0], price: "0.00" }, ...bottles(2)] }],
+    ["one unit a line, and as many free ones as were picked", { picked: [{ 1: 2 }], lines: [...bottles(1, 1), { ...bottles(2)[0], price: "0.00" }] }],
+    ["a free bottle on top of two asked for by name", { picked: [], selected_packages: [{ packageId: "1", quantity: 2, quantityExplicit: true }], lines: [...bottles(2), gift] }],
+    ["one unit a line, beside another package of the product the checkout shows", { picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(1, 1, 3) }],
+    ["one unit picked, then three on the checkout's own card", { picked: [{ 1: 1 }], checkoutCard: { 1: 3 }, lines: bottles(3) }],
     ["one pick shown on two pages", { picked: [{ 1: 2 }, { 1: 2 }], lines: bottles(2) }],
     ["two cards, each with its own package of the product", { picked: [{ 1: 2 }, { 3: 1 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 2) }],
     ["another package of the product, displayed at the checkout", { picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(3, 2) }],

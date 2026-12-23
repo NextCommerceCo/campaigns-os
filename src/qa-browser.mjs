@@ -406,7 +406,7 @@ async function dispatchTestOrderPlans({ context, plans, checkoutPage, args = {},
                 // still is. A failed re-run also decides what is said about the
                 // store, because it may have submitted where the first did not.
                 result = rerunAttempt;
-                if (!rerunAttempt.ok && !rerunAttempt.upsell_unverified) classification = classifyTestOrderCreation(rerunAttempt);
+                if (!rerunAttempt.ok) classification = classifyTestOrderCreation(rerunAttempt);
               }
             } catch (error) {
               // A re-run that throws must not escape the loop: this plan would
@@ -3016,8 +3016,9 @@ function referencedAssetUrl(html, basename, pageUrl) {
 // Every file of this name the page HTML points to, by full address: images/ and
 // ./images/ are one folder. A match ends at the name, so ?v=2 is no other file.
 function referencedFiles(html, basename, pageUrl) {
-  const escaped = basename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const paths = String(html || "").match(new RegExp(`[^"'\\s(=,;]*${escaped}`, "gi")) || [];
+  const name = new RegExp(`^.*${basename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
+  // Split first: searching the whole page takes minutes on an inlined image.
+  const paths = String(html || "").split(/["'\s(=,;]/).flatMap((part) => part.match(name) || []);
   return new Set(paths.map((path) => (URL.canParse(path, pageUrl) ? new URL(path, pageUrl).href : path)));
 }
 
@@ -4282,6 +4283,7 @@ async function runSingleBrowserTestOrder(context, checkoutPage, plan, args, runI
         stepPages,
         topologyPlan: normalizedPlan.topology_plan,
         path,
+        plansTier: normalizedPlan.source?.type === "selector_tier",
         args: planArgs,
         deadline: orderDeadline,
         reserveOrderCreation,
@@ -4368,7 +4370,7 @@ function stablePrivateCaptureError(value) {
   return projectAnalyticsCaptureError(value, { fallbackKind: "unreadable" });
 }
 
-async function executeTestOrderPath({ page, events, email, ladder, checkoutPage, entryPage = null, stepPages = [], topologyPlan, path, args, deadline, reserveOrderCreation = null, selectorProbeCache = null, tracking = null, cardReadyTimeoutMs = CARD_READY_TIMEOUT_MS }) {
+async function executeTestOrderPath({ page, events, email, ladder, checkoutPage, entryPage = null, stepPages = [], topologyPlan, path, plansTier = false, args, deadline, reserveOrderCreation = null, selectorProbeCache = null, tracking = null, cardReadyTimeoutMs = CARD_READY_TIMEOUT_MS }) {
   const stepTimeoutMs = numberArg(args["step-timeout-ms"], DEFAULT_STEP_TIMEOUT_MS);
   const budget = () => Math.min(stepTimeoutMs, deadline - Date.now());
   const hostedNow = () => hostedRedirectInfo(safePageUrl(page), checkoutPage.url);
@@ -4515,7 +4517,8 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
     lines: order.receipt_line_items,
     display: checkoutDisplay,
     events,
-    selected_packages: selectedPackages,
+    // A tier plan writes one unit as a bare ref, and means one.
+    selected_packages: plansTier ? selectedPackages.map((item) => ({ ...item, quantityExplicit: true })) : selectedPackages,
     requested_cart: parseCart(args.cart),
     selected_cards: enteredViaLanding ? entry.selected_cards || [] : [],
     entered_cards: enteredCards,
@@ -4581,7 +4584,7 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       order.upsell_steps.push(upsell);
       order.final_url = safePageUrl(page);
       const { refreshed, lateUpsellEvidence } = await refreshUpsellStepEvidence({
-        page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody, initialLineItems, responseIndexBefore,
+        page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody, initialLineItems, responseIndexBefore, orderRef: order.ref_id,
         // Keep the rest of the step's budget for the read-back after the wait.
         lateWaitMs: Math.min(
           LATE_UPSELL_EVIDENCE_TIMEOUT_MS,
@@ -4879,9 +4882,9 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   let cardSelection = null;
   const selectedCards = [];
   if (choice.select_card) {
-    // Another offer on the page can have the same card: only one whose pick
-    // this button takes along will do.
-    const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.deferred);
+    // Another offer or an add-on on the page can have the same card: only one
+    // whose pick this button takes along will do.
+    const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.deferred && !card.standalone_option);
     cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
   }
   // The package asked for, else the first one the control adds or takes along.
@@ -5832,9 +5835,9 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
           const itemsAttr = rawItems ? `[data-next-items="${esc(rawItems)}"]` : "";
           let quantityAttr = "";
           if (!optionId && inSelector) {
-            quantityAttr = card.hasAttribute("data-next-quantity")
-              ? `[data-next-quantity="${esc(card.getAttribute("data-next-quantity"))}"]`
-              : ":not([data-next-quantity])";
+            quantityAttr = ["quantity", "min-quantity", "max-quantity"].map((name) => (card.hasAttribute(`data-next-${name}`)
+              ? `[data-next-${name}="${esc(card.getAttribute(`data-next-${name}`))}"]`
+              : `:not([data-next-${name}])`)).join("");
           }
           const optionSelector = optionId || rawItems ? `${optionAttr}${itemsAttr}${quantityAttr}` : null;
           if (optionSelector) {
@@ -6488,9 +6491,10 @@ async function clickCreditPaymentMethod(page) {
 // A checkout form in SDK 0.5 markup.
 const SDK_05_CHECKOUT_FORM_SELECTOR = "form[data-next-checkout]:is([data-next-go], :has([data-next-field]))";
 
-// A typed submit button, but not one in another form of a page that names its
-// checkout form: a coupon's or a newsletter's button submits its own form.
-const TYPED_SUBMIT_SELECTOR = 'button[type="submit"]:not(:root:has(form[data-next-checkout]) form:not([data-next-checkout]) *)';
+// A typed submit button, but not a wallet's, not the SDK's discount-code block's
+// and not one in another form of a page that names its checkout form: a coupon's
+// or a newsletter's button submits its own form.
+const TYPED_SUBMIT_SELECTOR = `button[type="submit"]${NOT_WALLET}:not([data-next-coupon], [data-next-coupon] *, :root:has(form[data-next-checkout]) form:not([data-next-checkout]) *)`;
 
 // The button that pays. A page that marks or types it keeps that choice. The
 // SDK 0.5 guide writes a plain <button> in the checkout form, which a browser
@@ -6507,7 +6511,7 @@ async function findPayButton(page) {
   const button = plain[0]?.button || marked;
   await button.waitFor({ state: "visible" }).catch((error) => {
     if (error?.name !== "TimeoutError") throw error;
-    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" (not in another form) or os-checkout-payment="combo" and, in an SDK 0.5 checkout form on a page with neither, a plain <button> that is not a wallet, option or discount-code button. The checkout was not submitted');
+    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" (not in another form, a wallet or a discount-code block) or os-checkout-payment="combo" and, in an SDK 0.5 checkout form on a page with neither, a plain <button> that is not a wallet, option or discount-code button. The checkout was not submitted');
   });
   return { button, detail: plain.length ? `clicked "${plain[0].text || "(no text)"}", taken as the pay button` : null };
 }
@@ -6595,33 +6599,34 @@ function orderCreateRejectionMessage(rejected) {
 }
 
 function rejectedOrderCreateResponse(events) {
-  for (let index = events.responses.length - 1; index >= 0; index -= 1) {
-    const response = events.responses[index];
-    if (!ORDER_CREATE_RESPONSE_PATTERN.test(response.url)) continue;
-    return response.status >= 400 ? response : null;
-  }
-  return null;
+  const response = events.responses.findLast(isOrderCreate);
+  return response?.status >= 400 ? response : null;
 }
 
 // Network-level failures (DNS, reset, abort) land in events.failed, not
 // events.responses. Only meaningful when no create response succeeded — an
 // aborted duplicate alongside a 2xx create is not a failed order.
 function failedOrderCreateRequest(events) {
-  const succeeded = events.responses.some((response) => (
-    ORDER_CREATE_RESPONSE_PATTERN.test(response.url) && response.status >= 200 && response.status < 300
-  ));
-  if (succeeded) return null;
-  for (let index = events.failed.length - 1; index >= 0; index -= 1) {
-    if (ORDER_CREATE_RESPONSE_PATTERN.test(events.failed[index].url)) return events.failed[index];
-  }
-  return null;
+  const succeeded = events.responses.some((response) => isOrderCreate(response) && response.status >= 200 && response.status < 300);
+  return succeeded ? null : events.failed.findLast(isOrderCreate) || null;
 }
 
-async function buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody = null, allowLateWait = true }) {
+// The order an order API address names, or null.
+function orderRefInUrl(url) {
+  return /\/api\/v1\/orders\/([^/?#]+)/i.exec(String(url || ""))?.[1] || null;
+}
+
+// Matches the logged responses of one order API address: of the order
+// `orderRef`, when that is known.
+function isAbout(pattern, orderRef = null) {
+  return (response) => pattern.test(response.url) && (!orderRef || orderRefInUrl(response.url) === orderRef);
+}
+
+async function buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody = null, allowLateWait = true, orderRef = null }) {
   if (allowLateWait) await waitForLateOrderEvidence(page, events);
-  const orderCreate = lastJsonResponse(events, ORDER_CREATE_RESPONSE_PATTERN);
-  const orderRead = lastJsonResponse(events, ORDER_DETAIL_RESPONSE_PATTERN);
-  const upsellOrderResponse = lastJsonResponse(events, ORDER_UPSELLS_RESPONSE_PATTERN);
+  const orderCreate = lastJsonResponse(events, isOrderCreate);
+  const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, orderRef));
+  const upsellOrderResponse = lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN, orderRef));
   const orderBody = preferredOrderBody || upsellOrderResponse?.body || orderRead?.body || orderCreate?.body || null;
   const refId = stringArg(orderBody?.ref_id) || refIdFromUrl(page.url());
   const number = stringArg(orderBody?.number) || stringArg(orderBody?.id) || null;
@@ -6693,9 +6698,9 @@ function assessOrderCreation({ orderCreate, orderRead, upsellOrderResponse, refI
 // landed in the event log yet, poll briefly for the late capture.
 async function waitForLateOrderEvidence(page, events, { timeoutMs = 4000, intervalMs = 250 } = {}) {
   const hasOrderEvidence = () => Boolean(
-    lastJsonResponse(events, ORDER_CREATE_RESPONSE_PATTERN)
-    || lastJsonResponse(events, ORDER_DETAIL_RESPONSE_PATTERN)
-    || lastJsonResponse(events, ORDER_UPSELLS_RESPONSE_PATTERN),
+    lastJsonResponse(events, isOrderCreate)
+    || lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN))
+    || lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN)),
   );
   if (hasOrderEvidence()) return;
   if (!refIdFromUrl(safePageUrl(page))) return;
@@ -6820,9 +6825,10 @@ async function clickUpsellPath(page, path, { trace = null, clickTimeoutMs, mutat
     return { path, clicked: false, error: `Missing upsell control ${selector}` };
   }
   // What this offer sells: what an accept buys, and what a decline turns down.
-  // The SDK's own model lists what an SDK 0.5 accept buys; a package id that
-  // older markup leaves on the page says nothing about it.
-  const sdkAccept = path === "accept" && SDK_05_UPSELL_ACTION_NAMES.has(action);
+  // The SDK's own model lists what an SDK 0.5 accept buys; a package id or an
+  // action that older markup leaves on the page says nothing about it.
+  const sdkAccept = path === "accept" && (action === SDK_05_UPSELL_ACTIONS.accept
+    || await control.evaluate((element, name) => element.getAttribute("data-next-action") === name, SDK_05_UPSELL_ACTIONS.accept).catch(() => false));
   const expectedItems = sdkAccept ? [] : await selectedUpsellItems(page);
   const offerLines = sdkAccept ? await sdkOfferLines(control) : [];
   const perpetual = await scrollControlIntoView(control);
@@ -7276,11 +7282,12 @@ function selectedBundleDeclarations(display) {
 
 // The quantities of the card(s) or link the cart was entered with before the
 // checkout, for the lines of an order that carries them. A card counts only
-// when every item it declares is charged at its quantity; otherwise, or when
-// two cards declare a package at different quantities, the order is judged
-// without it. Each item takes one line, a paid one first. Another line that
-// costs money for a picked product is a quantity mismatch, unless it is one
-// more package the checkout itself shows (`shown`, at its quantity).
+// when every item it declares is charged on one line at its quantity;
+// otherwise, or when two cards declare a package at different quantities, the
+// order is judged without it. More of a picked product than was picked, on one
+// line or on several, is a quantity mismatch, unless the checkout itself shows
+// the package that line is (`shown`, at its quantity; one its selected card
+// declares is `declared`). A free gift is neither.
 function chargedCardQuantities(cards, lines, events, shown) {
   const packages = latestEventPackages(events) || [];
   const packageOf = (ref) => packages.find((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === ref);
@@ -7292,36 +7299,50 @@ function chargedCardQuantities(cards, lines, events, shown) {
     }
     return pick;
   });
-  const agreed = (ref, quantity) => picks.every((pick) => !pick.has(ref) || pick.get(ref) === quantity);
-  const lineIndex = (from, ref, quantity) => from.findIndex((line) => packageMatchesLine(packageOf(ref), line, { purchaseMultiplier: quantity }));
-  const items = new Map(picks
-    .filter((pick) => [...pick].every(([ref, quantity]) => agreed(ref, quantity) && lineIndex(lines, ref, quantity) >= 0))
-    .flatMap((pick) => [...pick]));
-  const left = paidLinesFirst(lines);
-  for (const [ref, quantity] of items) {
-    const index = lineIndex(left, ref, quantity);
-    if (index < 0) return { quantities: [], mismatches: [] };
-    left.splice(index, 1);
+  const picked = new Map(picks.flatMap((pick) => [...pick])
+    .filter(([ref, quantity]) => picks.every((pick) => !pick.has(ref) || pick.get(ref) === quantity)));
+  const unitsPicked = (ref) => Number(packageOf(ref)?.qty ?? packageOf(ref)?.quantity) * picked.get(ref);
+  const isLineOf = (line, { packageId, quantity }) => packageMatchesLine(packageOf(packageId), line, { purchaseMultiplier: quantity });
+  // The units of each picked package that no line has charged yet.
+  const due = new Map();
+  const left = lines.filter((line) => !isGift(line, lines));
+  for (const [packageId, quantity] of picked) {
+    const index = left.findIndex((line) => isLineOf(line, { packageId, quantity }));
+    if (index >= 0) left.splice(index, 1);
+    due.set(packageId, index >= 0 ? 0 : unitsPicked(packageId));
   }
-  const explained = new Set(items.keys());
+  const whole = new Set([...picked.keys()].filter((ref) => due.get(ref) === 0));
+  const explained = new Set(whole);
   const chargedAgain = new Map();
   for (const line of left.filter(lineCostsMoney)) {
-    const ref = [...items.keys()].find((key) => packageIdentityMatchesLine(packageOf(key), line));
-    if (!ref) continue;
-    const other = shown.find((item) => !explained.has(item.packageId) && lineIndex([line], item.packageId, item.quantity) >= 0);
-    if (other) explained.add(other.packageId);
-    else chargedAgain.set(ref, (chargedAgain.get(ref) || 0) + Number(line.quantity));
+    const refs = [...picked.keys()].filter((ref) => packageIdentityMatchesLine(packageOf(ref), line));
+    if (!refs.length) continue;
+    const other = shown.find((item) => !explained.has(item.packageId) && (item.declared || !picked.has(item.packageId)) && isLineOf(line, item));
+    if (other) {
+      explained.add(other.packageId);
+      continue;
+    }
+    const units = Number(line.quantity);
+    const ref = refs.find((key) => due.get(key) >= units);
+    if (ref) due.set(ref, due.get(ref) - units);
+    else chargedAgain.set(refs[0], (chargedAgain.get(refs[0]) || 0) + units);
   }
   return {
-    quantities: [...items].map(([packageId, quantity]) => ({ packageId, quantity })),
-    mismatches: [...chargedAgain].map(([ref, units]) => {
-      const unitQuantity = Number(packageOf(ref).qty ?? packageOf(ref).quantity);
-      return packageQuantityMismatch(ref, unitQuantity, items.get(ref), unitQuantity * items.get(ref) + units);
-    }).filter(Boolean),
+    quantities: picks.filter((pick) => [...pick.keys()].every((ref) => whole.has(ref)))
+      .flatMap((pick) => [...pick].map(([packageId, quantity]) => ({ packageId, quantity }))),
+    mismatches: [...chargedAgain].map(([ref, units]) => (
+      packageQuantityMismatch(ref, unitsPicked(ref) / picked.get(ref), picked.get(ref), unitsPicked(ref) - due.get(ref) + units)
+    )).filter(Boolean),
   };
 }
 
 const lineCostsMoney = (line) => Number(line.price) > 0;
+
+// A free line beside a paid one of the same product: not what was bought.
+function isGift(line, lines) {
+  return !lineCostsMoney(line) && lines.some((other) => lineCostsMoney(other)
+    && packageIdentityMatchesLine({ product_sku: other.sku, product_variant_id: other.variant_id, product_id: other.product_id }, line));
+}
 
 // A free gift can be the bought item itself, so a line that costs money is the
 // one a purchase is matched with first.
@@ -7367,7 +7388,10 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   const pickedRefs = new Set((entered_cards || []).flatMap((card) => (card?.items || []).map((item) => String(item.package_id))));
   const strictPackages = (selected_packages || []).filter((item) => item.quantityExplicit !== false || !pickedRefs.has(String(item.packageId)));
   const strictRefs = new Set(strictPackages.map((item) => String(item.packageId)));
-  const shown = [...resolved.displayed_package_ids.map((packageId) => ({ packageId, quantity: 1 })), ...declarations.quantities];
+  const shown = [
+    ...resolved.displayed_package_ids.map((packageId) => ({ packageId, quantity: 1 })),
+    ...declarations.quantities.map((item) => ({ ...item, declared: true })),
+  ];
   const entered = chargedCardQuantities(entered_cards, nonUpsellLines, events, shown);
   const resolutionPackages = [
     ...strictPackages,
@@ -7442,7 +7466,7 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
       // cannot prove a stray charge, so it is reported, never counted as one.
       unresolved.push({ title: line.title, quantity: line.quantity });
       unresolvedLines.push(line);
-      const mismatch = requestedPackageQuantityMismatch(events, line, [...strictPackages, ...requestedCart]);
+      const mismatch = isGift(line, nonUpsellLines) ? null : requestedPackageQuantityMismatch(events, line, [...strictPackages, ...requestedCart]);
       if (mismatch) {
         if (!chargedAgain.has(mismatch.package_ref_id)) quantityMismatches.push(mismatch);
         answeredCartRefs.add(mismatch.package_ref_id);
@@ -7459,7 +7483,7 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
     });
     // The line resolved at the quantity the page selected; --cart asked for
     // another, so the order is not the one requested.
-    if (requestedCartByRef.has(ref)) {
+    if (requestedCartByRef.has(ref) && !isGift(line, nonUpsellLines)) {
       answeredCartRefs.add(ref);
       const mismatch = packageQuantityMismatch(ref, unitQuantity, requestedCartByRef.get(ref), Number(line.quantity));
       if (mismatch) quantityMismatches.push(mismatch);
@@ -7712,9 +7736,10 @@ function orderCurrencyAssertion(page, planIdentifier, order, args) {
   });
 }
 
-// The method of a logged request, or of the request a logged response answers.
-function requestMethod(entry) {
-  return entry.method || entry[REQUEST_IDENTITY]?.method?.() || null;
+// Whether a logged request or response is an order create: a POST to the orders
+// address. One logged without its method counts as a POST.
+function isOrderCreate(entry) {
+  return ORDER_CREATE_RESPONSE_PATTERN.test(String(entry?.url || "")) && String(entry.method || "POST").toUpperCase() === "POST";
 }
 
 // --- What a failed attempt did to the store ----------------------------------
@@ -7743,24 +7768,21 @@ function requestMethod(entry) {
 // reached the platform and re-run the submit against a store that already holds
 // the order. So the counts are taken once, whole, and travel on the result.
 function summarizeOrderCreateActivity(events) {
-  const isCreate = (entry) => ORDER_CREATE_RESPONSE_PATTERN.test(String(entry?.url || ""));
   const responses = Array.isArray(events?.responses) ? events.responses : [];
   const requests = Array.isArray(events?.requests) ? events.requests : [];
   const failed = Array.isArray(events?.failed) ? events.failed : [];
-  const isPost = (entry) => (requestMethod(entry) || "POST").toUpperCase() === "POST";
-  const createResponses = responses.filter(isCreate);
+  const createResponses = responses.filter(isOrderCreate);
   const accepted = createResponses.filter((response) => response.status >= 200 && response.status < 300);
   // The ref id an accepted create announced, even when the attempt failed
   // afterwards and its order row carries none. It is what an operator searches
   // for when the runner refuses to re-run an ambiguous path.
   const observedRefId = accepted.map((response) => stringArg(response?.body?.ref_id)).find(Boolean) || null;
   return {
-    create_requests: requests.filter((entry) => isCreate(entry) && isPost(entry)).length,
+    create_requests: requests.filter(isOrderCreate).length,
     accepted_create_responses: accepted.length,
-    // Only a 4xx refuses the order. A 5xx can follow an order the platform took,
-    // and a refused read of the same address answers no create.
-    rejected_create_responses: createResponses.filter((response) => isPost(response) && response.status >= 400 && response.status < 500).length,
-    failed_create_requests: failed.filter(isCreate).length,
+    // Only a 4xx refuses the order. A 5xx can follow an order the platform took.
+    rejected_create_responses: createResponses.filter((response) => response.status >= 400 && response.status < 500).length,
+    failed_create_requests: failed.filter(isOrderCreate).length,
     ...(observedRefId ? { observed_ref_id: observedRefId } : {}),
   };
 }
@@ -7997,7 +8019,7 @@ async function recoverCreatedOrder({ context, attempt, plan = null, checkoutPage
     // the ORIGINAL attempt's line items would re-assess the receipt using
     // numbers this pass never re-confirmed, which is the dishonest stop the
     // recovery contract exists to forbid.
-    const orderRead = lastJsonResponse(events, ORDER_DETAIL_RESPONSE_PATTERN);
+    const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN));
     const orderReadOk = Boolean(
       orderRead && orderRead.status >= 200 && orderRead.status < 300 && orderRead.body && typeof orderRead.body === "object",
     );
@@ -8384,7 +8406,12 @@ function captureCheckoutEvents(page, tracking = null) {
     // (#516): the late-body search finds it by request identity.
     const request = responseRequest(response);
     let chainUrl = null;
-    try { chainUrl = request?.url() ?? null; } catch { /* identity only */ }
+    let hopMethod = null;
+    try {
+      chainUrl = request?.url() ?? null;
+      // A redirected POST can end in a GET.
+      hopMethod = response.request().method();
+    } catch { /* identity only */ }
     // Tracking: a script the page received is scanned for page-script
     // attribution calls, and an accepted create marks the post-order point.
     let orderSource = null;
@@ -8423,6 +8450,7 @@ function captureCheckoutEvents(page, tracking = null) {
     }
     const entry = {
       status: response.status(),
+      method: hopMethod,
       url: response.url(),
       request_started_at: requestStartedAt,
       body: await readBody(),
@@ -8432,7 +8460,7 @@ function captureCheckoutEvents(page, tracking = null) {
   });
   page.on("requestfailed", (request) => {
     if (!interesting.test(request.url())) return;
-    events.failed.push({ url: request.url(), failure: request.failure()?.errorText || "request failed" });
+    events.failed.push({ method: request.method(), url: request.url(), failure: request.failure()?.errorText || "request failed" });
   });
   page.on("framenavigated", (frame) => {
     try {
@@ -8598,12 +8626,10 @@ async function readJsonResponseBodyBounded(response, timeoutMs) {
   }
 }
 
-function lastJsonResponse(events, pattern) {
-  for (let index = events.responses.length - 1; index >= 0; index -= 1) {
-    const response = events.responses[index];
-    if (pattern.test(response.url) && response.body && typeof response.body === "object" && !Array.isArray(response.body)) return response;
-  }
-  return null;
+function lastJsonResponse(events, matches) {
+  return events.responses.findLast((response) => (
+    matches(response) && response.body && typeof response.body === "object" && !Array.isArray(response.body)
+  )) || null;
 }
 
 // A persisted exit: every URL is origin+path; bodies are summarized; then
@@ -8613,7 +8639,7 @@ function sanitizedEvents(events) {
     requests: events.requests.slice(-20).map((request) => ({ ...request, url: redactUrlQuery(request.url) })),
     responses: events.responses.slice(-20).map((response) => ({
       status: response.status,
-      ...(requestMethod(response) ? { method: requestMethod(response) } : {}),
+      ...(response.method ? { method: response.method } : {}),
       url: redactUrlQuery(response.url),
       body: summarizeResponseBody(response.body, { status: response.status }),
     })),
@@ -9658,12 +9684,9 @@ function upsellBodyUnavailable(upsell) {
 // manual review. A read-back requested before that, or with no known start
 // time, never counts as a negative.
 //
-// A read-back of another order than the one the mutation's URL names is no
-// evidence at all.
-async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, mutationUrl = null, mutationRespondedAt = null, initialLineItems, expectedItems, offerLines = [], timeoutMs, intervalMs = 250 }) {
-  const orderIn = (url) => /\/api\/v1\/orders\/([^/?#]+)/i.exec(String(url || ""))?.[1] || null;
-  const isReadBack = (response) => ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)
-    && (!orderIn(mutationUrl) || orderIn(response.url) === orderIn(mutationUrl));
+// A read-back of another order than `orderRef` is no evidence at all.
+async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, orderRef = null, mutationRespondedAt = null, initialLineItems, expectedItems, offerLines = [], timeoutMs, intervalMs = 250 }) {
+  const isReadBack = isAbout(ORDER_DETAIL_RESPONSE_PATTERN, orderRef);
   const started = Date.now();
   const deadline = started + Math.max(0, Number(timeoutMs) || 0);
   const latestMissingLineReadBack = () => {
@@ -9734,15 +9757,24 @@ function requestOrderReadBack(page, acceptRequest) {
 // mutation body is unavailable first waits for later evidence of that
 // mutation (waitForLateUpsellEvidence), and judges from that body when one
 // arrives: the runner's last order body is the checkout's otherwise.
-async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody = null, initialLineItems, responseIndexBefore, lateWaitMs = LATE_UPSELL_EVIDENCE_TIMEOUT_MS }) {
+//
+// `orderRef` is the order the checkout created, else the one the accept names.
+// An offer page can hold on to an older order: an accept that went to one shows
+// nothing about this order, whatever its body carries.
+async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody = null, initialLineItems, responseIndexBefore, orderRef = null, lateWaitMs = LATE_UPSELL_EVIDENCE_TIMEOUT_MS }) {
   let lateUpsellEvidence = null;
   let judgedBody = preferredOrderBody;
-  if (step === "accept" && upsellBodyUnavailable(upsell)) {
+  const acceptedOn = orderRefInUrl(upsell[REQUEST_IDENTITY]?.url?.() || upsell.api_response_url);
+  if (orderRef && acceptedOn && acceptedOn !== orderRef) {
+    judgedBody = null;
+    lateUpsellEvidence = { source: "other_order", body: null, waited_ms: 0 };
+    upsell.late_evidence = { source: "other_order", waited_ms: 0 };
+  } else if (step === "accept" && upsellBodyUnavailable(upsell)) {
     if (upsell[SDK_OFFER_LINES]) requestOrderReadBack(page, upsell[REQUEST_IDENTITY]);
     lateUpsellEvidence = await waitForLateUpsellEvidence(events, {
       responseIndexBefore,
       mutationRequest: upsell[REQUEST_IDENTITY] || null,
-      mutationUrl: upsell.api_response_url,
+      orderRef: orderRef || acceptedOn,
       mutationRespondedAt: upsell.mutation_responded_at,
       initialLineItems,
       expectedItems: upsell.expected_items,
@@ -9752,7 +9784,7 @@ async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPa
     upsell.late_evidence = { source: lateUpsellEvidence.source, waited_ms: lateUpsellEvidence.waited_ms };
     if (lateUpsellEvidence.body) judgedBody = lateUpsellEvidence.body;
   }
-  const refreshed = await buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody: judgedBody });
+  const refreshed = await buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody: judgedBody, orderRef: orderRef || acceptedOn });
   return { refreshed, lateUpsellEvidence };
 }
 
@@ -9767,7 +9799,12 @@ async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPa
 // one: lines on hand before this step's mutation answered cannot carry its
 // upsell, and can carry an earlier step's (whose body may have landed on the
 // same order-upsells URL meanwhile), so it is unverified too (#505).
+//
+// An accept that went to another order fails, whatever this order's lines say.
 function acceptedUpsellStepProof(upsell, lateEvidence, proof) {
+  if (lateEvidence?.source === "other_order") {
+    return { ...proof, ok: false, reason: "the accept went to another order than the one this checkout created", matched_lines: [] };
+  }
   if (!upsellBodyUnavailable(upsell)) return proof;
   if (lateEvidence && lateEvidence.source !== "none") return proof;
   const read = upsell.api_response_body_read;

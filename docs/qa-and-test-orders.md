@@ -2073,7 +2073,8 @@ guard.
 **`order_submitted` — the pay button.** The runner clicks the page's
 `button[os-checkout-payment="combo"]` or its first `button[type="submit"]`. When
 the page has a `form[data-next-checkout]`, a typed button in another form, such
-as a coupon or newsletter one, does not count. On a page with neither, whose
+as a coupon or newsletter one, does not count, and on any page neither does a
+`data-next-coupon` button or one inside such a block. On a page with neither, whose
 checkout form is in SDK 0.5 markup (`data-next-go` or
 `data-next-field`), it clicks the plain `<button>` the SDK 0.5 guide ends that
 form with (a browser submits the form with such a button), when it is the only
@@ -2214,10 +2215,12 @@ compared, and is listed with the verdict's exceptions rather than passed.
 Two or more units picked before the checkout (on an entry page, on a checkout
 step or through a `forcePackageId` link) are matched at that quantity too,
 though the checkout has no card for them. A `--select-package` ref without a
-quantity takes the picked one. Each picked item takes one order line. When the
-order charges money for a picked product on one more line, the row fails and
-names both quantities, unless that line is another package the checkout shows
-(one line for each); a free gift does not count. Without a pick, lines of one unit still match and
+quantity takes the picked one; a tier plan's ref without a quantity is one unit.
+Each picked item takes one order line, or several that add up to it. When the
+order charges money for more of a picked product than that, on one line or on
+several, the row fails and names both quantities, unless a line is another package
+the checkout shows (one line for each); a free gift does not count. Without a
+pick, lines of one unit still match and
 any other quantity reads "displayed but never charged". The pick of a
 `data-next-defer` selector counts only when the clicked `addItem` button names
 that selector, or when a `data-qa-cart-entry` control ran the page's own script.
@@ -2557,7 +2560,9 @@ Campaigns OS build blockers.
 The accepted-upsell path passes only after the browser clicks the rendered SDK
 accept/add control, observes the order upsell API mutation, and the final order
 evidence contains the selected upsell package. A pre-purchase bump line marked
-`is_upsell` is not enough to satisfy accepted-upsell proof.
+`is_upsell` is not enough to satisfy accepted-upsell proof. An accept that goes to
+another order than the one this checkout created fails the step and says so: the
+offer page still holds an older order.
 
 On an SDK 0.5 page the offer is the option that was picked, as the SDK itself
 lists it, or as the accept asked for it when the SDK lists none. A package id
