@@ -5127,18 +5127,26 @@ async function submitCheckoutStepAndArrive({ page, step, index, args, email, bud
   };
 }
 
+// A step form in SDK 0.5 markup. Both attributes are needed: without a next
+// page in data-next-go, the SDK places the order when the form is submitted.
+const SDK_05_STEP_FORM_SELECTOR = 'form[data-next-checkout][data-next-step][data-next-go]:not([data-next-go=""])';
+
 // The submit control of a checkout_step form. The step contract puts
-// data-next-checkout-step on the checkout form itself, so a page without one
-// is reported rather than submitted some other way.
+// data-next-checkout-step on the checkout form itself, or its SDK 0.5
+// spelling, so a page without either is reported rather than submitted some
+// other way.
 async function submitCheckoutStep(page) {
   await closeAddressAutocomplete(page);
   const scope = "form[data-next-checkout-step]";
   // Never an express-wallet button: on a step page those place an order.
   const notWallet = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
-  const submit = page.locator([`button[type="submit"]`, "button:not([type])", `input[type="submit"]`]
+  const marked = page.locator([`button[type="submit"]`, "button:not([type])", `input[type="submit"]`]
     .map((control) => `${scope} ${control}${notWallet}`).join(", ")).first();
-  if (!await submit.count().catch(() => 0)) {
-    throw new Error("checkout step page renders no form[data-next-checkout-step] with a submit control; the step form must carry data-next-checkout-step and data-next-step-number");
+  const submit = await marked.count().catch(() => 0)
+    ? marked
+    : (await checkoutSubmitButtons(page, SDK_05_STEP_FORM_SELECTOR))[0]?.button;
+  if (!submit) {
+    throw new Error("checkout step page renders no form[data-next-checkout-step] with a submit control; the step form must carry data-next-checkout-step and data-next-step-number, or in SDK 0.5 markup data-next-step and the next page in data-next-go");
   }
   await submit.waitFor({ state: "visible" });
   const perpetual = await scrollControlIntoView(submit);

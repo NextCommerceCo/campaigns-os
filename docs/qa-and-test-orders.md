@@ -1989,13 +1989,16 @@ timeout; a slow-but-working funnel waits no longer than it did before.
 **`checkout_step_submitted` — one rung per `checkout_step`.** On a path whose
 Checkout is preceded by `checkout_step` pages, each step's rung checks the page
 is on that step, clicks the submit control of its
-`form[data-next-checkout-step]` (the SDK validates the step's fields, keeps the
-answers and navigates), and waits for the page to land on the step's declared
-next page (`expected_next_url`). It then fills whatever fields the arrived page
-renders. A step whose form carries no `data-next-checkout-step`, or whose
-submit never reaches the declared next page (usually a required field the
-step validates), fails the rung by name; nothing is reserved or submitted, so
-the creation classifier reads it as `not_created`. Evidence: `step_page_id`,
+`form[data-next-checkout-step]`, or in SDK 0.5 markup of its
+`form[data-next-checkout][data-next-step]` whose `data-next-go` names the next
+page (the SDK validates the step's fields, keeps the answers and navigates),
+and waits for the page to land on the step's declared next page
+(`expected_next_url`). It then fills whatever fields the arrived page renders.
+A step whose form carries neither, or whose submit never reaches the declared
+next page (usually a required field the step validates), fails the rung by
+name; nothing is reserved or submitted, so the creation classifier reads it as
+`not_created`. A `data-next-step` form without `data-next-go` is never
+submitted: the SDK would place the order from it. Evidence: `step_page_id`,
 `step_number`, `expected_next_url`, `arrived_url` and the arrived page's
 `fields` trace. A path that starts on its first step, with no page routing into
 it, skips `entered_via_landing`: the step page fills the cart and the guard

@@ -604,8 +604,8 @@ function threeStepTopologies(base) {
   ] }];
 }
 
-async function runMultiStep(name, topologiesFor, args = {}) {
-  const server = await serveFixture(name);
+async function runMultiStep(name, topologiesFor, args = {}, edit = {}) {
+  const server = await serveFixture(name, { edit });
   try {
     const result = await runBrowserTestOrders(topologiesFor(server.base), { ...ARGS, ...args }, `qa-multi-step-${name}`);
     const order = result.orders[0];
@@ -651,6 +651,60 @@ browserTest("three-step: the runner submits each checkout_step, lands on its dec
   assert.equal(server.pageLoads.billing, 1);
   assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "pass");
   assert.match(result.orders[0].checkout_url, /\/x\/billing\/$/, "the order's checkout is the page that takes payment");
+});
+
+// The same steps as the SDK 0.5 guide writes them: data-next-step with the
+// next page in data-next-go, and a plain <button>. The wallet button before it
+// places an order when clicked, as a real one does.
+const WALLET = `<div data-next-express><button data-next-express-checkout="paypal" onclick="event.preventDefault(); fetch('/api/v1/orders/', { method: 'POST', body: '{}' })">PayPal</button></div>`;
+const guideStep = (html) => html
+  .replace(/data-next-checkout="form" data-next-checkout-step="([^"]*)" data-next-step-number="\d"/, 'data-next-checkout data-next-step data-next-go="$1"')
+  .replace('<button type="submit">', `${WALLET}<button>`);
+const guidePayment = (html) => html
+  .replace('data-next-checkout="form"', "data-next-checkout")
+  .replace('<button type="submit">', "<button>");
+const guideSteps = { information: guideStep, shipping: guideStep, billing: guidePayment };
+
+browserTest("SDK 0.5 guide split checkout: each data-next-step form leads on, and one order is placed from the payment page", async () => {
+  const { result, steps, server } = await runMultiStep("three-step-checkout", threeStepTopologies, {}, guideSteps);
+  const stepRungs = steps.filter((entry) => entry.step === "checkout_step_submitted");
+  assert.deepEqual(stepRungs.map((entry) => entry.status), ["ok", "ok"], stepRungs.map((entry) => entry.error).join("; "));
+  assert.deepEqual(stepRungs.map((entry) => entry.evidence.arrived_url), [`${server.base}/x/shipping/`, `${server.base}/x/billing/`]);
+  const byName = stepsByName(steps);
+  assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
+  assert.equal(server.orders.length, 1, "exactly one order, placed from the payment page");
+  assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "pass");
+});
+
+// Submitting such a form places the order from step one, so it must fail
+// before anything is clicked.
+browserTest("SDK 0.5 split checkout: a data-next-step form with no next page is reported and never submitted", async () => {
+  for (const go of ["", ' data-next-go=""']) {
+    const { result, steps, server } = await runMultiStep("three-step-checkout", threeStepTopologies, { "browser-timeout": 3000 }, {
+      ...guideSteps,
+      information: (html) => guideStep(html).replace(' data-next-go="/x/shipping/"', go),
+    });
+    const rung = steps.find((entry) => entry.step === "checkout_step_submitted");
+    assert.equal(rung.status, "failed");
+    assert.match(rung.error, /data-next-step and the next page in data-next-go/);
+    assert.equal(server.orders.length, 0, "no order was posted");
+    assert.equal(server.pageLoads.shipping ?? 0, 0);
+    const assertion = result.assertions.find((entry) => entry.id === "browser-test-order:checkout");
+    assert.equal(assertion.status, "fail");
+    assert.equal(assertion.evidence.order_creation.classification, "not_created");
+  }
+});
+
+browserTest("SDK 0.5 split checkout: a step that leads to another page than the declared next one still fails", async () => {
+  const { result, steps, server } = await runMultiStep("three-step-checkout", threeStepTopologies, { "browser-timeout": 3000 }, {
+    ...guideSteps,
+    information: (html) => guideStep(html).replace('data-next-go="/x/shipping/"', 'data-next-go="/x/billing/"'),
+  });
+  const rung = steps.find((entry) => entry.step === "checkout_step_submitted");
+  assert.equal(rung.status, "failed");
+  assert.match(rung.error, /did not reach its declared next page .*\/x\/shipping\/ .*now at .*\/x\/billing\//);
+  assert.equal(server.orders.length, 0, "no order was posted");
+  assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "fail");
 });
 
 browserTest("select → checkout with the checkout button behind a select-variants step: the runner reveals it, then enters", async () => {

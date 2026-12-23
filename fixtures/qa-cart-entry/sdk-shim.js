@@ -24,7 +24,9 @@
 //      that step URL only when the fields named by
 //      `data-fixture-step-requires` are filled (the SDK's step validation),
 //      and `body[data-fixture-main-package]` fills an empty cart the way a
-//      step page's main package does.
+//      step page's main package does. A step form in SDK 0.5 markup
+//      (`data-next-step`) goes to its `data-next-go`; without one, its submit
+//      places the order, as the SDK does.
 //   7. `window.next.swapCart(items)` replaces the cart with the page's own
 //      lines (campaigns-os#804).
 //
@@ -84,7 +86,7 @@
   Array.prototype.forEach.call(document.querySelectorAll("[data-next-checkout-review]"), function (node) {
     node.textContent = answers[node.getAttribute("data-next-checkout-review")] || "";
   });
-  Array.prototype.forEach.call(document.querySelectorAll("form[data-next-checkout-step]"), function (stepForm) {
+  Array.prototype.forEach.call(document.querySelectorAll('form[data-next-checkout-step], form[data-next-step][data-next-go]:not([data-next-go=""])'), function (stepForm) {
     stepForm.addEventListener("submit", function (event) {
       event.preventDefault();
       var required = (stepForm.getAttribute("data-fixture-step-requires") || "").split(",").filter(Boolean);
@@ -95,7 +97,7 @@
       for (var i = 0; i < required.length; i += 1) if (!values[required[i]]) return;
       Object.keys(values).forEach(function (key) { answers[key] = values[key]; });
       sessionStorage.setItem(STEP_KEY, JSON.stringify(answers));
-      location.href = stepForm.getAttribute("data-next-checkout-step");
+      location.href = stepForm.getAttribute("data-next-checkout-step") || stepForm.getAttribute("data-next-go");
     });
   });
 
@@ -162,7 +164,7 @@
     return input ? input.value.replace(/\D/g, "").length : null;
   }
 
-  var form = document.querySelector("form[data-fixture-checkout]");
+  var form = document.querySelector('form[data-fixture-checkout], form[data-next-step]:not([data-next-go]), form[data-next-step][data-next-go=""]');
   if (form) {
     form.addEventListener("submit", function (event) {
       event.preventDefault();
