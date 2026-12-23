@@ -2036,6 +2036,12 @@ clicked. Evidence: `step_page_id`, `step_number`, `expected_next_url`,
 first step, with no page routing into it, skips `entered_via_landing`: the step
 page fills the cart and the guard before submit checks it.
 
+When the arrived page keeps an address form in its markup but hidden, as the
+payment page of the `shop-three-step` starter does, QA waits about a minute for
+that form. The default limit for a step is 45 seconds, so the path ends there
+with `step checkout_step_submitted timed out after 45000ms`, before anything is
+submitted. Run such a checkout with `--step-timeout-ms 120000`.
+
 **`cart_created` — cart-API observation.** The step reports what the cart API
 actually returned: the most recent `POST /api/v1/carts/` response's `status`, an
 `ok` flag, `line_count` when the response body exposes lines, `response_count`,
@@ -2574,6 +2580,12 @@ so an upsell the shopper did not accept, or the offer charged twice, fails the
 step. A free gift is fine, and a line that may belong to an earlier accept
 nothing has verified is not held against a later one. An offer with a package
 the campaign's own list does not have is judged only by the packages QA knows.
+
+The price an accepted offer is charged is not part of this proof, on any page. QA
+does not compare it with the price the offer page showed. On a page in older
+markup a wrong charge only turns a `voucher-not-on-page` or `price-claim-mismatch`
+row that is already there into a blocker. So an offer that is charged without its
+discount can pass: compare the final order total with the prices on the pages.
 
 For launch-grade proof on funnels with a checkout bump and post-checkout offers,
 use the declared topology instead of a single happy path:
