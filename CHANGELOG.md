@@ -13,6 +13,8 @@ Notable supported-surface changes are recorded here.
 - An offer that the Campaigns API sends with an empty package list no longer makes doctor call a saved CampaignSpec out of date. `spec derive` keeps the offer's packages, and a `--test-order tiers` run still names the quantities it did not order.
 - `qa run` starts no test order when it finds a starter demo campaign key, and the demo-key blocker says so (#701).
 - The starter templates' payment logo strip no longer counts as Klarna: it shows cards and PayPal. A strip edited to name Klarna still does (F-268).
+- `--select-package` on a landing page finds a package that a button or a `forcePackageId` link adds beside others, at its own quantity. With several offers on the page it takes the one that sells the package alone. When a button's next page has a `forcePackageId`, the packages named there count and not the button's own.
+- A test order no longer takes a `type="submit"` button in a coupon or newsletter form for the checkout's pay button, and never presses a wallet button on the way to the checkout form. On SDK 0.5 pages, too, an empty cart is now refused before the pay button is pressed.
 
 ## [1.72.2+agent.10] - 2026-12-22
 

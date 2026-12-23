@@ -7959,8 +7959,8 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.2+agent.11",
-      "changelog_sha256": "3f66124c089198ef77c184c8e9017b7b1202c0423bdf15560cb9a6fd87f6119e",
-      "agent_impact": "qa run: pages written from the SDK 0.5 guide now get their test orders, so a run that used to stop at the landing page, at a data-next-step form or at the pay button can now create store orders. A checkout with no pay button, or with several plain buttons and none marked, is not_created, and its message says why. When a plain button was taken as the pay button, the order_submitted detail names it: check that it is the one. browser-order-display-parity accepts two or more units picked before the checkout when the order charges exactly that quantity. An SDK 0.5 accept that charges another package or quantity now fails browser-test-order, where any new upsell line used to pass: read it as a wrong offer on the page. A demo-campaign-key blocker now also means that no test order was started: bind the merchant's key, then rerun. doctor and qa run do not ask for a routing meta tag on a page that names the expected next page in SDK 0.5 markup, so do not add the tag for that. spec.campaign_drift and spec derive ignore an empty offer packages list. The shipped starter logo strip is residue for PayPal only; on a plan without PayPal, doctor's spec.store_profile.payment_methods_default_on can now name it, and the strip has to be removed or replaced under a new name, because show_paypal=false does not remove it. No check id, gate, waiver, flag or command is added.",
+      "changelog_sha256": "e9d28c3b6bb38c839f16bbfbafc5d74fcba89e8fb1f02b7e5a22dd1962b16f36",
+      "agent_impact": "qa run: pages written from the SDK 0.5 guide now get their test orders, so a run that used to stop at the landing page, at a data-next-step form or at the pay button can now create store orders. A checkout with no pay button, or with several plain buttons and none marked, is not_created, and its message says why. When a plain button was taken as the pay button, the order_submitted detail names it: check that it is the one. A type=\"submit\" button in a coupon or newsletter form is no longer pressed in its place. An SDK 0.5 checkout with an empty cart ends in cart_empty_before_submit, where the pay button used to be pressed and the run ended ambiguous: find out why the page before it fills no cart. --select-package reads every package a landing-page button or forcePackageId link adds, puts a next page's forcePackageId before the button's own package, and takes the offer that sells the package alone: entered_via_landing names the button. browser-order-display-parity accepts two or more units picked before the checkout when the order charges exactly that quantity. An SDK 0.5 accept that charges another package or quantity now fails browser-test-order, where any new upsell line used to pass: read it as a wrong offer on the page. A demo-campaign-key blocker now also means that no test order was started: bind the merchant's key, then rerun. doctor and qa run do not ask for a routing meta tag on a page that names the expected next page in SDK 0.5 markup, so do not add the tag for that. spec.campaign_drift and spec derive ignore an empty offer packages list. The shipped starter logo strip is residue for PayPal only; on a plan without PayPal, doctor's spec.store_profile.payment_methods_default_on can now name it, and the strip has to be removed or replaced under a new name, because show_paypal=false does not remove it. No check id, gate, waiver, flag or command is added.",
       "compatibility": "compatible",
       "migration": "none",
       "changes": [
@@ -7974,7 +7974,7 @@
           "class": "named_surface",
           "path": "docs/qa-and-test-orders.md",
           "surface_entry": "docs/qa-and-test-orders.md",
-          "summary": "How a test order enters from an SDK 0.5 landing page, follows a data-next-step checkout and finds the pay button; the SDK 0.5 next-page rule; no order run while a demo key is in place; the starter logo strip is PayPal and not Klarna; the tier row names an offer that lists no packages."
+          "summary": "How a test order enters from an SDK 0.5 landing page, follows a data-next-step checkout and finds the pay button; what --select-package reads on a landing page with several offers; how the empty-cart guard reads an SDK 0.5 cart; the SDK 0.5 next-page rule; no order run while a demo key is in place; the starter logo strip is PayPal and not Klarna; the tier row names an offer that lists no packages."
         },
         {
           "class": "cli_surface",
@@ -7983,7 +7983,7 @@
           "summary": "sdk_hints.meta_tags.missing is not raised for a page that names the expected next page in SDK 0.5 markup; one that names another page is sdk_hints.meta_tags.route_mismatch."
         }
       ],
-      "entry_sha256": "6357e922d63c1328b73bca83ffdd74a6826b85a889eefb18a83bc4bd68bb5cb0"
+      "entry_sha256": "d81647ad0f13ed70a1ebd568ad3ddf904d125e7302d3f4de18f08ba9440113b2"
     }
   ]
 }
