@@ -2207,7 +2207,9 @@ runs have no declared tiers to iterate.
 The warn row `browser-test-order:tier-coverage` belongs to this mode. It
 appears only on a `--test-order tiers`, `tiers:common` or `tiers:full` run, and
 it names the checkout tiers that run placed no order for: package rows on the
-checkout, plus quantity tiers that only an offer declares. A `common` or `full`
+checkout, plus quantity tiers that only an offer declares. An offer whose
+`packages` list is empty (the Campaigns API can leave it out) is still named,
+and the row says that it lists no packages. A `common` or `full`
 run orders the default tier and never carries the row, so its absence there
 says nothing about the other tiers. Upsell and downsell tiers (an upsell's 1x,
 2x and 3x bundle cards) are not checkout tiers: no mode plans one order per

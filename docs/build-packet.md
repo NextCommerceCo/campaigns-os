@@ -708,7 +708,7 @@ fields the spec mirrors from the live campaign:
 | Spec field (mirrored) | Live campaign authority |
 |---|---|
 | each page package's `name`, `price`, `price_retail`, `product_name`, `product_sku`, `product_variant_name`, `product_purchase_availability`, `product_inventory_availability`, `image`, the recurring fields `is_recurring`, `price_recurring`, `interval`, `interval_count`, and `variant_attributes` (the campaign's `product_variant_attribute_values`) | the campaign's package with the same `ref_id`; a field the spec lacks is not added when the live value is null, `false` or an empty list, as Map Builder leaves it out; a package the campaign marks `is_recurring: false` has no `interval` or `interval_count`, whatever cadence the campaign states for it |
-| `offers[]` records: `name`, `type`, `code`, `condition`, `benefit`, `packages` | the campaign's offer with the same `ref_id`; a live offer missing from `offers[]` is added |
+| `offers[]` records: `name`, `type`, `code`, `condition`, `benefit`, `packages` | the campaign's offer with the same `ref_id`; a live offer missing from `offers[]` is added; an empty live `packages` list means the API did not send the packages, so the spec keeps its own |
 | each page's `offers[]` copy: `name`, `type`, `code`, `condition`, `benefit` | the same offer |
 
 Which packages and offers a page carries, and a package's `qty`,

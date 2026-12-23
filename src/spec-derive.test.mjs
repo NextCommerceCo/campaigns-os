@@ -2217,6 +2217,22 @@ test("planCampaignMirrorDerive refreshes a package's mirrored fields and the off
   assert.throws(() => applySpecDerive(specFixture(), { changes: [{ field: "funnels[0].pages[1].packages[0].qty", path: ["funnels", 0, "pages", 1, "packages", 0, "qty"], after: 9 }] }), /Refusing to write/);
 });
 
+test("planCampaignMirrorDerive keeps an offer's packages when the campaign sends an empty list, and writes a list that really changed", () => {
+  const saved = { ...liveCampaignBody().data.offers[0], packages: [{ package_id: 1 }, { package_id: 2 }] };
+  const spec = specFixture((draft) => { draft.offers = [structuredClone(saved)]; });
+  const offerRows = (live) => {
+    const plan = planCampaignMirrorDerive({ spec, campaign: liveCampaignBody({ offers: [{ ...saved, ...live }] }).data });
+    return [plan.changes.filter((row) => row.path[0] === "offers").map((row) => row.field), applySpecDerive(structuredClone(spec), plan).offers[0].packages];
+  };
+  assert.deepEqual(offerRows({}), [[], saved.packages]);
+  assert.deepEqual(offerRows({ packages: [] }), [[], saved.packages], "an empty list was not sent: nothing is out of date or emptied");
+  // The rest of an offer sent without its packages is still compared.
+  assert.deepEqual(offerRows({ packages: [], code: "SAVE15" }), [["offers[0].code"], saved.packages]);
+  // One package fewer, or another one, is a change.
+  assert.deepEqual(offerRows({ packages: [{ package_id: 1 }] }), [["offers[0].packages"], [{ package_id: 1 }]]);
+  assert.deepEqual(offerRows({ packages: [{ package_id: 1 }, { package_id: 3 }] }), [["offers[0].packages"], [{ package_id: 1 }, { package_id: 3 }]]);
+});
+
 test("planCampaignMirrorDerive mirrors a subscription package's recurring price and its variant attributes, and does not pad a one-time package", () => {
   const spec = specFixture();
   const live = liveCampaignBody().data;

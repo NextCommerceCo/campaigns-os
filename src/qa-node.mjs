@@ -3719,15 +3719,18 @@ export function tierCoverageAssertion({ mode, topologies = [], spec = null, orde
       }
       // Offer quantities are tiers only when this Checkout lists one package:
       // with several, an offer's count spans packages and names no single tier.
+      // An empty list on the offer means the Campaigns API did not send its
+      // packages, so the quantity is still named, and the row says so.
       const refs = new Set([...tiers.values()].map((tier) => tier.ref));
       if (refs.size === 1) {
         const [ref] = refs;
         for (const offer of Array.isArray(spec?.offers) ? spec.offers : []) {
           const quantity = Number(offer?.condition?.value);
           if (!QUANTITY_OFFER_CONDITIONS.has(offer?.condition?.type) || !Number.isInteger(quantity) || quantity < 1) continue;
-          if (!(Array.isArray(offer.packages) ? offer.packages : []).some((pkg) => String(pkg?.package_id ?? "").trim() === ref)) continue;
+          if (!Array.isArray(offer.packages)) continue;
+          if (offer.packages.length && !offer.packages.some((pkg) => String(pkg?.package_id ?? "").trim() === ref)) continue;
           const id = identity(ref, quantity);
-          if (!tiers.has(id)) tiers.set(id, { identity: id, ref, quantity, declared_by: "offer", offer: offer.name || String(offer.ref_id ?? "") || null });
+          if (!tiers.has(id)) tiers.set(id, { identity: id, ref, quantity, declared_by: "offer", offer: offer.name || String(offer.ref_id ?? "") || null, unlisted: !offer.packages.length });
         }
       }
       if (!tiers.size) continue;
@@ -3759,9 +3762,9 @@ export function tierCoverageAssertion({ mode, topologies = [], spec = null, orde
     status: STATUS.WARN,
     severity: SEVERITY.WARN,
     expected: "every tier the CampaignSpec declares for the checkout, as a package row or a quantity offer, has a test order in this run",
-    actual: `no test order in this run for ${missing.length} of ${all.length} tier(s): ${missing.map((tier) => `${tier.label}${tier.offer ? ` (offer ${JSON.stringify(tier.offer)})` : ""}`).join(", ")}; ${notes.join("; ")}`,
+    actual: `no test order in this run for ${missing.length} of ${all.length} tier(s): ${missing.map((tier) => `${tier.label}${tier.offer ? ` (offer ${JSON.stringify(tier.offer)}${tier.unlisted ? ", which lists no packages" : ""})` : ""}`).join(", ")}; ${notes.join("; ")}`,
     evidence: {
-      tiers: all.map(({ label, ...tier }) => tier),
+      tiers: all.map(({ label, unlisted, ...tier }) => tier),
       not_ordered: missing.map((tier) => tier.label),
     },
   });
