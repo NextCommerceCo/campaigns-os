@@ -1864,7 +1864,15 @@ button: the SDK's `[data-next-action="checkout"]` or a plain link into the
 checkout URL. There the swap-mode selector already wrote the cart and the SDK
 persists it, so the runner keeps the pre-selected card, or with
 `--select-package <ref>` clicks the bundle card carrying that ref first,
-strictly, before the button. A page that writes the cart with its own
+strictly, before the button. SDK 0.5 markup is read the same way: an
+`[data-next-action="addItem"]` button with its own package and a `data-next-go`
+page is an add-to-cart control, and the `[data-next-option]`s of a
+`[data-next-selector]` are the cards, with a plain link into the checkout URL as
+their button. With `data-next-defer` the pick is not in the cart yet, so only an
+`addItem` button that names the selector (`data-next-selector-id`) and has a
+`data-next-go` page is one. An `addItem` without `data-next-go`, and an option
+outside a selector (an order bump), are no way into the checkout.
+A page that writes the cart with its own
 script (`next.swapCart`, as a made-to-measure configurator does when the
 package depends on the options, a surcharge quantity is computed, and lines
 carry properties) and then follows a plain link or its own navigation marks
@@ -1902,7 +1910,7 @@ when nothing is visible. `--select-package <ref>` is strict
 here as it is on checkout: the control must carry that package id (own
 attribute, nearest card, or the `forcePackageId` ref) or the step fails by
 name; an explicit quantity (`--select-package 1:2`) must match what the
-control adds (`data-next-quantity`, or the `ref:qty` of the link) and is never
+control adds (`data-next-quantity`, `data-next-items`, or the link's `ref:qty`) and is never
 downgraded; and only one ref can be selected before the SDK navigates away. The
 runner then **waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`; the runner never opens the checkout

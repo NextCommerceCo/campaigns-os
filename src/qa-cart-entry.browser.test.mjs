@@ -415,6 +415,59 @@ browserTest("landing-entry-empty-cart: an empty cart at submit time fails by nam
   assert.equal(assertion.evidence.order_creation.action, "rerun", "a not_created failure keeps its bounded re-run");
 });
 
+// Landing pages as the SDK 0.5 guide writes them. A selector's pick is the
+// cart, so a plain link moves on; with data-next-defer it is only remembered
+// until an addItem button names the selector. The add-on button and the order
+// bump put something in the cart and stay on the page.
+const OPTIONS = '<div data-next-option="one" data-next-items="1">1 bottle</div><div data-next-option="three" data-next-items="1x3" data-next-selected>3 bottles</div>';
+const PICKER = `<div data-next-selector="main">${OPTIONS}</div>`;
+const DEFERRED_PICKER = `<div data-next-selector="main" data-next-defer>${OPTIONS}</div>`;
+const ADD_ON = '<button data-next-action="addItem" data-next-package-id="9">Add a case</button>';
+const BUMP = '<div data-next-option="protect" data-next-items="9">Add protection</div>';
+const BUMP_IN_CART = BUMP.replace(">", " data-next-selected>");
+const CONTINUE = '<a href="/x/checkout/">Continue</a>';
+const BUY_PICK = '<button data-next-action="addItem" data-next-selector-id="main" data-next-go="/x/checkout/">Buy now</button>';
+const landingWith = (markup) => ({ landing: (html) => html.replace(/<button type="button" data-next-action="add-to-cart".*<\/button>/, markup) });
+
+for (const [name, markup, args, kind, line] of [
+  ["a selector and a plain link", `${ADD_ON}${BUMP}${PICKER}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
+  ["a selector's other option, asked for with --select-package,", `${PICKER}${CONTINUE}`, { "select-package": "1:1" }, "checkout_button", ["Package 1", 1]],
+  ["an addItem button with its own package", '<button data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-replace data-next-go="/x/checkout/">Buy now</button>', {}, "add_to_cart", ["Package 1", 2]],
+  ["an addItem button that names a deferred selector", `<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${CONTINUE}${DEFERRED_PICKER}${BUY_PICK}`, {}, "checkout_button", ["Package 1", 3]],
+]) {
+  browserTest(`SDK 0.5 guide landing page: ${name} fills the cart, and the order carries the pick`, async () => {
+    const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args });
+    const byName = stepsByName(steps);
+    assert.equal(byName.entered_via_landing.status, "ok", byName.entered_via_landing.error);
+    assert.equal(byName.entered_via_landing.evidence.control_kind, kind);
+    assert.equal(byName.entered_via_landing.evidence.package_id, "1");
+    assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
+    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [[line]]);
+    assert.equal(assertion.status, "pass", assertion.actual);
+  });
+}
+
+// The bump in the cart is what makes the first two dangerous: following the
+// link would place an order for the bump alone.
+for (const [name, markup, args, message] of [
+  ["a deferred selector with a plain link", `${DEFERRED_PICKER}${BUMP_IN_CART}${CONTINUE}`, {}, /no add-to-cart control/],
+  ["an order bump with a plain link", `${BUMP_IN_CART}${CONTINUE}`, {}, /no add-to-cart control/],
+  ["an addItem button that opens no page", ADD_ON, {}, /no add-to-cart control/],
+  ["an addItem button that names a selector the page does not have", `${DEFERRED_PICKER}${BUY_PICK.replace('"main"', '"mian"')}`, {}, /no add-to-cart control/],
+  ["an addItem button that adds another quantity than --select-package asks for", '<button data-next-action="addItem" data-next-items="1x3" data-next-go="/x/checkout/">Buy 3</button>', { "select-package": "1:1" }, /add quantity 3, not 1/],
+]) {
+  browserTest(`SDK 0.5 landing page: ${name} is no way into the checkout, and no order starts`, async () => {
+    const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args });
+    const byName = stepsByName(steps);
+    assert.equal(byName.entered_via_landing.status, "failed");
+    assert.match(byName.entered_via_landing.error, /^cart_entry_control_missing: /);
+    assert.match(byName.entered_via_landing.error, message);
+    assert.equal(server.orders.length, 0, "no order was posted");
+    assert.equal(assertion.status, "fail");
+    assert.equal(assertion.evidence.order_creation.classification, "not_created");
+  });
+}
+
 // A checkout as the SDK 0.5 guide writes it: a bare data-next-checkout form
 // that ends in a plain <button>, which a browser submits the form with.
 const guideCheckout = (html) => html

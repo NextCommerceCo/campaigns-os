@@ -29,6 +29,12 @@
 //      places the order, as the SDK does.
 //   7. `window.next.swapCart(items)` replaces the cart with the page's own
 //      lines (campaigns-os#804).
+//   8. SDK 0.5 landing markup: the picked `[data-next-option]` of a
+//      `[data-next-selector]` is the cart, unless the selector has
+//      `data-next-defer`; `[data-next-action="addItem"]` puts its package, or
+//      the pick of the selector it names, in the cart and then opens its
+//      `data-next-go`, if it has one. An option outside a selector is an order
+//      bump, in the cart on load only when it carries `data-next-selected`.
 //
 // The cart persists in localStorage so it survives the SDK-driven navigation.
 (function () {
@@ -75,6 +81,44 @@
     event.preventDefault();
     var next = control.getAttribute("data-next-url");
     if (next) location.href = next;
+  });
+
+  // SDK 0.5 selectors, and the addItem buttons that go with them.
+  function optionLines(option) {
+    return option.getAttribute("data-next-items").split(",").map(function (part) {
+      var line = part.trim().split("x");
+      return { packageId: line[0].trim(), quantity: Number(line[1]) || 1 };
+    });
+  }
+  function pick(selector, picked) {
+    Array.prototype.forEach.call(selector.querySelectorAll("[data-next-option]"), function (option) {
+      option.toggleAttribute("data-next-selected", option === picked);
+      option.classList.toggle("next-selected", option === picked);
+    });
+    if (!selector.hasAttribute("data-next-defer")) write(optionLines(picked));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-next-selector]"), function (selector) {
+    pick(selector, selector.querySelector("[data-next-option][data-next-selected]") || selector.querySelector("[data-next-option]"));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-next-option][data-next-selected]"), function (option) {
+    if (!option.closest("[data-next-selector]")) add(optionLines(option)[0].packageId, optionLines(option)[0].quantity);
+  });
+  document.addEventListener("click", function (event) {
+    var option = event.target.closest("[data-next-selector] [data-next-option]");
+    if (option) pick(option.closest("[data-next-selector]"), option);
+    var button = event.target.closest('[data-next-action="addItem"]');
+    if (!button) return;
+    event.preventDefault();
+    var named = button.getAttribute("data-next-selector-id");
+    if (named) {
+      var picked = document.querySelector('[data-next-selector="' + named + '"] [data-next-option][data-next-selected]');
+      if (!picked) return;
+      write(optionLines(picked));
+    } else {
+      add(button.getAttribute("data-next-package-id"), button.getAttribute("data-next-quantity"));
+    }
+    var go = button.getAttribute("data-next-go");
+    if (go) location.href = go;
   });
 
   // Step forms: the SDK validates the step's fields, keeps the answers, and

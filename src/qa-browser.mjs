@@ -39,6 +39,7 @@ import {
 } from "./qa-test-order-topology.mjs";
 import {
   CART_ENTRY_CODES,
+  CART_ENTRY_ADD_SELECTOR,
   CART_ENTRY_BUNDLE_CARD_SELECTOR,
   CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
   CART_ENTRY_CONTROL_SELECTOR,
@@ -4811,7 +4812,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   const sdkReady = await waitForSdkReady(page, Math.min(stepLeft(), DEFAULT_SETTLE_TIMEOUT_MS));
   await tracking?.readDocument(page);
   const readControls = () => page.evaluate(cartEntryControlsScript(), {
-    selector: CART_ENTRY_CONTROL_SELECTOR,
+    selector: CART_ENTRY_ADD_SELECTOR,
     checkoutUrl: checkoutPage.url,
     checkoutButtonSelector: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
     bundleCardSelector: CART_ENTRY_BUNDLE_CARD_SELECTOR,
@@ -4845,7 +4846,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   const selectedCards = [];
   if (control.kind === "checkout_button") {
     cardSelection = choice.select_card ? await selectPackageCard(page, choice.select_card, selectedCards) : null;
-    control.package_id = choice.select_card?.packageId || await selectedBundleCardPackage(page);
+    control.package_id = choice.select_card?.packageId || await selectedBundleCardPackage(page, control.selector_id);
   }
   // Each bundle slot may need a variant (size, colour) before the page lets
   // Next through (campaigns-os#667). Fill every visible empty slot variant
@@ -4855,7 +4856,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   // The index is the control's position among what its own locator matches,
   // so it replays with nth(); no selector is rebuilt from an attribute value.
   const controlSelector = {
-    add_to_cart: CART_ENTRY_CONTROL_SELECTOR,
+    add_to_cart: CART_ENTRY_ADD_SELECTOR,
     checkout_button: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
     script_cart: CART_ENTRY_SCRIPT_CONTROL_SELECTOR,
   }[control.kind] || "a[href]";
@@ -5079,15 +5080,17 @@ async function fillSlotVariants(page) {
 }
 
 // The package of the bundle card a select page shows as selected, or null.
-async function selectedBundleCardPackage(page) {
-  return page.evaluate((cardSelector) => {
+// `selectorId` limits it to the SDK 0.5 selector the clicked button names.
+async function selectedBundleCardPackage(page, selectorId = null) {
+  return page.evaluate(({ cardSelector, selectorId }) => {
     const card = Array.from(document.querySelectorAll(cardSelector)).find((node) => (
-      node.classList.contains("next-selected") || node.getAttribute("data-next-selected") === "true" || node.getAttribute("aria-checked") === "true"
+      (!selectorId || (node.closest("[data-next-selector]")?.getAttribute("data-next-selector") || "default") === selectorId)
+      && (node.classList.contains("next-selected") || node.getAttribute("data-next-selected") === "true" || node.getAttribute("aria-checked") === "true")
     ));
     const holder = card && (card.hasAttribute("data-next-package-id") ? card : card.querySelector("[data-next-package-id]"));
-    const value = holder ? String(holder.getAttribute("data-next-package-id") || "").trim() : "";
+    const value = holder ? String(holder.getAttribute("data-next-package-id") || "").trim() : /^\s*(\d+)/.exec(card?.getAttribute("data-next-items") || "")?.[1];
     return value || null;
-  }, CART_ENTRY_BUNDLE_CARD_SELECTOR).catch(() => null);
+  }, { cardSelector: CART_ENTRY_BUNDLE_CARD_SELECTOR, selectorId }).catch(() => null);
 }
 
 // One checkout_step rung: the page must be on this step, its form's submit is

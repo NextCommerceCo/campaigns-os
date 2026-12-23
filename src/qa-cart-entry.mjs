@@ -52,6 +52,16 @@ export const CART_ENTRY_CODES = Object.freeze({
 // does not have.
 export const CART_ENTRY_CONTROL_SELECTOR = '[data-next-action="add-to-cart"]';
 
+// The SDK 0.5 spelling: an addItem action that opens its data-next-go page once
+// the item is in the cart. Without data-next-go it adds something and stays on
+// the page, so it is no way into the checkout.
+const SDK_05_ENTRY_ACTION = '[data-next-action="addItem"][data-next-go]:not([data-next-go=""])';
+
+// The controls that add a package of their own and move on, in both spellings.
+// An addItem that names a selector adds that selector's pick, so it is read
+// with the selector's options (CART_ENTRY_CHECKOUT_BUTTON_SELECTOR).
+export const CART_ENTRY_ADD_SELECTOR = `${CART_ENTRY_CONTROL_SELECTOR}, ${SDK_05_ENTRY_ACTION}:not([data-next-selector-id])`;
+
 // The attribute an SDK cart-entry control (one matching
 // CART_ENTRY_CONTROL_SELECTOR) navigates by: the SDK adds the package and then
 // goes to `data-next-url` itself, so such a control carries no href. Only SDK
@@ -135,12 +145,15 @@ export function cartEntryHrefFor(element, { cartEntrySelector, cartEntryRouteAtt
 // bundle selector writes the cart when a card is chosen, the SDK persists the
 // cart between pages, and a checkout button or link moves on. The runner
 // treats "bundle cards plus one of these" as a cart-entry control: the SDK's
-// checkout action, or a plain link into the next page. Matched by this one
-// selector so the chosen control replays with nth().
-export const CART_ENTRY_CHECKOUT_BUTTON_SELECTOR = '[data-next-action="checkout"], a[href]';
+// checkout action, a plain link into the next page, or an SDK 0.5 addItem that
+// names the selector. Matched by this one selector so the chosen control
+// replays with nth().
+export const CART_ENTRY_CHECKOUT_BUTTON_SELECTOR = `[data-next-action="checkout"], a[href], ${SDK_05_ENTRY_ACTION}[data-next-selector-id]`;
 
-// The bundle cards a select page renders, outside the cart summary.
-export const CART_ENTRY_BUNDLE_CARD_SELECTOR = "[data-next-bundle-card]";
+// The bundle cards a select page renders, outside the cart summary, or the
+// options of an SDK 0.5 selector. An option outside a selector is an order
+// bump, not a pick.
+export const CART_ENTRY_BUNDLE_CARD_SELECTOR = "[data-next-bundle-card], [data-next-selector] [data-next-option]";
 
 // A page that writes the cart with its own script (`next.swapCart`: a
 // configurator whose package depends on the options chosen, a computed
@@ -267,8 +280,9 @@ export function summarizeSelectionSurface(surface) {
 }
 
 // evaluate() body: the cart-entry controls the entry page renders. Four kinds:
-//   add_to_cart     the SDK action controls (CART_ENTRY_CONTROL_SELECTOR); the
-//                   SDK adds the package and navigates via data-next-url;
+//   add_to_cart     the SDK action controls (CART_ENTRY_ADD_SELECTOR); the SDK
+//                   adds the package and navigates via data-next-url, or
+//                   data-next-go in SDK 0.5 markup;
 //   checkout_link   a plain link into the checkout URL carrying
 //                   `?forcePackageId=`, which the SDK reads on the checkout
 //                   page to pre-load the cart. This is what the certified
@@ -276,7 +290,10 @@ export function summarizeSelectionSurface(surface) {
 //   checkout_button on a page with bundle cards only: the SDK checkout action
 //                   or a plain link into the checkout URL. The selected card
 //                   is the cart; `bundle_package_ids` lists what the cards
-//                   carry so --select-package can name one (campaigns-os#641);
+//                   carry so --select-package can name one (campaigns-os#641).
+//                   The options of an SDK 0.5 selector are such cards, except
+//                   that a data-next-defer selector's pick reaches the cart
+//                   only through an addItem button that names it;
 //   script_cart     a control marked CART_ENTRY_SCRIPT_CONTROL_SELECTOR on a
 //                   page whose own script writes the cart before it navigates
 //                   (campaigns-os#804). It carries no package: the page decides
@@ -314,20 +331,29 @@ export function cartEntryControlsScript() {
       const parsed = Number.parseInt(String(value || "").trim(), 10);
       return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
     };
+    // SDK 0.5 lines: data-next-items="1x3, 9" is package 1 three times and
+    // package 9 once. On a button they win over its package id.
+    const readItems = (element) => String(element.getAttribute("data-next-items") || "").split(",").flatMap((part) => {
+      const match = /^\s*(\d+)\s*(?:x\s*(\d+))?\s*$/i.exec(part);
+      return match ? [{ package_id: String(Number(match[1])), quantity: readQuantity(match[2]) }] : [];
+    });
     // `index` is the control's position among the elements its own locator
     // matches (the SDK-control selector, or every `a[href]`), so the caller
     // can replay it with nth() instead of rebuilding a selector from the
     // attribute value.
-    const actions = Array.from(document.querySelectorAll(selector)).map((element, index) => ({
-      kind: "add_to_cart",
-      index,
-      visible: isVisible(element),
-      text: label(element),
-      package_id: readPackageId(element),
-      quantity: readQuantity(element.getAttribute("data-next-quantity")),
-      next_url: clean(element.getAttribute("data-next-url")) || null,
-      tag: element.tagName.toLowerCase(),
-    }));
+    const actions = Array.from(document.querySelectorAll(selector)).map((element, index) => {
+      const [line] = readItems(element);
+      return {
+        kind: "add_to_cart",
+        index,
+        visible: isVisible(element),
+        text: label(element),
+        package_id: line?.package_id || readPackageId(element),
+        quantity: line?.quantity || readQuantity(element.getAttribute("data-next-quantity")),
+        next_url: clean(element.getAttribute("data-next-url") || element.getAttribute("data-next-go")) || null,
+        tag: element.tagName.toLowerCase(),
+      };
+    });
     const checkout = canonical(checkoutUrl);
     const links = checkout
       ? Array.from(document.querySelectorAll("a[href]")).flatMap((element, index) => {
@@ -355,14 +381,27 @@ export function cartEntryControlsScript() {
       : [];
     const cards = Array.from(document.querySelectorAll(bundleCardSelector || "[data-next-bundle-card]"))
       .filter((card) => !card.closest("[data-next-cart-summary], [data-next-upsell-context], [data-next-upsell], template"));
-    const bundlePackageIds = [...new Set(cards.flatMap((card) => {
+    const packageIdsOf = (list) => [...new Set(list.flatMap((card) => {
       const own = clean(card.getAttribute("data-next-package-id"));
       const nested = Array.from(card.querySelectorAll("[data-next-package-id]")).map((node) => clean(node.getAttribute("data-next-package-id")));
-      return [own, ...nested].filter(Boolean);
+      return [own, ...nested, ...readItems(card).map((line) => line.package_id)].filter(Boolean);
     }))];
+    // The cards whose pick a button takes to the checkout: for an addItem, the
+    // options of the selector it names; for anything else, the cards whose pick
+    // is already in the cart, which a data-next-defer selector's is not.
+    const cardsFor = (selectorId) => cards.filter((card) => {
+      const owner = card.closest("[data-next-selector]");
+      return selectorId === null
+        ? !owner?.hasAttribute("data-next-defer")
+        : owner && (owner.getAttribute("data-next-selector") || "default") === selectorId;
+    });
     const buttons = cards.length && checkoutButtonSelector
       ? Array.from(document.querySelectorAll(checkoutButtonSelector)).flatMap((element, index) => {
-        const isAction = element.getAttribute("data-next-action") === "checkout";
+        const action = element.getAttribute("data-next-action");
+        const isAction = action === "checkout" || action === "addItem";
+        const selectorId = action === "addItem" ? element.getAttribute("data-next-selector-id") || "" : null;
+        const taken = cardsFor(selectorId);
+        if (!taken.length) return [];
         if (!isAction) {
           const href = element.getAttribute("href");
           if (!checkout || canonical(href) !== checkout) return [];
@@ -378,9 +417,10 @@ export function cartEntryControlsScript() {
           visible: isVisible(element),
           text: label(element),
           package_id: null,
-          bundle_package_ids: bundlePackageIds,
+          selector_id: selectorId,
+          bundle_package_ids: packageIdsOf(taken),
           quantity: 1,
-          next_url: isAction ? null : element.getAttribute("href"),
+          next_url: isAction ? element.getAttribute("data-next-go") : element.getAttribute("href"),
           tag: element.tagName.toLowerCase(),
         }];
       })

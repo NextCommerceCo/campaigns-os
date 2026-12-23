@@ -7,7 +7,7 @@ it reproduces only the cart read, the add-to-cart navigation, the
 
 | Fixture | Landing | Checkout | Expected ladder |
 |---|---|---|---|
-| `landing-entry` | `[data-next-action="add-to-cart"][data-next-package-id="1"][data-next-url="/x/checkout/"]` | cart display only | `entered_via_landing` ok, `order_submitted` ok with a non-empty cart |
+| `landing-entry` | `[data-next-action="add-to-cart"][data-next-package-id="1"][data-next-url="/x/checkout/"]` | cart display only | `entered_via_landing` ok, `order_submitted` ok with a non-empty cart; the SDK 0.5 tests swap in the guide's landing and checkout markup as the pages are served |
 | `landing-link-entry` | no SDK control; a `?forcePackageId=1:1` link into the checkout, behind an anchor decoy and a hidden duplicate | cart display only | `entered_via_landing` ok with `control_kind: checkout_link`, the visible link clicked, cart pre-loaded on arrival |
 | `primary-cta-conflicts` | landing only (no checkout): a relative anchor under `<base href="/x/">`, a plain anchor carrying a decoy `data-next-url`, an SDK add-to-cart control with a stray `href`, one without `data-next-url`, and one with an origin-relative `data-next-url` | — | not a ladder fixture: `inspectPrimaryCta` must resolve the relative anchor natively, ignore the decoy, take the SDK control's `data-next-url`, give the attribute-less SDK control no route, and resolve a relative `data-next-url` against the origin as the SDK does (campaigns-os#321) |
 | `checkout-selector` | a plain link | `[data-next-bundle-selector]` with a pre-selected card | `entered_via_landing` skipped; the rest of the ladder is unchanged |
