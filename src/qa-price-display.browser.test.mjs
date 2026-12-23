@@ -142,6 +142,13 @@ test("a checkout opened with an empty cart and no package selection of its own i
   const filledCart = await priceRow(`${sdkCart(1)}${hiddenSummary}`, checkoutPage, SHORT_SETTLE);
   assert.equal(filledCart.status, "fail");
   assert.equal(filledCart.evidence.cart_count, undefined);
+
+  // SDK 0.5 lists the cart's lines and has no getCartCount().
+  const sdk05Cart = (lines) => `<script>window.next = { snapshot: () => ({ cart: { lines: ${JSON.stringify(lines)} } }) };</script>`;
+  const upstream05 = await priceRow(`${sdk05Cart([])}${hiddenSummary}`, checkoutPage, SHORT_SETTLE);
+  assert.equal(upstream05.status, "skipped");
+  assert.equal(upstream05.evidence.cart_count, 0);
+  assert.equal((await priceRow(`${sdk05Cart([{ package_id: 1, quantity: 1 }])}${hiddenSummary}`, checkoutPage, SHORT_SETTLE)).status, "fail");
 });
 
 // Opens the fixture at a real URL so the page's own address can carry (or

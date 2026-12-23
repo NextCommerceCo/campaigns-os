@@ -3277,7 +3277,7 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
     // test-order path enters that cart from the landing page instead.
     const emptyEntry = visibleCount === 0 && totalVisibleCount === 0
       ? await Promise.all([
-        browserPage.evaluate(() => (typeof window.next?.getCartCount === "function" ? window.next.getCartCount() : null)),
+        browserPage.evaluate(sdkCartSnapshotScript()).then((cart) => cart.count),
         browserPage.evaluate(checkoutSelectionSurfaceScript()),
       ]).then(
         ([cart_count, selection_surface]) => ({ cart_count, selection_surface }),
@@ -5244,7 +5244,7 @@ function resolvePathEntryPage(topologies, formEntryPage, stepPages) {
 // The SDK installs `window.next` late in boot. Bounded and tolerant: a page
 // without the SDK (a plain forcePackageId link) still has a cart entry.
 async function waitForSdkReady(page, timeoutMs) {
-  return page.waitForFunction(() => typeof window.next?.getCartCount === "function", null, { timeout: Math.max(250, timeoutMs) })
+  return page.waitForFunction(() => typeof (window.next?.getCartCount || window.next?.snapshot) === "function", null, { timeout: Math.max(250, timeoutMs) })
     .then(() => true)
     .catch(() => false);
 }

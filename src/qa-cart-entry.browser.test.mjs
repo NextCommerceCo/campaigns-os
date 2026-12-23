@@ -423,6 +423,29 @@ browserTest("landing-entry-empty-cart: an empty cart at submit time fails by nam
   assert.equal(assertion.evidence.order_creation.action, "rerun", "a not_created failure keeps its bounded re-run");
 });
 
+// SDK 0.5 has no getCartCount(): its cart is in next.snapshot().
+const sdk05Cart = (html) => html.replace("</body>", `<script>
+  var read = window.nextDebug.stores.cart.getState;
+  window.next = { snapshot: function () { return { cart: { lines: read().items.map(function (item) { return { package_id: Number(item.packageId), quantity: item.quantity }; }) } }; } };
+  delete window.nextDebug;
+</script></body>`);
+
+browserTest("SDK 0.5: an empty cart at submit time fails by name and clicks nothing, and a filled one is ordered", async () => {
+  const edit = { landing: sdk05Cart, checkout: sdk05Cart };
+  const empty = await runFixture("landing-entry-empty-cart", { edit });
+  assert.match(stepsByName(empty.steps).order_submitted.error, /^cart_empty_before_submit: SDK cart holds 0 item\(s\) at submit time \(read from window\.next\)/);
+  assert.equal(empty.server.orders.length, 0, "no order was posted");
+  assert.equal(empty.assertion.evidence.order_creation.classification, "not_created");
+  assert.equal(empty.assertion.evidence.order_creation.submissions_reserved, 0);
+
+  const filled = await runFixture("landing-entry", { edit });
+  const byName = stepsByName(filled.steps);
+  assert.equal(byName.entered_via_landing.evidence.sdk_ready, true);
+  assert.deepEqual(byName.order_submitted.evidence.cart_before_submit, { empty: false, source: "window.next", count: 1, line_count: 1, package_ids: ["1"] });
+  assert.equal(filled.server.orders.length, 1, "exactly one order was posted");
+  assert.equal(filled.assertion.status, "pass", filled.assertion.actual);
+});
+
 // Landing pages as the SDK 0.5 guide writes them. A selector's pick is the
 // cart, so a plain link moves on; with data-next-defer it is only remembered
 // until an addItem button names the selector. The add-on button and the order

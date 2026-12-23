@@ -551,11 +551,6 @@ function chooseUnmarkedControl(controls = [], requested = []) {
   };
 }
 
-// evaluate() body: the SDK cart as the page sees it. Reads the public API
-// first — `window.next.getCartCount()` is installed on every SDK page and
-// returns the store's `totalQuantity` — and the debugger's cart store second
-// (`window.nextDebug.stores.cart`, present with `?debugger=true`), which is
-// the only public place the line items and their package ids are readable.
 // The variant controls a select page renders per bundle slot: the
 // campaign-cart SDK injects a native select into each slot's
 // [data-next-variant-selectors] (inside a .next-slot-variant-field). The
@@ -657,6 +652,12 @@ export function slotVariantLabel({ bundle_id: bundleId, slot, variant_code: code
   return `slot ${slot}${bundleId ? ` (bundle "${bundleId}")` : ""}${code ? ` ${code}` : " variant"}`;
 }
 
+// evaluate() body: the SDK cart as the page sees it. Reads the public API
+// first: `window.next.getCartCount()`, SDK 0.4.x's `totalQuantity`, or
+// `window.next.snapshot().cart` in 0.5, which lists the lines too. The
+// debugger's cart store comes second (`window.nextDebug.stores.cart`, present
+// with `?debugger=true`), the only public place 0.4.x's line items and their
+// package ids are readable.
 // The enriched line list on `getCartData()` is deliberately NOT read: it is
 // always empty on the shipped SDK (campaign-cart#36; see the cart-state
 // verification section of docs/qa-and-test-orders.md), so it would call every
@@ -666,6 +667,13 @@ export function sdkCartSnapshotScript() {
   return () => {
     const asArray = (value) => (Array.isArray(value) ? value : []);
     const packageIds = (items) => asArray(items).map((item) => item?.packageId ?? item?.package_id ?? null).filter((id) => id !== null && id !== undefined).map(String);
+    const cartOf = (source, items) => ({
+      readable: true,
+      source,
+      count: items.reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0),
+      line_count: items.length,
+      package_ids: packageIds(items),
+    });
     let debugItems = null;
     try {
       const store = window.nextDebug?.stores?.cart;
@@ -686,18 +694,12 @@ export function sdkCartSnapshotScript() {
           package_ids: packageIds(debugItems),
         };
       }
+      const lines = sdk?.snapshot?.().cart?.lines;
+      if (Array.isArray(lines)) return cartOf("window.next", lines);
     } catch {
       // Fall through to the debug store alone.
     }
-    if (debugItems) {
-      return {
-        readable: true,
-        source: "nextDebug.stores.cart",
-        count: debugItems.reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0),
-        line_count: debugItems.length,
-        package_ids: packageIds(debugItems),
-      };
-    }
+    if (debugItems) return cartOf("nextDebug.stores.cart", debugItems);
     return { readable: false, source: null, count: null, line_count: null, package_ids: [] };
   };
 }
