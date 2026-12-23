@@ -2208,7 +2208,7 @@ pick is not used, unless that line is another package the checkout shows; a
 free gift does not count. Without the pick, lines of one unit still match and
 any other quantity reads "displayed but never charged". The pick of a
 `data-next-defer` selector counts only when the clicked `addItem` button names
-that selector.
+that selector, or when a `data-qa-cart-entry` control ran the page's own script.
 
 Coupon plans stay single checkout orders in every variant: coupon proof is
 persisted-order read-back and does not need upsell traversal. Each planned
