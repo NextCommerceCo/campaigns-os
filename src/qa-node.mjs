@@ -3416,6 +3416,7 @@ async function runPageChecks(page, args, {
       tag: normalizeMetaName(name),
       page_type: page.page_type,
       url: source.final_url || page.url,
+      planned_url: page.url,
       expected,
       next: page.expected_next_url,
       samePath: (path, route) => metaTagMatches(name, path, route),
@@ -4012,7 +4013,7 @@ function extractExpectedMetaTags(page, { baseUrl, pageById, urlById, publicRoute
     if (typeof value !== "string") continue;
     if (isRoutingMetaTag(key)) {
       const resolved = resolveSibling(pageById || new Map(), urlById || new Map(), value, baseUrl, publicRouteSlug, mapPublicRouteSlug);
-      out[key] = stripOrigin(resolved || value);
+      out[key] = ownRoute(resolved || value, [baseUrl, urlById?.get(page.id)]);
     } else {
       out[key] = value;
     }
@@ -4622,6 +4623,13 @@ function stripOrigin(value) {
   } catch {
     return value;
   }
+}
+
+// A page of this campaign is compared by its path, whichever host serves it.
+// A page on another site keeps its address. `sites` are the campaign's own.
+function ownRoute(value, sites) {
+  const originOf = (address) => (URL.canParse(address) ? new URL(address).origin : null);
+  return sites.map(originOf).includes(originOf(value)) ? stripOrigin(value) : value;
 }
 
 function isRoutingMetaTag(name) {

@@ -559,17 +559,26 @@ const ONWARD_ACTIONS = new Set(["addItem", "select"]);
  * no order but has no SDK 0.5 markup, as in the starter templates, or still
  * fills the cart with an older button or selector.
  *
- * `url` is the page's address, `expected` the tag's route, `next` the route
- * of the plan's next page (null when the plan names none), and `samePath` how
- * the caller compares a tag with its route.
+ * `url` is the page's address, `planned_url` the one the plan gives it when a
+ * redirect ended elsewhere, `expected` the tag's route, `next` the route of the
+ * plan's next page (null when the plan names none), and `samePath` how the
+ * caller compares a tag with its route.
  */
-export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_version = null, expected, next = null, samePath }) {
+export function sdk05NextPage({ content = "", tag, page_type = null, url, planned_url = url, sdk_version = null, expected, next = null, samePath }) {
   const upsell = UPSELL_ROUTE_TAGS.get(tag);
   const here = resolveUrl(url);
   if (!here || !String(expected ?? "").trim() || (!upsell && tag !== "next-success-url")) return null;
   const document = parse(String(content || ""));
   const { version } = resolvePageSdkVersion(document, sdk_version);
   if (sdkVersionAtLeast(version, "0.0.0") && !isSdk05(version)) return null;
+
+  // The host that answered serves the plan's pages, so an address on the host
+  // the plan names is one on this site.
+  const planned = resolveUrl(planned_url) || here;
+  const address = (value, base = here) => {
+    const target = resolveUrl(value, base);
+    return target?.origin === planned.origin ? resolveUrl(`${here.origin}${target.pathname}${target.search}${target.hash}`) : target;
+  };
 
   const forms = [];
   const buttons = [];
@@ -604,13 +613,13 @@ export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_ve
   // Each of `named` has to lead there. One that names no page, or another
   // one, leaves some shoppers in the wrong place.
   const judge = (named, route, by, leadsTo = sameRoute) => {
-    const targets = named.map(({ go }) => (go ? resolveUrl(go, here) : null));
+    const targets = named.map(({ go }) => (go ? address(go) : null));
     if (!route || targets.includes(null) || !named.some(({ live }) => live)) return null;
     const wrong = targets.find((target) => !leadsTo(target, route));
     return answer(!wrong, wrong || targets[0], route, by);
   };
 
-  const tagRoute = resolveUrl(expected, here);
+  const tagRoute = address(expected);
   if (upsell) return judge(buttons.filter(({ action }) => action === upsell.action), tagRoute, `SDK 0.5 follows the ${upsell.action} button's data-next-go`);
   const type = String(page_type || "").trim().toLowerCase();
   const steps = forms.filter(({ step }) => step);
@@ -618,7 +627,7 @@ export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_ve
   if (forms.length && !steps.length) return type === "checkout_step" ? null : judge(forms, tagRoute, "SDK 0.5 follows the checkout form's data-next-go");
 
   if (!BEFORE_PAYMENT_PAGE_TYPES.has(type) || !markup05 || express || steps.length !== forms.length) return null;
-  const nextRoute = next ? resolveUrl(next, here) : null;
+  const nextRoute = next ? address(next) : null;
   if (steps.length) return judge(steps, nextRoute, "the page takes no order, so SDK 0.5 follows the step form's data-next-go", opensPage);
   if (buttons.some(({ action }) => action === "add-to-cart")) return null;
   const moving = buttons.filter(({ go }) => go);
@@ -627,7 +636,7 @@ export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_ve
   // The SDK stops the click on an action, so a link on, in or around one never
   // opens. A form's action waits for its submit instead.
   const stopped = (link) => buttons.some(({ entry }) => entry.tag !== "form" && (entry === link || entry.ancestors.includes(link) || link.ancestors.includes(entry)));
-  const link = links.filter((entry) => !stopped(entry)).map(({ attrs: a }) => resolveUrl(a.get("href"), base || here)).find((target) => target && nextRoute && opensPage(target, nextRoute));
+  const link = links.filter((entry) => !stopped(entry)).map(({ attrs: a }) => address(a.get("href"), base || here)).find((target) => target && nextRoute && opensPage(target, nextRoute));
   return link ? answer(true, link, nextRoute, "the page takes no order, so its link counts") : null;
 }
 

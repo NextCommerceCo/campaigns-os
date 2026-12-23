@@ -82,15 +82,15 @@ const ROUTED_PAGES = [
 
 // What QA (served page) and doctor (built page) say of one page's routing
 // tags: per tag QA's status and the page it read, then doctor's codes. `plan`
-// changes the page's entry in the plan.
-async function routingChecks(id, html, plan = {}) {
+// changes the page's entry in the plan, `final_url` is where a redirect ended.
+async function routingChecks(id, html, plan = {}, final_url = undefined) {
   const pages = ROUTED_PAGES.map((entry) => (entry.id === id ? { ...entry, ...plan } : entry))
     .map(({ hints, ...entry }) => ({ ...entry, page_url: `${entry.id}/`, ...(hints && entry.id === id ? { sdk_hints: { meta_tags: hints } } : {}) }));
   const spec = { schema_version: "5.0", campaign: {}, funnels: [{ id: "main", pages }] };
   const [topology] = __qaNodeTestHooks.extractTopologies(spec, { baseUrl: `https://fixture.example.test/${SLUG}/`, publicRouteSlug: SLUG });
   const { assertions } = await __qaNodeTestHooks.runPageChecks(topology.pages.find((entry) => entry.page_id === id), {}, {
     bindingScriptLoader: async () => null,
-    sourceLoader: async () => ({ ok: true, status: 200, status_text: "OK", html }),
+    sourceLoader: async () => ({ ok: true, status: 200, status_text: "OK", html, final_url }),
   });
   const qa = assertions.filter((row) => row.family === "meta-tags").map((row) => [row.status, row.actual]);
   const doctor = withTempDir((dir) => {
@@ -171,6 +171,44 @@ test("a 0.5 page that names the wrong next page, or none, is still reported by Q
     const half = await routingChecks("upsell", html05(offer('data-next-go="../extra/"', 'data-next-go="../receipt/"') + extra));
     assert.deepEqual(half, { qa: [["fail", null], ["pass", at("receipt/")]], doctor: ["missing"] }, extra);
   }
+});
+
+test("a plan that leads to another site is held to that site, in QA as in doctor", async () => {
+  const shop = "https://shop.example.test/thanks/";
+  const checkout = { hints: { "next-success-url": shop } };
+  assert.deepEqual(await routingChecks("checkout", html05(form(`data-next-go="${shop}"`)), checkout), { qa: [["pass", shop]], doctor: [] });
+  assert.deepEqual(await routingChecks("checkout", html05(form('data-next-go="/thanks/"')), checkout), { qa: [["fail", "/thanks/"]], doctor: ["route_mismatch"] });
+
+  const upsell = { hints: { "next-upsell-decline-url": shop } };
+  assert.deepEqual(await routingChecks("upsell", html05(offer("", `data-next-go="${shop}"`)), upsell), { qa: [["pass", shop]], doctor: [] });
+  assert.deepEqual(await routingChecks("upsell", html05(offer("", 'data-next-go="/thanks/"')), upsell), { qa: [["fail", "/thanks/"]], doctor: ["route_mismatch"] });
+
+  // The tag itself is judged as before.
+  const tagged = `${LOADER_05}<meta name="next-success-url" content="${shop}">`;
+  assert.deepEqual(await routingChecks("checkout", html05(form(""), tagged), checkout), { qa: [["pass", shop]], doctor: [] });
+  // The campaign's own site written out in full is still this site.
+  const own = { hints: { "next-success-url": `https://fixture.example.test${at("upsell/")}` } };
+  assert.deepEqual((await routingChecks("checkout", html05(form('data-next-go="../upsell/"')), own)).qa, [["pass", at("upsell/")]]);
+});
+
+test("a page that a redirect serves from another host is judged on that host", async () => {
+  const served = (id) => `https://www.fixture.example.test${at(`${id}/`)}`;
+  const landing = [
+    ["a relative link", '<a href="../checkout/">Continue</a>'],
+    ["a link from the root", `<a href="${at("checkout/")}">Continue</a>`],
+    ["an add button", buy("../checkout/")],
+    ["a link to the host the plan names", `<a href="https://fixture.example.test${at("checkout/")}">Continue</a>`],
+    ["a link to the host that answered", `<a href="https://www.fixture.example.test${at("checkout/")}">Continue</a>`],
+  ];
+  for (const [label, body] of landing) {
+    assert.deepEqual((await routingChecks("landing", html05(body), {}, served("landing"))).qa, [["pass", at("checkout/")]], label);
+  }
+  for (const go of ["../upsell/", `https://fixture.example.test${at("upsell/")}`]) {
+    assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${go}"`)), {}, served("checkout"))).qa, [["pass", at("upsell/")]], go);
+  }
+  // A third host is still another site.
+  const elsewhere = `https://elsewhere.example.test${at("upsell/")}`;
+  assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${elsewhere}"`)), {}, served("checkout"))).qa, [["fail", elsewhere]]);
 });
 
 test("a page in 0.4.x markup, or pinned below 0.5.0, still owes the routing tag", async () => {
