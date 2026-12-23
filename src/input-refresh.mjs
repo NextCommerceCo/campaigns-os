@@ -750,7 +750,7 @@ function planPageRebind({ spec, packet, packetPath, report, reportPath, context,
       }
       const provenance = readPriorDesignSourceProvenance(reportPath, packagePath);
       if (onDisk !== reference.sha256 && !(provenance?.synthesized || []).includes(onDisk)) {
-        return refuse("design_source_package_edited", `the Design Source Package at ${packagePath} no longer matches the sha256 the packet records (it was edited since prepare-build wrote it), so record spec does not rewrite it; restore it, or re-run intake (${cmd("prepare-build")} --force regenerates a package it synthesized).`);
+        return refuse("design_source_package_edited", `the Design Source Package at ${packagePath} no longer matches the sha256 the packet records (it was edited since prepare-build wrote it), so record spec does not rewrite it; restore it, or delete it and re-run intake (${cmd("prepare-build")}) to synthesize a fresh one. Intake needs --force once a stage has recorded evidence, which it clears.`);
       }
       const validation = validateDesignSourcePackage(rebound);
       if (!validation.ok) {

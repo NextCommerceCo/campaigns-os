@@ -99,10 +99,11 @@ recorded identity even after a declaration edit. This new field is material;
 source-reference `notes` remain nonmaterial, including on `design_file` refs.
 
 Recording a file adds no readiness requirement, Source TODO or blocker. A
-manifest edit, including `design_file`, follows the existing stale-package rule:
-rerun intake with `--force`. A later spec declaration leaves the package current;
-when eligible under the Figma provenance rule above, doctor reports the
-unrecorded file with the same recovery guidance.
+manifest edit, including `design_file`, makes the package stale: rerun intake,
+which regenerates a package it synthesized
+([emit, validate, or refuse](#prepare-build-emit-validate-or-refuse)). A later
+spec declaration leaves the package current; when eligible under the Figma
+provenance rule above, doctor reports the unrecorded file.
 `design.access` reports `unexercised` / `design_access_missing` when the recorded
 file agrees with the declaration. For a recorded spec contribution, doctor
 compares the current spec declaration even if today's manifest or provenance is
@@ -417,10 +418,7 @@ be reused when the material fingerprint and derived summaries remain valid.
 
 If any current campaign, active/mapped page, source material, manifest or crawl
 provenance, coverage, template family/reference, material fingerprint,
-readiness, or readback check fails, `prepare-build` refuses. It leaves the
-existing package and packet/context/report/brief sidecars byte-identical. It
-does not silently regenerate or overwrite the package. The refusal names the
-package file and says which recovery applies:
+readiness, or readback check fails, what happens depends on whose package it is:
 
 - **A package `prepare-build` synthesized itself.** The Assembly Report's
   `design_source_package` reference records `origin`: `"synthesized"` when
@@ -428,15 +426,27 @@ package file and says which recovery applies:
   `"adopted"` when it validated and reused a package it did not write. When the
   previous report at this run's report path says `"synthesized"` and the
   package bytes still hash to that report's `sha256`, the stale package is the
-  producer's own output: rerun with `--force` and `prepare-build` regenerates
-  it from the current inputs (mode `regenerated`), announcing the replacement
-  on stderr. `--force` also resets any stage evidence the Assembly Report
-  carries, exactly as it does for the report alone.
+  producer's own output. A plain rerun regenerates it from the current inputs
+  (mode `regenerated`), announcing the replacement on stderr, when only the
+  design source (page HTML, assets, manifest) or the CampaignSpec pages moved,
+  or when a first template family is chosen. A rerun that would replace the
+  campaign, template family or built-first pages the package records is refused
+  until it carries `--force`, which also resets any stage evidence the Assembly
+  Report carries, exactly as it does for the report alone. A plain rerun is also
+  refused while the source-html manifest is there but cannot be used (broken
+  JSON or failed validation): fix the manifest, then rerun.
 - **Any other package** — placed by an operator, edited by hand after it was
   written, adopted by an earlier run, or recorded by a report that predates
-  `origin` — is never overwritten, `--force` or not. Reconcile it with the
-  current inputs, or, if no downstream stage has consumed it, delete it and
-  rerun so `prepare-build` synthesizes a fresh one.
+  `origin` — is treated as a person's work and never overwritten, `--force` or
+  not. To replace it, delete it and rerun so `prepare-build` synthesizes a fresh
+  one (copy out anything you want to keep first). To keep it, bring it up to
+  date with the current inputs yourself.
+
+A refusal leaves the existing package and the packet/context/report/brief
+sidecars byte-identical, names the package file, and says what to do. The stage
+evidence and operator state on the Assembly Report are guarded first, whatever
+state the package is in: a plain rerun over either is refused before the package
+is judged.
 
 Only the Assembly Report carries `origin`; the packet and context references
 keep their four strict fields.
@@ -446,7 +456,7 @@ which fails or dies between the two does not leave its own package unprovable,
 `prepare-build` first writes a pending provenance record beside the package
 (`.campaign-runtime/input/.design-source-package.json.pending-provenance.json`)
 naming the sha256 of the bytes it is about to publish, and removes it once the
-Assembly Report is written. A `--force` run that replaces a stale package it
+Assembly Report is written. A run that replaces a stale package it
 proved its own keeps that package's sha256 in the record too, so a
 regeneration that fails or dies part way leaves whichever package is on disk
 provable. A run that finds another writer's package at the path and adopts it
@@ -474,7 +484,7 @@ the exact bytes source intake parsed. Every command that edits the Assembly Repo
 takes the same lock for its read-modify-write, so no stage evidence lands
 between `prepare-build`'s final stage-evidence check and its publication; a
 producer that `prepare-build` reaches from inside its own run enters directly.
-Of several concurrent `--force` runs, the first regenerates the package and the
+Of several concurrent runs over a stale package, the first regenerates it and the
 rest reuse it as `"synthesized"`. A command that finds the lock held waits up to
 a minute. The lock directory and its owner record appear together, so a lock
 left by a process that died is recovered automatically, and a lock directory
@@ -735,29 +745,16 @@ family the `template-baseline` contribution's `presentation_intent` names.
 
 ### Recovery after a blocked first run
 
-A blocked run still emits the package, and a plain `prepare-build` never
-refreshes a package it did not just create. So a first run that blocked leaves a
-package whose provenance names the *old* manifest, and simply rerunning with a
-new manifest fails closed:
-
-```
-campaigns-os: Design Source Package at <target>/.campaign-runtime/input/design-source-package.json
-is invalid, stale, or contradictory: [design_source_package.current_html_funnel_material_stale] … ;
-[design_source_package.current_source_material_stale] … "…/source-html-manifest.json" is missing or
-has stale kind, role, or byte hash. …
-```
-
-That refusal is the explicit reconciliation the ownership boundary requires. The
-sanctioned sequence, from the source-preparation side:
+A blocked run still emits the package, so its provenance names the manifest as
+it was. Correct the manifest and rerun the same command: `prepare-build` (and
+`start` and `build`, which run the same intake) regenerates the package it
+synthesized. Nothing needs deleting, and `--force` is not needed:
 
 ```bash
 # 1. capture the proof and write it into the manifest
 #    <source-root>/.campaigns-os/source-html-manifest.json  →  pages[].screenshots[]
 
-# 2. remove the package the blocked run emitted, so prepare-build re-synthesizes it
-rm <page-kit-repository>/.campaign-runtime/input/design-source-package.json
-
-# 3. rerun intake, from the Campaigns OS checkout (npm run resolves package.json
+# 2. rerun intake, from the Campaigns OS checkout (npm run resolves package.json
 #    from the current directory; run from the source directory it fails with a
 #    bare npm ENOENT)
 npm run campaigns-os -- start \
@@ -767,16 +764,13 @@ npm run campaigns-os -- start \
   --template-family <family>
 ```
 
-When the refusal says the package was synthesized by an earlier
-`prepare-build` and is unchanged since, skip step 2 and add `--force` to step 3
-instead: `prepare-build` (and `start` and `build`, which run the same intake)
-then regenerates the package itself. `--force` resets any stage evidence the
-Assembly Report carries, so the same caution applies.
+The same rerun takes a corrected `wrapper_policy`, page HTML or CampaignSpec
+page. If it is refused, the message says what to do; see
+[emit, validate, or refuse](#prepare-build-emit-validate-or-refuse).
 
-Step 2 is only ever correct for a package emitted by a blocked run that no
-downstream stage has consumed. Once Build or Polish has bound its evidence to a
-package fingerprint, deleting it invalidates that evidence; reconcile through
-the stage-freshness lanes instead.
+Once Build or Polish has bound its evidence to a package fingerprint, a plain
+rerun is refused and `--force` resets that evidence, as deleting the package
+would invalidate it; reconcile through the stage-freshness lanes instead.
 
 After the rerun, `readiness.status` is `ready` (or `ready_with_gaps` /
 `ready_with_waivers` when accepted gaps or active waivers exist), `blocking_reasons`

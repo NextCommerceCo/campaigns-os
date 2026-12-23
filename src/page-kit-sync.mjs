@@ -28,16 +28,16 @@ export const PAGE_KIT_SYNC_FIELDS = Object.freeze([...PAGE_KIT_STORE_PROFILE_FIE
 // The field-by-field plan: what the entry holds, what the spec says, and
 // whether a write is owed. `changes` are the fields whose value will move,
 // `unchanged` already match, `not_in_spec` are governed fields left as they
-// are because the spec does not carry them or because its "" was not applied
+// are because the spec does not carry them or its empty value was not applied
 // (doctor's `target_only` warning still applies), and `not_synced` are fields
 // the target cannot be made authoritative for: an invalid or conflicting spec
 // SDK pin, a spec value of the wrong type or shape (or the demo value itself),
-// or starter demo residue in a field the spec does not carry. Absent and null
-// spec values are "not carried"; an explicit empty (or whitespace-only) string
+// or starter demo residue in a field the spec does not carry. Only an absent
+// spec value is "not carried"; null or an empty (or whitespace-only) string
 // blanks the starter demo value and otherwise leaves the target as it is.
 // `spec_empty_not_applied` names that last case, the not_in_spec fields the
-// spec sets to "" over a real, non-demo target value, which only a hand edit
-// removes.
+// spec sets to "" or null over a real, non-demo target value, which only a
+// hand edit removes.
 export function planPageKitSync({ spec, entry, waivedGates = [] } = {}) {
   const target = entry && typeof entry === "object" && !Array.isArray(entry) ? entry : {};
   const changes = [];
@@ -77,7 +77,7 @@ export function planPageKitSync({ spec, entry, waivedGates = [] } = {}) {
     const authoritativeEmpty = isAuthoritativeEmptyStoreProfileValue(field, raw);
     const targetBlankOrDemo = current === undefined || current === null
       || (typeof current === "string" && (!normalizeStoreProfileValue(current) || isDemoResidue(field, normalizeStoreProfileValue(current))));
-    if (raw === undefined || raw === null || (authoritativeEmpty && !targetBlankOrDemo)) {
+    if (raw === undefined || (authoritativeEmpty && !targetBlankOrDemo)) {
       // Starter demo residue in a field the spec does not carry is the one
       // state sync cannot end: doctor blocks on it without a waiver and there
       // is no spec value to write over it. Say so instead of reporting a
@@ -99,12 +99,12 @@ export function planPageKitSync({ spec, entry, waivedGates = [] } = {}) {
     // template would put into an href unescaped.
     // An explicit empty value reaching here is written as "" over the starter
     // demo value.
-    const problem = typeof raw !== "string" ? "spec_invalid_type" : authoritativeEmpty ? null : storeProfileSpecValueProblem(field, raw);
+    const problem = authoritativeEmpty ? null : typeof raw !== "string" ? "spec_invalid_type" : storeProfileSpecValueProblem(field, raw);
     if (problem) {
       notSynced.push({ field, reason: problem, detail: NOT_SYNCED_DETAIL[problem](field, raw) });
       continue;
     }
-    const after = normalizeStoreProfileValue(raw);
+    const after = authoritativeEmpty ? "" : normalizeStoreProfileValue(raw);
     const before = current;
     const row = { field, before, after, source: `campaign.${field}` };
     // The gate compares normalized forms, so a target that differs only in

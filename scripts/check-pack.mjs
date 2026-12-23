@@ -213,7 +213,7 @@ try {
   let referenceScripts = 0;
   for (const [family, entry] of Object.entries(reference.families ?? {})) {
     if (privateFamilies.includes(family)) fail(`private family ${family} ships in the family script reference`);
-    for (const script of entry.scripts) {
+    for (const script of referenceModule.familyScriptVersions(entry)) {
       if (script.built_path === "config.js") fail(`generated configuration ${script.source_path} ships in the family script reference`);
       try {
         referenceModule.familyScriptReferenceText(reference, script);

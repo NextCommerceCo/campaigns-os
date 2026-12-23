@@ -1158,7 +1158,7 @@ async function runPageBrowserChecks(context, page, args, options = {}, policyLin
       assertions.push(...await renderedUpsellControlAssertions(browserPage, page));
     }
     if (page.page_type === "checkout") {
-      assertions.push(...await checkoutPaymentSurfaceAssertions(browserPage, page));
+      assertions.push(...await checkoutPaymentSurfaceAssertions(browserPage, page, options));
     }
     // Exit-intent and promo-code surfaces may sit on any checkout-flow page
     // (#641); each assertion runs only where the spec declares the surface.
@@ -1798,7 +1798,7 @@ async function renderedUpsellControlAssertions(browserPage, page) {
   return assertions;
 }
 
-async function checkoutPaymentSurfaceAssertions(browserPage, page) {
+async function checkoutPaymentSurfaceAssertions(browserPage, page, options = {}) {
   await settleCheckoutCommerce(browserPage);
   const cardNumberMounts = await browserPage.locator(CARD_NUMBER_HOST).count().catch(() => 0);
   const cvvMounts = await browserPage.locator(CVV_HOST).count().catch(() => 0);
@@ -1878,11 +1878,11 @@ async function checkoutPaymentSurfaceAssertions(browserPage, page) {
       evidence: bump,
     }));
   }
-  assertions.push(...await checkoutCommerceStructureAssertions(browserPage, page));
+  assertions.push(...await checkoutCommerceStructureAssertions(browserPage, page, options));
   return assertions;
 }
 
-async function checkoutCommerceStructureAssertions(browserPage, page) {
+async function checkoutCommerceStructureAssertions(browserPage, page, options = {}) {
   const family = page.template_family || null;
   const contract = page.commerce_structure_contract || null;
   const contractStatus = page.commerce_structure_contract_status || null;
@@ -1911,7 +1911,7 @@ async function checkoutCommerceStructureAssertions(browserPage, page) {
     contract_status: contractStatus,
     ...evidence,
     behaviour,
-  })];
+  }, { designCopied: options.designCopiedPages?.includes(String(page.page_id)) === true })];
 }
 
 // The checkout's wrapper and page composition belong to the campaign source,
@@ -2097,7 +2097,19 @@ async function inspectCommerceStructure(browserPage, contract) {
   };
 }
 
-function commerceStructureAssertionFromEvidence(page, evidence) {
+// The failed behaviour checks in words. No field can be bound without a
+// checkout form, so then only the form is named. A probe that failed or never
+// ran is a problem too, never a pass.
+function checkoutBehaviourProblems(behaviour) {
+  if (behaviour?.status === "pass") return [];
+  const problems = [];
+  if (behaviour?.checkout_form?.status === "fail") problems.push("no checkout form");
+  else if (behaviour?.fields_bound?.status === "fail") problems.push(`unbound required field(s) ${behaviour.fields_bound.missing.join(", ")}`);
+  if (behaviour?.total_visible?.status === "fail") problems.push("no visible total");
+  return problems.length ? problems : [`checkout behaviour not read${behaviour?.error ? ` (${trim(behaviour.error)})` : ""}`];
+}
+
+function commerceStructureAssertionFromEvidence(page, evidence, { designCopied = false } = {}) {
   const checks = Array.isArray(evidence?.checks) ? evidence.checks : [];
   if (!checks.length) {
     return assertion({
@@ -2113,6 +2125,28 @@ function commerceStructureAssertionFromEvidence(page, evidence) {
   }
   const classified = checks.map((check) => ({ ...check, kind: isFamilyShellCheck(check) ? "family_shell" : "sdk_wiring" }));
   const failed = classified.filter((check) => check.status === "fail");
+  // A checkout copied from the campaign's own design never had the family's
+  // wrapper and columns, so their results are information only (F-252): the
+  // checkout form, its bound fields, a visible total and the SDK wiring decide
+  // the row. One that carries the whole shell is judged as a starter page is.
+  const shellMissing = failed.filter((check) => check.kind === "family_shell");
+  if (designCopied && shellMissing.length) {
+    const wiringMissing = failed.filter((check) => check.kind !== "family_shell");
+    const problems = [
+      ...checkoutBehaviourProblems(evidence.behaviour),
+      ...(wiringMissing.length ? [`missing SDK selector(s) ${wiringMissing.map((check) => check.name).join(", ")}`] : []),
+    ];
+    return assertion({
+      id: `browser-commerce-structure:${page.page_id}`,
+      family: "browser-runtime",
+      page,
+      status: problems.length ? STATUS.FAIL : STATUS.PASS,
+      severity: problems.length ? SEVERITY.WARN : SEVERITY.INFO,
+      expected: "design-copied checkout has a checkout form, its bound fields, a visible total and the SDK selectors",
+      actual: `${problems.length ? problems.join("; ") : "the checkout form, bound fields, visible total and SDK selectors pass"}; information only on a design-copied checkout: no ${shellMissing.map((check) => check.name).join(", ")}`,
+      evidence: { ...evidence, checks: classified },
+    });
+  }
   // A missing family-shell selector is a warning only when nothing else failed
   // and the behaviour probe ran and passed; absent or failing behaviour
   // evidence keeps the row a failure.

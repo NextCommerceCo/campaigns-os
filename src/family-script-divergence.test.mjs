@@ -59,13 +59,19 @@ test("the bundled reference is pinned to the catalog, names only public certifie
   const named = new Set();
   for (const [family, entry] of Object.entries(reference.families)) {
     assert.match(entry.sdk_version, /^\d+\.\d+\.\d+$/);
-    for (const script of entry.scripts) {
+    for (const script of [...entry.scripts, ...entry.retired_scripts]) {
       assert.match(script.built_path, /^js\/.+\.js$/, `${family}: ${script.built_path} is not a family script`);
       assert.equal(script.source_path, `src/${family}/assets/${script.built_path}`);
-      const bytes = readFileSync(join(ROOT, familyScriptReferenceBlobPath(script.sha256)));
-      assert.equal(sha256Hex(bytes), script.sha256);
-      assert.equal(bytes.length, script.bytes);
-      named.add(`${script.sha256}.js.txt`);
+      for (const version of script.versions) {
+        assert.match(version.starter_sha, /^[0-9a-f]{40}$/);
+        const bytes = readFileSync(join(ROOT, familyScriptReferenceBlobPath(version.sha256)));
+        assert.equal(sha256Hex(bytes), version.sha256);
+        named.add(`${version.sha256}.js.txt`);
+      }
+    }
+    for (const script of entry.scripts) {
+      assert.equal(script.versions.at(-1).sha256, script.sha256, `${family}: ${script.built_path} ends at the version source.sha has`);
+      assert.equal(readFileSync(join(ROOT, familyScriptReferenceBlobPath(script.sha256))).length, script.bytes);
     }
   }
   assert.deepEqual(readdirSync(join(ROOT, FAMILY_SCRIPT_REFERENCE_BLOB_DIR)).sort(), [...named].sort(), "every blob is named and every named blob ships");
@@ -157,6 +163,47 @@ test("an edited family copy warns with the reference, line delta and hunks; a re
   });
 });
 
+// js/upsells.js as starter main had it from f115fd1 to its 2026-11-20 change
+// (F-253), rebuilt from the version that change produced and proven by its hash.
+// The reference drops no version, so the later one stays readable.
+const UPSELLS_BEFORE = { sha256: "8a5883415cc9ed47a97517f9e1d76982513e010507035bc6c26d6cc7079cf9f7", starter_sha: "f115fd17dc91e4ae68fae2513e3f3f7e7aabca7f" };
+function upsellsBefore() {
+  const lines = readFileSync(join(ROOT, familyScriptReferenceBlobPath("81211e71a597f45d02fd6f784223521a2231b48a41863fd04e4723eda5922f46")), "utf8").split("\n");
+  lines.splice(124, 5, "  window.addEventListener('next:initialized', function () { initBundleQtyToggle(); });");
+  const text = lines.join("\n");
+  assert.equal(sha256Hex(text), UPSELLS_BEFORE.sha256, "setup: these are the starter's own earlier bytes");
+  return text;
+}
+
+test("an unedited script from an earlier starter commit is not a campaign edit: no warning, and the ready line names that commit", () => {
+  withTemp((dir) => {
+    writeFileSync(join(familyCopy(dir, "apollo"), "js", "upsells.js"), upsellsBefore());
+    const result = doctorBuiltOutput({ built: dir, slug: "apollo", family: "apollo" });
+    assert.deepEqual(advisoryWarnings(result).map((issue) => issue.message), []);
+    const { reference, scripts } = result.derived.family_script_divergence;
+    const { match, result: outcome, starter_sha: starterSha, newer_version: newer } = scripts.find((entry) => entry.reference_path === "js/upsells.js");
+    assert.deepEqual({ match, outcome, starterSha, newer }, { match: "path", outcome: "identical", starterSha: UPSELLS_BEFORE.starter_sha, newer: true });
+    const ready = result.ready.find((line) => line.startsWith("Family scripts compared with apollo at "));
+    assert.ok(ready.includes(`_site/apollo/js/upsells.js matches starter at f115fd1`), ready);
+    assert.ok(ready.includes(`newer version at ${reference.sha.slice(0, 7)}`), ready);
+  });
+});
+
+test("an edited copy of an earlier starter version is diffed against that version, not the newest", () => {
+  withTemp((dir) => {
+    const lines = upsellsBefore().split("\n");
+    lines.splice(40, 0, "// campaign edit");
+    writeFileSync(join(familyCopy(dir, "apollo"), "js", "upsells.js"), lines.join("\n"));
+    const result = doctorBuiltOutput({ built: dir, slug: "apollo", family: "apollo" });
+    const [warning, ...rest] = advisoryWarnings(result);
+    assert.deepEqual(rest, []);
+    assert.equal(warning.code, FAMILY_SCRIPT_DIVERGED);
+    assert.match(warning.message, /at NextCommerceCo\/campaign-cart-starter-templates@f115fd1, the closest recorded starter version \(newer version at [0-9a-f]{7}\), src\/apollo\/assets\/js\/upsells\.js: 127 line\(s\) against 126 \(\+1\), 1 hunk\(s\) adding 1 and removing 0 line\(s\), the first at line 41\./);
+    const { starter_sha: starterSha, newer_version: newer } = warning.detail.finding;
+    assert.deepEqual({ starterSha, newer }, { starterSha: UPSELLS_BEFORE.starter_sha, newer: true });
+  });
+});
+
 test("a name shared by two reference files is reported as ambiguous and not diffed; unmatched scripts are only counted", () => {
   withTemp((dir) => {
     const campaign = join(dir, "_site", "camp");
@@ -217,6 +264,74 @@ test("two family files with the same bytes are both named; an edited copy of a s
     const [copy, landing] = record.scripts;
     assert.deepEqual({ match: copy.match, result: copy.result, candidates: copy.candidates }, { match: "content", result: "identical", candidates: ["js/one.js", "js/two.js"] });
     assert.deepEqual({ match: landing.match, result: landing.result }, { match: "ambiguous", result: "ambiguous" });
+  });
+});
+
+// A reference file on disk for family "x" in the bundled shape, from
+// { built_path: [[starter commit, text], ...] } oldest first. The last text is
+// the version at source.sha, unless the script is listed as retired.
+function versionedReference(dir, scripts, retired = []) {
+  const file = join(dir, FAMILY_SCRIPT_REFERENCE_FILE);
+  mkdirSync(join(dir, FAMILY_SCRIPT_REFERENCE_BLOB_DIR), { recursive: true });
+  const entry = (builtPath) => {
+    const versions = scripts[builtPath].map(([starterSha, text]) => {
+      writeFileSync(join(dir, familyScriptReferenceBlobPath(sha256Hex(text))), text);
+      return { sha256: sha256Hex(text), starter_sha: starterSha };
+    });
+    return { built_path: builtPath, source_path: `src/x/assets/${builtPath}`, ...(retired.includes(builtPath) ? {} : { sha256: versions.at(-1).sha256 }), versions };
+  };
+  const family = {
+    sdk_version: "0.5.3",
+    scripts: Object.keys(scripts).filter((path) => !retired.includes(path)).map(entry),
+    retired_scripts: retired.map(entry),
+  };
+  writeFileSync(file, JSON.stringify({ schema_version: "family-script-reference/v0", source: { repo: "example/templates", sha: "f".repeat(40) }, families: { x: family } }));
+  return resolveFamilyScriptReference("x", { loadReference: () => loadFamilyScriptReference({ root: dir }) });
+}
+
+test("a copy of any recorded version is unedited, and an edited one is diffed against the closest", () => {
+  withTemp((dir) => {
+    const [first, second] = ["1".repeat(40), "2".repeat(40)];
+    const body = (word) => `${Array.from({ length: 9 }, (_, index) => `${word}(${index});`).join("\n")}\n`;
+    const reference = versionedReference(join(dir, "toolkit"), {
+      "js/unedited.js": [[first, body("a1")], [second, body("a2")], ["f".repeat(40), body("a3")]],
+      "js/edited.js": [[first, body("b1")], [second, body("b2")]],
+      "js/restored.js": [[first, body("c1")], [second, body("c2")], ["f".repeat(40), body("c1")]],
+      "js/current.js": [[first, body("d1")], [second, body("d2")]],
+      "js/gone.js": [[first, body("e1")]],
+      "js/gone-edited.js": [[first, body("g1")]],
+    }, ["js/gone.js", "js/gone-edited.js"]);
+    const edit = (text) => text.replace("(4);\n", "(4);\ncampaign();\n");
+    const scripts = {
+      "js/unedited.js": body("a1"),
+      "js/renamed.js": body("a2"),
+      "js/edited.js": edit(body("b1")),
+      "js/restored.js": body("c1"),
+      "js/current.js": edit(body("d2")),
+      "js/gone.js": body("e1"),
+      "js/gone-edited.js": edit(body("g1")),
+    };
+    const campaign = join(dir, "_site", "camp");
+    mkdirSync(join(campaign, "js"), { recursive: true });
+    for (const [path, text] of Object.entries(scripts)) writeFileSync(join(campaign, path), text);
+    writeFileSync(join(campaign, "index.html"), `<!doctype html>${Object.keys(scripts).map((path) => `<script src="/camp/${path}"></script>`).join("")}`);
+    const scope = { site_root: join(dir, "_site"), campaign_dir: campaign, pages: [{ page_id: "index", built_path: join(campaign, "index.html") }] };
+    const record = withHtmlScanSnapshot(() => collectFamilyScriptDivergence({ scope, targetRepo: dir, family: "x", familySource: "flag", reference }));
+    assert.deepEqual(record.scripts.map(({ file, match, result, reference_path: path, starter_sha: starterSha, newer_version: newer, diff }) => [
+      file.slice("_site/camp/".length), match, result, path, starterSha, newer, diff && [diff.hunks.added, diff.hunks.removed],
+    ]), [
+      ["js/unedited.js", "path", "identical", "js/unedited.js", first, true, undefined],
+      ["js/renamed.js", "content", "identical", "js/unedited.js", second, true, undefined],
+      ["js/edited.js", "path", "diverged", "js/edited.js", first, true, [1, 0]],
+      // Bytes the reference commit has are the current version, whatever came before.
+      ["js/restored.js", "path", "identical", "js/restored.js", undefined, undefined, undefined],
+      ["js/current.js", "path", "diverged", "js/current.js", undefined, undefined, [1, 0]],
+      // The family dropped this script; its recorded versions still count.
+      ["js/gone.js", "path", "identical", "js/gone.js", first, false, undefined],
+    ]);
+    // No family update can overwrite a changed copy of a dropped script, so it
+    // is one of the campaign's own: js/gone-edited.js.
+    assert.equal(record.not_compared, 1);
   });
 });
 

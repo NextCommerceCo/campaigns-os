@@ -96,30 +96,17 @@ function accessOf(fixture) {
   return { doctor, row, handoff, text: qcHandoffTextLines(handoff).join("\n") };
 }
 
-test("P1-B3: manifest edit follows existing stale refusal and force recovery, with unrecorded Coverage text", () => withFixture((fixture) => {
+test("P1-B3: a manifest declaration reads as unrecorded until a plain rerun regenerates the package", () => withFixture((fixture) => {
   const base = basePrepare(fixture);
   assert.equal(base.status, 0, base.stderr);
-  const original = readJson(manifestAt(fixture));
-  const edited = structuredClone(original);
-  edited.pages[0].page_url = "changed/";
-  writeJson(manifestAt(fixture), edited);
-  const ordinaryEdit = basePrepare(fixture);
-  assert.equal(ordinaryEdit.status, 1);
-  writeJson(manifestAt(fixture), original);
   declare(fixture, "manifest", DESIGN_A);
-  const declarationEdit = declarationPrepare(fixture);
-  assert.equal(declarationEdit.status, 1);
-  // The template certification notice names the vendored SDK record, which
-  // the two runs may read at different revisions; the refusal itself must match.
-  const refusal = (stderr) => stderr.replace(/^\[campaigns-os prepare-build\] Template family .* certification is current: .*\n/m, "");
-  assert.equal(refusal(declarationEdit.stderr), refusal(ordinaryEdit.stderr));
-  assert.match(declarationEdit.stderr, /current_html_funnel_material_stale/);
-  assert.match(declarationEdit.stderr, /--force/);
   const before = accessOf(fixture);
   assert.equal(before.row.result, "unexercised");
   assert.equal(before.row.reason_code, "design_reference_not_recorded");
   assert.deepEqual(nextDesignLines(fixture), [`  - doctor design.access: unexercised (design_reference_not_recorded) x1 on landing — ${NOT_RECORDED_TEXT}`]);
-  assert.equal(declarationPrepare(fixture, true).status, 0);
+  const rerun = declarationPrepare(fixture);
+  assert.equal(rerun.status, 0, rerun.stderr);
+  assert.equal(rerun.json.designSourcePackageMode, "regenerated");
   assert.equal(accessOf(fixture).row.reason_code, "design_access_missing");
 }));
 
@@ -164,9 +151,11 @@ for (const [id, channel] of [["P1-B6", "spec"], ["P1-B6b", "manifest"]]) {
     assert.equal(declarationPrepare(fixture).status, 0);
     const original = readFileSync(join(fixture.target, DSP_REL_PATH));
     declare(fixture, channel, DESIGN_B);
-    const result = declarationPrepare(fixture);
-    assert.equal(result.status, channel === "spec" ? 0 : 1, result.stderr);
-    assert.deepEqual(readFileSync(join(fixture.target, DSP_REL_PATH)), original);
+    if (channel === "spec") {
+      const result = declarationPrepare(fixture);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(readFileSync(join(fixture.target, DSP_REL_PATH)), original);
+    }
     const access = accessOf(fixture);
     assert.equal(access.row.result, "review");
     assert.equal(access.row.reason_code, "design_reference_changed");
@@ -175,8 +164,9 @@ for (const [id, channel] of [["P1-B6", "spec"], ["P1-B6b", "manifest"]]) {
     const hashIdentity = (key) => sha256(JSON.stringify({ file_key: key, type: "figma" }));
     assert.deepEqual(access.row.state, { reason_code: "design_reference_changed", recorded_identity_sha256: hashIdentity("SYNTHKEYA0001"), declared_identity_sha256: hashIdentity("SYNTHKEYB0002"), conflict_identities: [], conflict_frames: [] });
     if (channel === "manifest") {
-      assert.match(result.stderr, /current_html_funnel_material_stale/);
-      assert.equal(declarationPrepare(fixture, true).status, 0);
+      const rerun = declarationPrepare(fixture);
+      assert.equal(rerun.status, 0, rerun.stderr);
+      assert.equal(rerun.json.designSourcePackageMode, "regenerated");
       assert.equal(accessOf(fixture).row.reason_code, "design_access_missing");
     }
   }));
@@ -1181,98 +1171,176 @@ test("prepare-build refuses stale or contradictory existing packages and leaves 
   }));
 });
 
-test("prepare-build refuses current material-input drift without rewriting the DSP or sidecars", async (t) => {
-  await t.test("source HTML bytes without a manifest update", () => withFixture((fixture) => {
-    const first = runPrepare(fixture);
+// F-254: a package prepare-build synthesized, unchanged since, only restates
+// the design source and pages it was given. When those move, a plain rerun
+// regenerates it: no --force, and no deleting the file by hand.
+test("a plain prepare-build rerun regenerates its own unchanged DSP when its inputs move", async (t) => {
+  const regeneratesAfter = (change, { firstFamily = "olympus" } = {}) => withFixture((fixture) => {
+    const first = runPrepare(fixture, { templateFamily: firstFamily });
     assert.equal(first.status, 0, first.stderr);
-    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
+    change(fixture);
+
+    const rerun = runPrepare(fixture);
+    assert.equal(rerun.status, 0, rerun.stderr);
+    assert.equal(rerun.json.designSourcePackageMode, "regenerated");
+    assertFreshPackageBoundEverywhere(fixture, rerun, manifestAt(fixture));
+  });
+
+  await t.test("source HTML bytes without a manifest update", () => regeneratesAfter((fixture) => {
     writeFileSync(join(fixture.source, "landing.html"), "<main><h1>Unannounced source edit</h1></main>\n");
-
-    const rerun = runPrepare(fixture);
-    assert.notEqual(rerun.status, 0);
-    assert.match(rerun.stderr, /current_source_material_stale/);
-    assertArtifactsUnchanged(snapshot);
   }));
 
-  await t.test("referenced asset bytes", () => withFixture((fixture) => {
-    const first = runPrepare(fixture);
-    assert.equal(first.status, 0, first.stderr);
-    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
+  await t.test("referenced asset bytes", () => regeneratesAfter((fixture) => {
     writeFileSync(join(fixture.source, "assets/product.png"), "revised-fixture-product-image");
-
-    const rerun = runPrepare(fixture);
-    assert.notEqual(rerun.status, 0);
-    assert.match(rerun.stderr, /current_source_material_stale/);
-    assertArtifactsUnchanged(snapshot);
   }));
 
-  await t.test("source bytes and updated manifest hashes", () => withFixture((fixture) => {
-    const first = runPrepare(fixture);
-    assert.equal(first.status, 0, first.stderr);
-    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
-    const landingPath = join(fixture.source, "landing.html");
+  await t.test("source bytes and updated manifest hashes", () => regeneratesAfter((fixture) => {
     const revised = "<main><h1>Revised Landing</h1><img src=\"assets/product.png\"></main>\n";
-    writeFileSync(landingPath, revised);
-    const manifestPath = join(fixture.source, ".campaigns-os/source-html-manifest.json");
-    const manifest = readJson(manifestPath);
-    manifest.files.find((file) => file.path === "landing.html").sha256 = sha256(revised);
-    manifest.pages.find((page) => page.page_id === "landing").source_hash = sha256(revised);
-    writeJson(manifestPath, manifest);
-
-    const rerun = runPrepare(fixture);
-    assert.notEqual(rerun.status, 0);
-    assert.match(rerun.stderr, /current_(?:source|html_funnel)_material_stale/);
-    assertArtifactsUnchanged(snapshot);
+    writeFileSync(join(fixture.source, "landing.html"), revised);
+    editManifest(fixture, (manifest) => {
+      manifest.files.find((file) => file.path === "landing.html").sha256 = sha256(revised);
+      manifest.pages.find((page) => page.page_id === "landing").source_hash = sha256(revised);
+    });
   }));
 
-  await t.test("manifest artifact bytes", () => withFixture((fixture) => {
-    const first = runPrepare(fixture);
-    assert.equal(first.status, 0, first.stderr);
-    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
-    const manifestPath = join(fixture.source, ".campaigns-os/source-html-manifest.json");
-    const manifest = readJson(manifestPath);
-    manifest.generated_at = "2026-08-22T11:00:00.000Z";
-    writeJson(manifestPath, manifest);
-
-    const rerun = runPrepare(fixture);
-    assert.notEqual(rerun.status, 0);
-    assert.match(rerun.stderr, /current_html_funnel_material_stale/);
-    assertArtifactsUnchanged(snapshot);
+  await t.test("manifest provenance", () => regeneratesAfter((fixture) => {
+    editManifest(fixture, (manifest) => {
+      manifest.generator = "fixture-exporter@2.0.0";
+      manifest.producer_provenance.generator_version = "2.0.0";
+      manifest.producer_provenance.material_fingerprint = "8".repeat(64);
+    });
   }));
 
-  await t.test("manifest provenance", () => withFixture((fixture) => {
-    const first = runPrepare(fixture);
-    assert.equal(first.status, 0, first.stderr);
-    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
-    const manifestPath = join(fixture.source, ".campaigns-os/source-html-manifest.json");
-    const manifest = readJson(manifestPath);
-    manifest.generator = "fixture-exporter@2.0.0";
-    manifest.producer_provenance.generator_version = "2.0.0";
-    manifest.producer_provenance.material_fingerprint = "8".repeat(64);
-    writeJson(manifestPath, manifest);
-
-    const rerun = runPrepare(fixture);
-    assert.notEqual(rerun.status, 0);
-    assert.match(rerun.stderr, /current_(?:source|html_funnel)_material_stale/);
-    assertArtifactsUnchanged(snapshot);
+  await t.test("a relabelled CampaignSpec page", () => regeneratesAfter((fixture) => {
+    const spec = readJson(fixture.specPath);
+    spec.funnels[0].pages[0].label = "Relabelled landing";
+    writeJson(fixture.specPath, spec);
   }));
 
-  await t.test("template family", () => withFixture((fixture) => {
+  await t.test("a template family chosen after a run that recorded none", () => regeneratesAfter(() => {}, { firstFamily: "undecided" }));
+
+  // The blocked run names its own next step, and that step works as printed.
+  await t.test("screenshot proof added as the blocked run asks", () => withFixture((fixture) => {
+    const proofBlockers = (result) => result.json.report.blockers.filter((blocker) => /source_screenshot proof\./.test(blocker.message));
     const first = runPrepare(fixture);
     assert.equal(first.status, 0, first.stderr);
-    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
+    assert.ok(proofBlockers(first).length > 0, JSON.stringify(first.json.report.blockers));
+    for (const { message } of proofBlockers(first)) {
+      assert.match(message, /then rerun prepare-build\/start, which regenerates the Design Source Package/);
+      assert.doesNotMatch(message, /remove|delete|--force/);
+    }
 
-    const rerun = runPrepare(fixture, { templateFamily: "shop-three-step" });
-    assert.notEqual(rerun.status, 0);
-    assert.match(rerun.stderr, /current_template_material_stale/);
-    assertArtifactsUnchanged(snapshot);
+    editManifest(fixture, (manifest) => {
+      for (const page of manifest.pages) {
+        page.screenshots = ["desktop", "mobile"].map((viewport) => ({ id: `${page.page_id}-${viewport}`, viewport, path: `shots/${page.page_id}-${viewport}.png` }));
+      }
+    });
+    const rerun = runPrepare(fixture);
+    assert.equal(rerun.status, 0, rerun.stderr);
+    assert.equal(rerun.json.designSourcePackageMode, "regenerated");
+    assert.deepEqual(proofBlockers(rerun), []);
   }));
 });
 
+// A manifest that is there but cannot be used is a broken input, not a moved
+// one. Regenerating over it would trade the pages it declares for filename
+// matches, before the theme step stops the run on the same file.
+test("a plain rerun over a source manifest it cannot use changes nothing until the manifest is fixed", async (t) => {
+  const waitsForTheManifest = (breakManifest) => withFixture((fixture) => {
+    const first = runPrepare(fixture);
+    assert.equal(first.status, 0, first.stderr);
+    const good = readFileSync(manifestAt(fixture), "utf8");
+    breakManifest(fixture, good);
+    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
+
+    const broken = runPrepare(fixture);
+    assert.notEqual(broken.status, 0);
+    assert.match(broken.stderr, /could not use the source-html manifest at \S+source-html-manifest\.json/);
+    assert.match(broken.stderr, /Fix the manifest, then rerun\.\s*$/);
+    assertArtifactsUnchanged(snapshot);
+
+    writeFileSync(manifestAt(fixture), good);
+    editManifest(fixture, (manifest) => { manifest.wrapper_policy = "preserve_document_wrappers"; });
+    const fixed = runPrepare(fixture);
+    assert.equal(fixed.status, 0, fixed.stderr);
+    assert.equal(fixed.json.designSourcePackageMode, "regenerated");
+    assertFreshPackageBoundEverywhere(fixture, fixed, manifestAt(fixture));
+  });
+
+  await t.test("broken JSON", () => waitsForTheManifest((fixture, good) => {
+    writeFileSync(manifestAt(fixture), good.replace("{", "{,"));
+  }));
+
+  await t.test("JSON that is not a source-html manifest", () => waitsForTheManifest((fixture) => {
+    editManifest(fixture, (manifest) => { manifest.pages = "landing"; });
+  }));
+});
+
+// The same refusal guards two choices a person made that no other check does:
+// which campaign the target holds and the template family it records.
+test("replacing the campaign or template family a DSP records still takes --force", async (t) => {
+  const takesForce = (code, change, rerunOptions = {}) => withFixture((fixture) => {
+    const first = runPrepare(fixture);
+    assert.equal(first.status, 0, first.stderr);
+    change(fixture);
+    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
+
+    const plain = runPrepare(fixture, rerunOptions);
+    assert.notEqual(plain.status, 0);
+    assert.ok(plain.stderr.includes(`[design_source_package.${code}]`), plain.stderr);
+    assert.match(plain.stderr, /a plain rerun does not replace the campaign, template family or built-first pages it records\. Rerun with --force/);
+    assertArtifactsUnchanged(snapshot);
+
+    const forced = runPrepare(fixture, { ...rerunOptions, extraArgs: ["--force"] });
+    assert.equal(forced.status, 0, forced.stderr);
+    assert.equal(forced.json.designSourcePackageMode, "regenerated");
+  });
+
+  await t.test("another Map ID on the same route", () => takesForce("current_campaign_identity", (fixture) => {
+    const spec = readJson(fixture.specPath);
+    spec.spec_identity.map_id = "map-dsp-other";
+    writeJson(fixture.specPath, spec);
+  }));
+
+  // The package names no local spec, so the campaign the report records decides.
+  const relabelAs = (identity) => (fixture) => {
+    const spec = readJson(fixture.specPath);
+    delete spec.map_id;
+    spec.spec_identity = { ...identity, public_route_slug: spec.spec_identity.public_route_slug };
+    spec.funnels[0].pages[0].label = `Landing of ${Object.values(identity)[0]}`;
+    writeJson(fixture.specPath, spec);
+  };
+  await t.test("a local spec over a saved Map, with other pages", () => takesForce("current_page_mapping_stale", relabelAs({ local_spec_id: "campaign-b" })));
+
+  await t.test("another local spec, with other pages", () => withFixture((fixture) => {
+    relabelAs({ local_spec_id: "campaign-a" })(fixture);
+    const first = runPrepare(fixture);
+    assert.equal(first.status, 0, first.stderr);
+
+    relabelAs({ local_spec_id: "campaign-b" })(fixture);
+    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
+    const plain = runPrepare(fixture);
+    assert.notEqual(plain.status, 0);
+    assert.match(plain.stderr, /The Assembly Report here records another campaign than this CampaignSpec\. .*Rerun with --force/);
+    assertArtifactsUnchanged(snapshot);
+    assert.equal(runPrepare(fixture, { extraArgs: ["--force"] }).json?.designSourcePackageMode, "regenerated");
+
+    // The same local campaign with other pages is still a plain rerun.
+    const spec = readJson(fixture.specPath);
+    spec.funnels[0].pages[0].label = "Relabelled landing of campaign-b";
+    writeJson(fixture.specPath, spec);
+    assert.equal(runPrepare(fixture).json?.designSourcePackageMode, "regenerated");
+  }));
+
+  await t.test("another template family", () => takesForce("current_template_material_stale", () => {}, { templateFamily: "shop-three-step" }));
+
+  await t.test("no template family", () => takesForce("current_template_material_stale", () => {}, { templateFamily: "undecided" }));
+});
+
 // #485: a package prepare-build itself synthesized, unchanged since, is the
-// producer's own stale output once its inputs move. --force regenerates it;
-// an operator-supplied or hand-edited package is still refused, and every
-// refusal names the file and the recovery.
+// producer's own stale output once its inputs move, so prepare-build
+// regenerates it; an operator-supplied or hand-edited package is still
+// refused, and every refusal names the file and the recovery.
 function editManifest(fixture, edit) {
   const manifestPath = join(fixture.source, ".campaigns-os/source-html-manifest.json");
   const manifest = readJson(manifestPath);
@@ -1299,7 +1367,7 @@ function assertFreshPackageBoundEverywhere(fixture, result, manifestPath) {
   return rawBytes;
 }
 
-test("prepare-build --force regenerates its own stale synthesized DSP after the source manifest changes", async (t) => {
+test("prepare-build regenerates its own stale synthesized DSP after the source manifest changes", async (t) => {
   await t.test("a manifest edit after a first run", () => withFixture((fixture) => {
     const first = runPrepare(fixture);
     assert.equal(first.status, 0, first.stderr);
@@ -1313,24 +1381,15 @@ test("prepare-build --force regenerates its own stale synthesized DSP after the 
       manifest.generated_at = "2026-08-22T11:00:00.000Z";
     });
 
-    // Without --force the stale package is refused, untouched, and the error
-    // names the file and the flag that recovers it.
-    const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
+    // The plain rerun replaces the stale package and says which file it replaced.
     const plain = runPrepare(fixture);
-    assert.notEqual(plain.status, 0);
-    assert.match(plain.stderr, /current_html_funnel_material_stale/);
-    assert.ok(plain.stderr.includes(dspPath), plain.stderr);
-    assert.match(plain.stderr, /synthesized by an earlier prepare-build .*rerun with --force/);
-    assertArtifactsUnchanged(snapshot);
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.equal(plain.json.designSourcePackageMode, "regenerated");
+    assert.ok(plain.stderr.includes(`regenerated the stale Design Source Package at ${dspPath}`), plain.stderr);
+    const freshBytes = assertFreshPackageBoundEverywhere(fixture, plain, manifestPath);
+    assert.equal(freshBytes.equals(firstBytes), false, "the rerun must emit a fresh package");
 
-    const forced = runPrepare(fixture, { extraArgs: ["--force"] });
-    assert.equal(forced.status, 0, forced.stderr);
-    assert.equal(forced.json.designSourcePackageMode, "regenerated");
-    assert.match(forced.stderr, /regenerated the stale Design Source Package/);
-    const freshBytes = assertFreshPackageBoundEverywhere(fixture, forced, manifestPath);
-    assert.equal(freshBytes.equals(firstBytes), false, "--force must emit a fresh package");
-
-    // The regenerated package is again the producer's own: a plain rerun reuses it.
+    // The regenerated package is again the producer's own: the next rerun reuses it.
     const rerun = runPrepare(fixture);
     assert.equal(rerun.status, 0, rerun.stderr);
     assert.equal(rerun.json.designSourcePackageMode, "reused");
@@ -1350,13 +1409,9 @@ test("prepare-build --force regenerates its own stale synthesized DSP after the 
       delete manifest.pages.find((page) => page.page_id === "checkout").skip_reason;
     });
     const plain = runPrepare(fixture);
-    assert.notEqual(plain.status, 0);
-    assert.match(plain.stderr, /rerun with --force/);
-
-    const forced = runPrepare(fixture, { extraArgs: ["--force"] });
-    assert.equal(forced.status, 0, forced.stderr);
-    assert.equal(forced.json.designSourcePackageMode, "regenerated");
-    assertFreshPackageBoundEverywhere(fixture, forced, manifestPath);
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.equal(plain.json.designSourcePackageMode, "regenerated");
+    assertFreshPackageBoundEverywhere(fixture, plain, manifestPath);
   }));
 });
 
@@ -2318,16 +2373,18 @@ function cloneForRevision(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-test("prepare-build --force still refuses a stale DSP it cannot show it synthesized", async (t) => {
+test("prepare-build, with or without --force, refuses a stale DSP it cannot show it synthesized", async (t) => {
   const assertRefusedWithDeleteRecovery = (fixture) => {
     const dspPath = join(fixture.target, DSP_REL_PATH);
     const snapshot = snapshotArtifacts(targetArtifactPaths(fixture.target));
-    const forced = runPrepare(fixture, { extraArgs: ["--force"] });
-    assert.notEqual(forced.status, 0);
-    assert.match(forced.stderr, /invalid, stale, or contradictory/);
-    assert.ok(forced.stderr.includes(`delete ${dspPath} and rerun prepare-build`), forced.stderr);
-    assert.doesNotMatch(forced.stderr, /regenerated/);
-    assertArtifactsUnchanged(snapshot);
+    for (const extraArgs of [[], ["--force"]]) {
+      const refused = runPrepare(fixture, { extraArgs });
+      assert.notEqual(refused.status, 0);
+      assert.match(refused.stderr, /invalid, stale, or contradictory/);
+      assert.ok(refused.stderr.includes(`will not overwrite them, with or without --force. To replace the package, delete ${dspPath} and rerun this command`), refused.stderr);
+      assert.doesNotMatch(refused.stderr, /regenerated/);
+      assertArtifactsUnchanged(snapshot);
+    }
   };
 
   await t.test("a hand-edited package", () => withFixture((fixture) => {
@@ -2339,6 +2396,12 @@ test("prepare-build --force still refuses a stale DSP it cannot show it synthesi
     writeFileSync(dspPath, `${JSON.stringify(packageValue, null, 2)}\n`);
     editManifest(fixture, (manifest) => { manifest.generated_at = "2026-08-22T11:00:00.000Z"; });
     assertRefusedWithDeleteRecovery(fixture);
+
+    // The one step the refusal names is enough: no --force.
+    rmSync(dspPath);
+    const replaced = runPrepare(fixture);
+    assert.equal(replaced.status, 0, replaced.stderr);
+    assert.equal(replaced.json.designSourcePackageMode, "emitted");
   }));
 
   await t.test("an operator-supplied package with no report of its own", () => withFixture((fixture) => {

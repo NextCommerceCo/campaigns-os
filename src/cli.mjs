@@ -331,7 +331,7 @@ Usage:
                      [--brief <yaml|json>] [--proxy-base <url>] [--cached-spec] [--theme-policy <inspect_only|auto|off>]
                      [--wrapper-policy <strip_document_wrappers|preserve_document_wrappers|not_required|unknown>] [--design-manifest <path>]
                      [--allow-uncertified-template "<reason>"] [--order-path-depth <off|common|full>]
-                     [--deploy-target <target>] [--preview-url <url>] [--production-url <url>] [--no-run-session] [--force]   # --force overwrites an assembly report that carries stage evidence (destructive; prints the cleared stage keys) and regenerates a stale Design Source Package an earlier intake synthesized and nobody changed; with --out naming another route's packet it replaces that funnel (renaming its route)
+                     [--deploy-target <target>] [--preview-url <url>] [--production-url <url>] [--no-run-session] [--force]   # --force overwrites an assembly report that carries stage evidence (destructive; prints the cleared stage keys) and lets a rerun replace the campaign, template family or built-first pages an unedited Design Source Package records (a changed design source or pages needs no --force); with --out naming another route's packet it replaces that funnel (renaming its route)
   campaigns-os prepare-build (--spec <json> | --map-id <id>) (--source <html-dir> [--route <slug>] | --adopt <src/route>) --target <page-kit-dir> --template-family <family>
                              [--brief <yaml|json>] [--proxy-base <url>] [--cached-spec] [--theme-policy <inspect_only|auto|off>]
                              [--wrapper-policy <strip_document_wrappers|preserve_document_wrappers|not_required|unknown>] [--design-manifest <path>]
@@ -1759,8 +1759,7 @@ const designSourcePackageRemedy = (packagePath = DESIGN_SOURCE_PACKAGE_REL_PATH,
   `Supply the missing source proof through pages[].screenshots[] in ${SOURCE_HTML_MANIFEST_REL_PATH}`,
   "under the source root, or in a manifest anywhere else named by --design-manifest <path>",
   "(one available desktop record and one available mobile record per renderable page);",
-  `then, if no downstream stage has consumed it, remove the Design Source Package this blocked run emitted at ${packagePath}`,
-  "and rerun prepare-build/start.",
+  `then rerun prepare-build/start, which regenerates the Design Source Package this blocked run emitted at ${packagePath}.`,
   'See "Clearing DESIGN_SOURCE_PACKAGE_NOT_READY" in docs/design-source-package.md.',
 ].join(" ");
 // Only the two reason shapes that screenshot proof resolves get the remedy:
@@ -2205,6 +2204,7 @@ function prepareBuildUnderLock({
     commerceCatalog,
     sourceRoot,
     mapId,
+    localSpecId,
     publicRouteSlug,
   });
   const designSourceBlockers = designSourcePackageBlockers(designSourcePackage, targetRepo, args.adopt ? `src/${publicRouteSlug}` : null);
@@ -4634,7 +4634,7 @@ export function pageKitSyncTextLines(result) {
   const notCarried = (result.not_in_spec || []).filter((field) => !specEmptyNotApplied.includes(field));
   if (notCarried.length) lines.push(`Not in spec (left as they are): ${notCarried.join(", ")}`);
   if (specEmptyNotApplied.length) {
-    lines.push(`Spec "" not applied (the target holds a real, non-demo value; sync blanks only a starter demo value, so remove it by hand if the merchant has none): ${specEmptyNotApplied.join(", ")}`);
+    lines.push(`Spec "" or null not applied (the target holds a real, non-demo value; sync blanks only a starter demo value, so remove it by hand if the merchant has none): ${specEmptyNotApplied.join(", ")}`);
   }
   if (result.warnings?.length) {
     lines.push("Warnings:");

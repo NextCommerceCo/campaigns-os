@@ -171,22 +171,23 @@ Before scaffold, a missing target entry is `not_applicable`; once setup or
 assembly is terminal, or the target output already exists, missing or malformed
 target evidence is a non-waivable blocker. Target-only values remain warnings.
 Mismatches, missing required target values, and known demo residue block.
-An absent or null spec field means "not provided". An explicit empty (or
+An absent spec field means "not provided". `null` or an explicit empty (or
 whitespace-only) string in one of the eight optional fields (`store_name`,
 `store_terms`, `store_privacy`, `store_contact`, `store_returns`,
-`store_shipping`, `store_phone`, `store_phone_tel`) means the merchant has no
-such value: `page-kit sync` blanks a recognised starter demo value with it
+`store_shipping`, `store_phone`, `store_phone_tel`) is the spec's answer that
+there is none: `page-kit sync` blanks a recognised starter demo value with it
 (the placeholder storefront URLs and phone number; the starter's demo store
 name is not recognised and stays a `target_only` warning), and a blank or
 absent target field then reads as `intentionally_empty` (clean, and named in
 the gate reason and the doctor line). `campaign.store_url` stays required: a
-`""` there still raises doctor's `spec.store_profile` error, and the gate
-reason says so. A real, non-demo target value against a spec `""` is left as
-it is and stays a `target_only` warning, because Maps saved `""` for every
-cleared store field before it meant empty; the warning and the sync output
-(`spec_empty_not_applied[]`) say the `""` was not applied, so remove that value
-by hand if the merchant has none. An empty string outside these fields
-carries no such meaning.
+`""` or `null` there still raises doctor's `spec.store_profile` error, and the
+gate reason says so. A real, non-demo target value against a spec `""` or
+`null` is left as it is and stays a `target_only` warning, because Maps saved
+`""` for every cleared store field before it meant empty, and carry `null` for
+one nobody filled in; the warning and the sync output
+(`spec_empty_not_applied[]`) say the `""` or `null` was not applied, so remove
+that value by hand if the merchant has none. An empty value outside these
+fields carries no such meaning.
 Demo residue (a `demo.29next.com` URL or the demo phone number still in the
 target) is never waivable: the gate names the residue fields, offers no waive
 command for them, and `checkpoint waive` refuses with those fields until the
@@ -217,13 +218,13 @@ re-saving the Map). The repo pin is the authority for what ships and the Map
 field is a build hint, so that state is a doctor warning, not a blocker (see
 the SDK version checkpoint below). Both go into `_data/campaigns.json[public_route_slug]`,
 prints a field-by-field before/after diff, and touches nothing else: a
-governed field the spec does not carry (absent or null) is left as it is
-(doctor's `target_only` warning still applies), a field the spec sets to `""`
-(or whitespace only) blanks a recognised starter demo value (the placeholder
+governed field the spec does not carry (the key is absent) is left as it is
+(doctor's `target_only` warning still applies), a field the spec sets to `null`
+or `""` (or whitespace only) blanks a recognised starter demo value (the placeholder
 storefront URLs and phone number; the starter's demo store name is not
 recognised and stays a `target_only` warning) and otherwise leaves the target
 value as it is (listed in `not_in_spec[]` as before and also in
-`spec_empty_not_applied[]`, printed as `Spec "" not applied`), non-governed
+`spec_empty_not_applied[]`, printed as `Spec "" or null not applied`), non-governed
 keys keep their values and order, other routes and other files are not
 written. The file is edited in
 place and re-serialized with its own top-level indentation, line ending and
@@ -1278,25 +1279,36 @@ reference, `contracts/family-script-reference.v0.json`, with one blob per
 distinct script under `contracts/family-script-reference/`. It holds the
 bytes, SHA-256, upstream source path and built path of every
 `src/<family>/assets/js/**/*.js` of each certified public family. These are
-taken from `NextCommerceCo/campaign-cart-starter-templates` at the commit the
+taken from `NextCommerceCo/campaign-cart-starter-templates` up to the commit the
 commerce-surface catalog was synced from, with the SDK version each family pins
-there. It ships in the npm package; the rendered fixtures under
-`fixtures/certified-families/` do not. `config.js` is generated configuration,
-rendered from campaign values. It is never bundled or compared, and is listed
-apart as `generated_configuration[]`. Families in
+there. A campaign keeps the scripts of the starter commit it was scaffolded
+from, and records no commit, so the reference keeps every version of those files
+starter main has had: `versions[]` on each script, oldest first, each with the
+commit that introduced it (`starter_sha`), and the same for scripts a family has
+since dropped (`retired_scripts[]`). It ships in the npm package; the rendered
+fixtures under `fixtures/certified-families/` do not. `config.js` is generated
+configuration, rendered from campaign values. It is never bundled or compared,
+and is listed apart as `generated_configuration[]`. Families in
 `contracts/private-template-sources.json` are never bundled, and their
 comparison reads as unavailable; comparing against a local private checkout is
 not supported yet. A family the bundled reference does not cover reads as
 unavailable too.
 
-**What it claims.** Bytes decide first: a built script identical to any family
-file is `identical`, whatever its name (`match: "content"` when the name
-differs, with every family file of those bytes in `candidates[]` when there is
-more than one). Any other copy is nominated as a candidate for the family file
-at the same built path (`js/upsells.js`), else for the one family file with its
-name, and diffed against it. A name that several family files share is
-reported as `ambiguous` and is not diffed. A nomination is not ancestry. Nothing a build records says which family file a
-campaign copy came from, so every comparison carries `ancestry: "candidate"`,
+**What it claims.** Bytes decide first: a built script identical to any version
+of a family file is `identical`, whatever its name (`match: "content"` when the
+name differs, with every family file of those bytes in `candidates[]` when there
+is more than one). Any other copy is nominated as a candidate for the family
+file at the same built path (`js/upsells.js`), else for the one family file with
+its name, and diffed against the version of it with the fewest changed lines.
+A script the family has since dropped is matched by its bytes only: no family
+update can overwrite a changed copy, so that copy counts in `not_compared`.
+When the version matched or diffed is not the reference commit's, the entry
+carries its commit (`starter_sha`) and `newer_version`: `true`, or `false` when
+the family no longer has the file. That is information only: an unedited copy of
+an earlier version is `identical`, not a warning. A name that several family
+files share is reported as `ambiguous` and is not diffed. A nomination is not
+ancestry. Nothing a build records says which family file a campaign copy came
+from, so every comparison carries `ancestry: "candidate"`,
 and an edited copy under a new name is not recognized. Equal SHA-256 is
 `identical`. Unequal bytes are `diverged`, with a line diff against the
 reference bytes: line counts, the delta, and hunks (runs of changed lines,
@@ -1309,15 +1321,17 @@ reports line counts only, and the warning says which budget it was.
 
 Each diverged copy is one warning, `built_output.family_script_divergence.diverged`.
 It names the file, the family file, how it was nominated, the reference
-(repository, commit and SDK),
-the upstream source path, the line counts and the hunks. One ready line
-summarizes the run. When the comparison is unavailable, the ready line gives
-the reason. The full record is `derived.family_script_divergence`: `family`,
+(repository and commit, with the SDK at the reference commit), the upstream
+source path, the line counts and the hunks. One ready line summarizes the run
+and names each unedited copy of an earlier version with its commit. When the
+comparison is unavailable, the ready line gives the reason. The full record is
+`derived.family_script_divergence`: `family`,
 `family_source` (`packet` | `flag`), `reference`, `status` (`compared` |
 `unavailable`), `reason`, `scripts[]`, `generated_configuration[]`,
 `not_compared` (scripts that match no family file) and `unreadable[]`. Doctor
-regenerates nothing. `scripts/refresh-family-script-reference.mjs` rewrites the
-reference from the catalog pin, and `npm run check:family-script-reference`
+regenerates nothing. `scripts/refresh-family-script-reference.mjs` appends the
+versions starter main has had between the recorded commit and the catalog pin,
+reading the starter's Git history, and `npm run check:family-script-reference`
 fails when the committed reference is stale.
 
 ### Built-output script API and storage observations (`built_output.script_observations`)
@@ -1673,8 +1687,9 @@ rule and the stage map.
 `.campaign-runtime/input/design-source-package.json`. When that path is absent,
 the command synthesizes and writes the package; when it exists, the command
 validates it against the current campaign/page/source/template inputs and reuses
-its exact bytes. It refuses stale or contradictory packages instead of silently
-regenerating them. Its schema version is
+its exact bytes. It regenerates a stale package it synthesized itself, with a
+notice, when only the design source or pages moved, and refuses any other stale
+or contradictory package. Its schema version is
 `campaign-design-source-package/v0` (schema file:
 `schemas/campaign-design-source-package.v0.schema.json`). The Build Packet,
 Build Context, and Assembly Report reference that artifact by path, full artifact
@@ -1930,7 +1945,7 @@ Required adapter decisions:
 | --- | --- | --- |
 | `raw_html_conversion_status` | Whether prepared HTML has been converted into page-kit-ready source. | `pending`, `in_progress`, `completed`, `not_required`, `blocked` |
 | `source_asset_strategy` | How images/fonts/CSS/JS are moved and referenced. | `pagekit_campaign_asset_root`, `external_cdn`, `raw_passthrough`, `not_applicable`, `unknown` |
-| `commerce_shell_adoption` | Whether checkout/upsell/downsell/receipt use a template-clone-first SDK surface. | `not_required`, `template_clone_first_required`, `template_clone_first_verified`, `sdk_surfaces_preserved`, `custom_html_experimental` |
+| `commerce_shell_adoption` | Whether checkout/upsell/downsell/receipt use a template-clone-first SDK surface. Record `sdk_surfaces_preserved` when they keep the campaign's own markup with the SDK surfaces in it: on a checkout mapped to a source file, browser QA then reports a missing family wrapper or column as information only. | `not_required`, `template_clone_first_required`, `template_clone_first_verified`, `sdk_surfaces_preserved`, `custom_html_experimental` |
 | `route_rewrite_policy` | How page links, CTAs, and SDK routing values were rewritten from CampaignSpec routes. | `campaignspec_routes_via_campaign_link`, `pagekit_public_routes`, `raw_passthrough`, `not_applicable`, `unknown` |
 | `template_files_copied` | Whether the selected template family was copied/verified as one atomic page-kit slice. | Derived from files on disk |
 | `config_script_strategy` | How campaign config scripts are loaded. | `campaign_asset`, `frontmatter_script`, `inline`, `not_required`, `unknown` |
@@ -2080,9 +2095,10 @@ contributions, coverage, gaps/TODOs, Surface Identity, references, and readback.
 When source-html data is the available input and the default package path is
 missing, current v0 `prepare-build` synthesizes the package. If a package already
 exists, it is validated against the current material inputs and reused byte for
-byte or refused; it is never silently regenerated. The one exception is a stale
-package an earlier `prepare-build` synthesized and nobody has changed since:
-`--force` regenerates it from the current inputs
+byte or refused. The one exception is a stale package an earlier `prepare-build`
+synthesized and nobody has changed since: a rerun regenerates it from the
+current inputs and says so, needing `--force` only to replace the campaign,
+template family or built-first pages it records
 ([Design Source Package: stale packages](design-source-package.md#prepare-build-emit-validate-or-refuse)). Downstream Build and Polish
 consume the package concept rather than branching back to
 `packet.source_html` as a second source model. The emitted package lives at
@@ -2249,7 +2265,7 @@ Each `manifest.pages[]` entry MAY carry a `source_hash` field — the sha256 hex
 Behavior:
 
 - Optional on the producer side. Producers that don't emit `source_hash` (pre-Slice-6 manifests, template-stock, hand-authored) keep working; doctor's drift check is silent without a hash to compare.
-- Warning severity only. A drift never blocks a build. The hash doctor compares is the one intake recorded in the packet, so editing the manifest alone does not clear the warning: re-running `start` or `prepare-build` with `--force` records the current file, and also clears recorded stage evidence. A revision made after build belongs in the page-kit source under `src/<route>/`; the source HTML stays the design provenance.
+- Warning severity only. A drift never blocks a build. The hash doctor compares is the one intake recorded in the packet, so editing the manifest alone does not clear the warning: update the page's `source_hash` there and re-run `start` or `prepare-build`, adding `--force` only once a stage has recorded evidence, which `--force` clears. A revision made after build belongs in the page-kit source under `src/<route>/`; the source HTML stays the design provenance.
 - The warning names the file path and includes both hashes (truncated to 12 chars) so the operator can confirm which file diverged without re-running the producer.
 
 ### Reference AI-generated producer

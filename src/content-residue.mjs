@@ -31,6 +31,17 @@ export function starterUsedAsIs(packet) {
   return Array.isArray(pages) && pages.length > 0 && pages.every(isTemplateStockPage);
 }
 
+// The pages whose markup was copied from the campaign's own design (F-252):
+// the build recorded commerce_shell_adoption=sdk_surfaces_preserved and the
+// packet maps the page to a source file. Neither is enough alone. A starter's
+// own pages can be mapped by path too, and the recorded decision covers every
+// commerce page of the campaign, template stock included.
+export function designCopiedPageIds(packet, report) {
+  if (report?.adapter_decisions?.commerce_shell_adoption !== "sdk_surfaces_preserved") return [];
+  const pages = Array.isArray(packet?.source_html?.pages) ? packet.source_html.pages : [];
+  return pages.filter((page) => page?.path && !isTemplateStockPage(page)).map((page) => String(page.page_id));
+}
+
 // Palette comparisons also require the absence of campaign design or tokens.
 export function starterPaletteIsExpected(packet, contextTheme) {
   return starterUsedAsIs(packet)

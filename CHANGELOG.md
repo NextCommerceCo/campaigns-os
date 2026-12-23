@@ -2,6 +2,16 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.10] - 2026-12-22
+
+### Fixed
+
+- `browser-commerce-structure` judges a checkout copied from the campaign's own design by whether it works: the checkout form, its bound fields, a visible total and the SDK selectors. A starter family wrapper or column it never had is listed as information only, where it used to read `warn` or `fail`, and a failed row now names what is broken. QA reads a checkout as design-copied when the build recorded `commerce_shell_adoption=sdk_surfaces_preserved` and the packet maps the page to a source file; every other checkout is judged as before (F-252).
+- Doctor's family script check no longer reports an unedited script as a campaign edit when the campaign was scaffolded from an earlier starter commit. The bundled family script reference now keeps every version starter main has had of each certified family's scripts, each with the commit that introduced it. A copy of any of them is unedited, and the ready line names the starter commit it matches; any other copy of a script the family still has is diffed against the closest version. The reference stays `family-script-reference/v0` with two added lists, `versions[]` and `retired_scripts[]` (F-253).
+- `start`, `prepare-build` and `build` no longer need `--force`, or a hand delete, after a design fix. A plain rerun regenerates a Design Source Package that an earlier run synthesized and nobody has changed since, when only the design source or the CampaignSpec pages moved, or a first template family was chosen. It says so on stderr and reports mode `regenerated`. Replacing the recorded campaign, template family or built-first pages still takes `--force`, and a package that was edited or supplied by a person is never overwritten (F-254).
+- `page-kit sync` clears a starter demo value when the CampaignSpec sets that `campaign.store_*` field to `null`, as it already did for `""`. The starter's demo links and phone number used to stay in `_data/campaigns.json` until someone deleted them by hand. A real value is kept and reported in `spec_empty_not_applied[]`, an absent field still means "not provided", and `campaign.store_url` is still required. Doctor names the blank fields as "Empty per the CampaignSpec" (F-256).
+- Bundled skills advance to `1.72.2+skills.6`: `next-campaigns-build` says when to record `commerce_shell_adoption=sdk_surfaces_preserved`, and `next-campaigns-qa` explains the information-only result. An agent that loaded an earlier revision should start a fresh session.
+
 ## [1.72.2+agent.9] - 2026-12-16
 
 ### Changed

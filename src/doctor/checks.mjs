@@ -3946,7 +3946,7 @@ function validateSourceCoverage(packet, packetPath, spec, errors, warnings, read
             addIssue(
               warnings,
               "source_html.pages.source_hash",
-              `Source page "${page.page_id}" hash mismatch — file at ${page.path} has changed since intake recorded it in the Build Packet (recorded sha256=${expectedHash.slice(0, 12)}…, on-disk sha256=${actualHash.slice(0, 12)}…). This warning does not block. Re-running start or prepare-build with --force records the current file and clears recorded stage evidence; editing the source-html manifest alone does not change the hash the packet holds.`,
+              `Source page "${page.page_id}" hash mismatch — file at ${page.path} has changed since intake recorded it in the Build Packet (recorded sha256=${expectedHash.slice(0, 12)}…, on-disk sha256=${actualHash.slice(0, 12)}…). This warning does not block. To record the current file, update its source_hash in the source-html manifest and re-run start or prepare-build (with --force once a stage has recorded evidence, which --force clears); editing the manifest alone does not change the hash the packet holds.`,
             );
           }
         }

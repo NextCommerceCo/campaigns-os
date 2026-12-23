@@ -12,8 +12,8 @@ const src = import.meta.dirname;
 const ownerPath = realpathSync(join(src, 'design-source-publication.mjs'));
 
 for (const [sourceKind, adopted, recovery] of [
-  ['figma_frames', false, path => 'prepare-build cannot show it synthesized these bytes (no Assembly Report records them as its own output, or the package changed since), so it will not overwrite it. '
-    + `Reconcile the package with the current inputs, or, if no downstream stage has consumed it, delete ${path} and rerun prepare-build to synthesize a fresh one.`],
+  ['figma_frames', false, path => 'prepare-build cannot show it synthesized these bytes (no Assembly Report records them as its own output, or the package changed since), so it treats them as a person\'s work and will not overwrite them, with or without --force. '
+    + `To replace the package, delete ${path} and rerun this command (copy out anything you want to keep first).`],
   ['figma_frames', true, () => 'Keep the original source-kind declaration; --adopt cannot convert an existing package.'],
   ['html_funnel', true, () => 'Keep the original source-kind declaration; --adopt cannot convert an existing package.'],
   ['built_first', false, () => 'This package was declared built first; rerun with --adopt src/example-route. Keep the original source-kind declaration; an intake without --adopt cannot change it.'],

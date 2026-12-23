@@ -52,36 +52,36 @@ function normalizeFieldValue(value) {
   return { valid: true, value: normalizeStoreProfileValue(value) };
 }
 
-// An explicit empty spec value for one of the nine governed fields (`""`, or
-// whitespace only, which the gate compares as `""`) says the merchant has no
-// such value: sync blanks a starter demo value with it and the gate reads a
-// blank target as `intentionally_empty`. A real (non-demo) target value is
-// left as it is and still warns `target_only`. An absent or null key still
-// means "not provided", and an empty string outside the nine carries no such
-// meaning.
+// An explicit empty spec value for one of the nine governed fields (null, `""`,
+// or whitespace only, which the gate compares as `""`) is the spec's answer:
+// sync blanks a starter demo value with it and the gate reads a blank target as
+// `intentionally_empty`. A real (non-demo) target value is left as it is and
+// still warns `target_only`. An absent key still means "not provided", and an
+// empty value outside the nine carries no such meaning.
 export function isAuthoritativeEmptyStoreProfileValue(field, value) {
   return PAGE_KIT_STORE_PROFILE_FIELDS.includes(field)
-    && typeof value === "string"
-    && normalizeStoreProfileValue(value) === "";
+    && (value === null || (typeof value === "string" && normalizeStoreProfileValue(value) === ""));
 }
 
-// The sentence naming the fields a gate reads as intentionally empty. Doctor
-// still requires campaign.store_url (its spec.store_profile check), so a ""
-// there is named but not treated as settled.
+// The sentence naming the fields a gate reads as intentionally_empty. It does
+// not call them intentional: a null may only mean nobody filled the field in, and
+// this line is where a person sees it. Doctor still requires campaign.store_url
+// (its spec.store_profile check), so a "" there is named but not treated as
+// settled.
 export function storeProfileIntentionallyEmptyNote(fields) {
   if (!fields.length) return "";
-  return ` Intentionally empty per the CampaignSpec: ${fields.join(", ")}.`
+  return ` Empty per the CampaignSpec: ${fields.join(", ")}.`
     + (fields.includes("store_url")
       ? " campaign.store_url is still required, so doctor's spec.store_profile check blocks on an empty store_url."
       : "");
 }
 
-// The sentence for fields the spec sets to "" while the target holds a real,
-// non-demo value: sync blanks only a recognised starter demo value, so the
-// spec's "" was not applied and the value stays until someone removes it.
+// The sentence for fields the spec sets to "" or null while the target holds a
+// real, non-demo value: sync blanks only a recognised starter demo value, so
+// neither was applied and the value stays until someone removes it.
 export function storeProfileEmptyNotAppliedNote(fields, where) {
   if (!fields.length) return "";
-  return ` The CampaignSpec sets ${fields.map((field) => `campaign.${field}`).join(", ")} to "" (none), but the target holds a real, non-demo value there; page-kit sync blanks only a recognised starter demo value, so it did not apply the "". Remove the value from ${where} by hand if the merchant has none.`;
+  return ` The CampaignSpec sets ${fields.map((field) => `campaign.${field}`).join(", ")} to "" or null (none), but the target holds a real, non-demo value there; page-kit sync blanks only a recognised starter demo value, so it did not apply the "" or null. Remove the value from ${where} by hand if the merchant has none.`;
 }
 
 export function isDemoResidue(field, value) {
@@ -166,8 +166,8 @@ export function storeProfileUrlShape(field, value) {
 // The edit a blocked row needs when sync cannot make it: a target-side
 // defect with no spec value behind it (a demo or malformed target value in a
 // field the spec does not carry) is corrected in the target, or the field is
-// added to the spec and synced; a non-demo target value under a spec "" is
-// removed or corrected in the target by hand; a present-but-unusable spec
+// added to the spec and synced; a non-demo target value under a spec "" or null
+// is removed or corrected in the target by hand; a present-but-unusable spec
 // value is corrected in the spec.
 function repairDescriptionForUnsyncableRows(rows, subject, authoritativeEmptyFields) {
   const where = `${subject.target_path}[${subject.public_route_slug}]`;
@@ -180,7 +180,7 @@ function repairDescriptionForUnsyncableRows(rows, subject, authoritativeEmptyFie
     parts.push(`Remove or correct ${where}.${notCarried.map((row) => row.field).join(", ")} (the CampaignSpec does not carry ${notCarried.length === 1 ? "this field" : "these fields"}, so page-kit sync has nothing to write over the target), or add campaign.${notCarried.map((row) => row.field).join(", campaign.")} to the spec and run page-kit sync.`);
   }
   if (specEmpty.length) {
-    parts.push(`Remove or correct ${where}.${specEmpty.map((row) => row.field).join(", ")} by hand: the CampaignSpec sets campaign.${specEmpty.map((row) => row.field).join(", campaign.")} to "" (none), but page-kit sync blanks only a recognised starter demo value, so it did not apply the "" over this non-demo target value.`);
+    parts.push(`Remove or correct ${where}.${specEmpty.map((row) => row.field).join(", ")} by hand: the CampaignSpec sets campaign.${specEmpty.map((row) => row.field).join(", campaign.")} to "" or null (none), but page-kit sync blanks only a recognised starter demo value, so it did not apply the "" or null over this non-demo target value.`);
   }
   if (specSide.length) {
     const shapes = specSide
@@ -229,9 +229,10 @@ function matrixRow(field, rawSpec, rawTarget) {
     return { field, kind: "demo_residue", spec: spec.value, target: target.value, severity: "blocker" };
   }
   // The spec says the field is empty and a blank (or absent) target agrees. A
-  // real target value against a spec "" stays a target_only warning below:
-  // Maps saved "" for every cleared store field before "" meant empty, so it
-  // is not trusted over a value someone entered.
+  // real target value against a spec "" or null stays a target_only warning
+  // below: Maps saved "" for every cleared store field before "" meant empty,
+  // and carry null for one nobody filled in, so neither is trusted over a value
+  // someone entered.
   if (isAuthoritativeEmptyStoreProfileValue(field, rawSpec) && !target.value) {
     return { field, kind: "intentionally_empty", spec: spec.value, target: target.value, severity: "clean" };
   }

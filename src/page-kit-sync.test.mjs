@@ -821,13 +821,14 @@ test("page-kit sync warns about demo residue the spec cannot replace and still w
   }
 });
 
-test("page-kit sync blanks starter demo values the spec sets to \"\", and doctor reads them as intentionally empty", () => {
+// F-256: null clears a starter demo value exactly as "" does.
+for (const empty of ["", null]) test(`page-kit sync blanks starter demo values the spec sets to ${JSON.stringify(empty)}, and doctor reads them as intentionally empty`, () => {
   // The negative control for an explicit empty value: the merchant has no
-  // terms page or phone yet, so the spec says "" and the demo values must go.
+  // terms page or phone yet, so the spec says so and the demo values must go.
   const { dir, packetPath, campaignsPath, slug } = fixture({
     spec: (spec) => {
-      spec.campaign.store_terms = "";
-      spec.campaign.store_phone = "";
+      spec.campaign.store_terms = empty;
+      spec.campaign.store_phone = empty;
     },
   });
   try {
@@ -857,7 +858,7 @@ test("page-kit sync blanks starter demo values the spec sets to \"\", and doctor
       ["store_terms", "store_phone"],
     );
     assert.equal(doctorAfter.errors.some((issue) => issue.code.startsWith("page_kit.store_profile")), false);
-    assert.ok(doctorAfter.ready.some((line) => line.includes("Intentionally empty per the CampaignSpec: store_terms, store_phone.")));
+    assert.ok(doctorAfter.ready.some((line) => line.includes("Empty per the CampaignSpec: store_terms, store_phone.")));
 
     assert.equal(pageKitSyncCommand({ _: ["page-kit", "sync"], packet: packetPath }).status, "unchanged");
   } finally {
@@ -865,29 +866,28 @@ test("page-kit sync blanks starter demo values the spec sets to \"\", and doctor
   }
 });
 
-test("planPageKitSync blanks only demo values in fields the spec sets to an empty or whitespace-only string, never an absent or null one", () => {
-  const spec = { campaign: { ...SPEC.campaign, store_terms: "", store_contact: "  " }, global_config: { sdk_version: "0.4.36" } };
+test("planPageKitSync blanks only demo values in fields the spec sets to null or an empty or whitespace-only string, never an absent one", () => {
+  const spec = { campaign: { ...SPEC.campaign, store_terms: "", store_contact: "  ", store_returns: null }, global_config: { sdk_version: "0.4.36" } };
   delete spec.campaign.store_privacy;
-  spec.campaign.store_returns = null;
 
   const scaffold = planPageKitSync({ spec, entry: SCAFFOLD_ENTRY });
   const change = (plan, field) => plan.changes.find((row) => row.field === field);
   assert.equal(change(scaffold, "store_terms").after, "");
   assert.equal(change(scaffold, "store_contact").after, "");
+  assert.equal(change(scaffold, "store_returns").after, "");
   assert.equal(change(scaffold, "store_privacy"), undefined);
-  assert.equal(change(scaffold, "store_returns"), undefined);
   assert.deepEqual(
     scaffold.not_synced.map((row) => [row.field, row.reason]),
-    [["store_privacy", "demo_residue_not_in_spec"], ["store_returns", "demo_residue_not_in_spec"]],
+    [["store_privacy", "demo_residue_not_in_spec"]],
   );
 
-  // A merchant value: neither the explicit empty spec value nor the absent
-  // and null keys blank it.
+  // A merchant value: neither an explicit empty spec value nor the absent
+  // key blanks it, and null is reported as not applied like "".
   const configured = planPageKitSync({ spec, entry: NON_DEMO_ENTRY });
   assert.equal(change(configured, "store_terms"), undefined);
   assert.equal(change(configured, "store_contact"), undefined);
   assert.deepEqual(configured.not_in_spec, ["store_terms", "store_privacy", "store_contact", "store_returns"]);
-  assert.deepEqual(configured.spec_empty_not_applied, ["store_terms", "store_contact"]);
+  assert.deepEqual(configured.spec_empty_not_applied, ["store_terms", "store_contact", "store_returns"]);
   const entry = { ...NON_DEMO_ENTRY };
   applyPageKitSync({ route: entry }, "route", configured);
   for (const field of ["store_terms", "store_privacy", "store_contact", "store_returns"]) {
@@ -898,11 +898,12 @@ test("planPageKitSync blanks only demo values in fields the spec sets to an empt
   // unchanged, as the gate reads it: no write is owed.
   const blankEntry = { ...NON_DEMO_ENTRY, store_terms: " " };
   delete blankEntry.store_contact;
+  delete blankEntry.store_returns;
   const settled = planPageKitSync({ spec, entry: blankEntry });
-  assert.equal(change(settled, "store_terms"), undefined);
-  assert.equal(change(settled, "store_contact"), undefined);
-  assert.ok(settled.unchanged.some((row) => row.field === "store_terms"));
-  assert.ok(settled.unchanged.some((row) => row.field === "store_contact"));
+  for (const field of ["store_terms", "store_contact", "store_returns"]) {
+    assert.equal(change(settled, field), undefined, field);
+    assert.ok(settled.unchanged.some((row) => row.field === field), field);
+  }
 });
 
 test("page-kit sync leaves a real target value the spec sets to \"\" in place, and doctor keeps the base target_only warning", () => {
@@ -935,29 +936,30 @@ test("page-kit sync leaves a real target value the spec sets to \"\" in place, a
   }
 });
 
-test("page-kit sync and doctor say a spec \"\" over a real target value was not applied, and still name the intentionally empty fields", () => {
-  const { dir, packetPath } = fixture({
+for (const empty of ["", null]) test(`page-kit sync keeps a real target value the spec sets to ${JSON.stringify(empty)}, says with doctor that it was not applied, and still names the intentionally empty fields`, () => {
+  const { dir, packetPath, campaignsPath, slug } = fixture({
     entry: { ...SCAFFOLD_ENTRY, ...SPEC_TARGET_MATCH, sdk_version: "0.4.36", store_terms: "https://shop.example.com/terms", store_privacy: "" },
     spec: (spec) => {
-      spec.campaign.store_terms = "";
-      spec.campaign.store_privacy = "";
+      spec.campaign.store_terms = empty;
+      spec.campaign.store_privacy = empty;
     },
   });
   try {
     const synced = pageKitSyncCommand({ _: ["page-kit", "sync"], packet: packetPath });
     assert.equal(synced.status, "unchanged");
+    assert.equal(readJson(campaignsPath)[slug].store_terms, "https://shop.example.com/terms");
     // The machine list keeps its base contents; the new list names why.
     assert.ok(synced.not_in_spec.includes("store_terms"));
     assert.deepEqual(synced.spec_empty_not_applied, ["store_terms"]);
     const lines = pageKitSyncTextLines(synced);
     assert.equal(lines.some((line) => line.startsWith("Not in spec") && line.includes("store_terms")), false, lines.join("\n"));
-    assert.ok(lines.includes('Spec "" not applied (the target holds a real, non-demo value; sync blanks only a starter demo value, so remove it by hand if the merchant has none): store_terms'), lines.join("\n"));
+    assert.ok(lines.includes('Spec "" or null not applied (the target holds a real, non-demo value; sync blanks only a starter demo value, so remove it by hand if the merchant has none): store_terms'), lines.join("\n"));
 
     // Doctor's target_only warning carries both notes, not just the warning.
     const result = doctorPacket(packetPath);
     const warning = result.warnings.find((issue) => issue.code === "page_kit.store_profile.target_only");
-    assert.match(warning.message, /sets campaign\.store_terms to "" \(none\), but the target holds a real, non-demo value there; page-kit sync blanks only a recognised starter demo value, so it did not apply the ""/);
-    assert.match(warning.message, /Intentionally empty per the CampaignSpec: store_privacy\./);
+    assert.match(warning.message, /sets campaign\.store_terms to "" or null \(none\), but the target holds a real, non-demo value there; page-kit sync blanks only a recognised starter demo value, so it did not apply the "" or null\./);
+    assert.match(warning.message, / Empty per the CampaignSpec: store_privacy\./);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

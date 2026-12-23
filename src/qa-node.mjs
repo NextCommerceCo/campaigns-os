@@ -1,5 +1,5 @@
 import { QC_QA_ASSERTION_STATUS, readQaFullVerdict, testOrderCurrenciesForBuild } from "./qc-results.mjs";
-import { starterUsedAsIs, starterPaletteIsExpected, STARTER_PALETTE_REASON, STARTER_PLACEHOLDER_WARNING } from "./content-residue.mjs";
+import { designCopiedPageIds, starterUsedAsIs, starterPaletteIsExpected, STARTER_PALETTE_REASON, STARTER_PLACEHOLDER_WARNING } from "./content-residue.mjs";
 import { campaignSpecIdentity, resolveCampaignIdentity, campaignIdentitiesMatch } from "./spec-source-identity.mjs";
 import { applyLocalPreviewToCheckpoint, applyLocalPreviewToPolishGate, applyPageOnlyChangeToCheckpoint, applyPageOnlyChangeToPolishGate, carriedForwardMessage, CARRIED_FORWARD, ensureUrlTrailingSlash, isPageOnlyCarry, normalizeQaBaseUrl, starterResidueIsExpected } from "./local-preview-policy.mjs";
 import { assessEvidenceDebt } from "./evidence-debt.mjs";
@@ -2699,6 +2699,7 @@ async function runResolvedQa(args, resolvedInputs, { runSessionActive = false, l
         ? SEVERITY.WARN
         : residueSeverityForThemeGate(gate.status),
       supportedPaymentMethods: supportedPaymentMethodsFromSpec(resolved.spec),
+      designCopiedPages: designCopiedPageIds(resolved.packet, resolved.runtimeReport),
       bindingExpected,
       spec: resolved.spec,
       qcResults,
