@@ -556,16 +556,17 @@ const ONWARD_ACTIONS = new Set(["addItem", "select"]);
  *     button's data-next-go, else by a link.
  * Null means nothing on the page stands in for the tag, which is then missing
  * as before. That includes a page pinned below 0.5.0, and a page that takes
- * no order but has no SDK 0.5 markup, as in the starter templates.
+ * no order but has no SDK 0.5 markup, as in the starter templates, or still
+ * fills the cart with an older button or selector.
  *
  * `url` is the page's address, `expected` the tag's route, `next` the route
- * of the plan's next page (`expected` when the plan names none), and
- * `samePath` how the caller compares a tag with its route.
+ * of the plan's next page (null when the plan names none), and `samePath` how
+ * the caller compares a tag with its route.
  */
 export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_version = null, expected, next = null, samePath }) {
   const upsell = UPSELL_ROUTE_TAGS.get(tag);
   const here = resolveUrl(url);
-  if (!here || (!upsell && tag !== "next-success-url")) return null;
+  if (!here || !String(expected ?? "").trim() || (!upsell && tag !== "next-success-url")) return null;
   const document = parse(String(content || ""));
   const { version } = resolvePageSdkVersion(document, sdk_version);
   if (sdkVersionAtLeast(version, "0.0.0") && !isSdk05(version)) return null;
@@ -577,16 +578,19 @@ export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_ve
   let markup05 = false;
   let express = false;
   let older = false;
-  walkElements(document, ({ tag: name, attrs: a, ancestors }) => {
+  let olderSelector = false;
+  walkElements(document, (entry) => {
+    const { tag: name, attrs: a, ancestors } = entry;
     const live = !ancestors.some((ancestor) => ancestor.tag === "template");
     const action = a.get("data-next-action");
     const go = a.get("data-next-go");
     if (name === "form" && a.has("data-next-checkout")) forms.push({ go, live, step: a.has("data-next-step") });
-    if (action) buttons.push({ go, live, action });
-    if (name === "a" && live && a.has("href")) links.push(a.get("href"));
+    if (action) buttons.push({ go, live, action, entry });
+    if (name === "a" && live && a.has("href")) links.push(entry);
     if (name === "base" && live && a.has("href")) base ??= resolveUrl(a.get("href"), here);
     if (a.has("data-next-express") || a.has("data-next-express-checkout")) express = true;
     if (a.has("data-next-checkout-step") || upsell?.older.includes(a.get("data-next-upsell-action"))) older = true;
+    if (SELECTOR_ATTRIBUTES.some((key) => a.has(key))) olderSelector = true;
     if (a.has("data-campaign") || Object.hasOwn(SDK_05_ONLY_ACTIONS, action ?? "") || [...a.keys()].some((key) => SDK_05_ONLY_SET.has(key))) markup05 = true;
   });
   if (older) return null;
@@ -608,16 +612,22 @@ export function sdk05NextPage({ content = "", tag, page_type = null, url, sdk_ve
 
   const tagRoute = resolveUrl(expected, here);
   if (upsell) return judge(buttons.filter(({ action }) => action === upsell.action), tagRoute, `SDK 0.5 follows the ${upsell.action} button's data-next-go`);
-  const steps = forms.filter(({ step }) => step);
-  if (forms.length && !steps.length) return judge(forms, tagRoute, "SDK 0.5 follows the checkout form's data-next-go");
-
   const type = String(page_type || "").trim().toLowerCase();
+  const steps = forms.filter(({ step }) => step);
+  // Without data-next-step the form places the order, which a step must not.
+  if (forms.length && !steps.length) return type === "checkout_step" ? null : judge(forms, tagRoute, "SDK 0.5 follows the checkout form's data-next-go");
+
   if (!BEFORE_PAYMENT_PAGE_TYPES.has(type) || !markup05 || express || steps.length !== forms.length) return null;
-  const nextRoute = next ? resolveUrl(next, here) : tagRoute;
+  const nextRoute = next ? resolveUrl(next, here) : null;
   if (steps.length) return judge(steps, nextRoute, "the page takes no order, so SDK 0.5 follows the step form's data-next-go", opensPage);
+  if (buttons.some(({ action }) => action === "add-to-cart")) return null;
   const moving = buttons.filter(({ go }) => go);
   if (moving.length) return moving.some(({ action, live }) => live && ONWARD_ACTIONS.has(action)) ? judge(moving, nextRoute, "the page takes no order, so its button's data-next-go counts", opensPage) : null;
-  const link = links.map((href) => resolveUrl(href, base || here)).find((target) => target && nextRoute && opensPage(target, nextRoute));
+  if (olderSelector) return null;
+  // The SDK stops the click on an action, so a link on, in or around one never
+  // opens. A form's action waits for its submit instead.
+  const stopped = (link) => buttons.some(({ entry }) => entry.tag !== "form" && (entry === link || entry.ancestors.includes(link) || link.ancestors.includes(entry)));
+  const link = links.filter((entry) => !stopped(entry)).map(({ attrs: a }) => resolveUrl(a.get("href"), base || here)).find((target) => target && nextRoute && opensPage(target, nextRoute));
   return link ? answer(true, link, nextRoute, "the page takes no order, so its link counts") : null;
 }
 
