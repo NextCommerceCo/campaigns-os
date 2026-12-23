@@ -847,6 +847,16 @@ browserTest("three-step: the runner submits each checkout_step, lands on its dec
   assert.match(result.orders[0].checkout_url, /\/x\/billing\/$/, "the order's checkout is the page that takes payment");
 });
 
+browserTest("split checkout: a typed Apply button in a step's discount-code block is not taken for Continue", async () => {
+  const code = `<div data-next-coupon><input data-next-coupon="input"><button type="submit" data-next-coupon="apply" onclick="event.preventDefault()">Apply</button></div>`;
+  const { result, server } = await runMultiStep("three-step-checkout", threeStepTopologies, { "browser-timeout": 3000 }, {
+    information: (html) => html.replace('<button type="submit">', `${code}$&`),
+  });
+  const assertion = result.assertions.find((entry) => entry.id === "browser-test-order:checkout");
+  assert.equal(assertion.status, "pass", assertion.actual);
+  assert.equal(server.orders.length, 1);
+});
+
 // The same steps as the SDK 0.5 guide writes them: data-next-step with the
 // next page in data-next-go, and a plain <button>. The wallet button before it
 // places an order when clicked, as a real one does.

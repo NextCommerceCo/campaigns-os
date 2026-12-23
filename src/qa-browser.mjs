@@ -1435,6 +1435,8 @@ function primaryCtaRoutelessForms(page) {
 
 // Leaves express-wallet buttons out of a selector: a press on one places an order.
 const NOT_WALLET = ":not([data-next-express-checkout], [data-next-express-checkout] *, [data-next-express], [data-next-express] *)";
+// Leaves out the SDK's discount-code block: its button applies a code.
+const NOT_COUPON = ":not([data-next-coupon], [data-next-coupon] *)";
 
 // The SDK controls on this page that go to a route the page declares rather
 // than one they carry, each with that route: on a checkout, the checkout
@@ -4613,6 +4615,8 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
           upsell_api_response_status: upsell.api_response_status,
         };
         stepFailures.push(...upsellActionStepFailures(stepIndex, step, upsell, proof));
+        // The next offer would charge that other order again.
+        if (lateUpsellEvidence?.source === "other_order") pathStopped = true;
         if (proof.ok && !upsell.api_response_seen) {
           upsell.verification.upsell_api_response_observation =
             "live order-upsell request not observed; confirmed via order read-back (upsell line present in persisted order)";
@@ -5218,7 +5222,7 @@ async function submitCheckoutStep(page) {
   await closeAddressAutocomplete(page);
   const scope = "form[data-next-checkout-step]";
   const marked = page.locator([`button[type="submit"]`, "button:not([type])", `input[type="submit"]`]
-    .map((control) => `${scope} ${control}${NOT_WALLET}`).join(", ")).first();
+    .map((control) => `${scope} ${control}${NOT_WALLET}${NOT_COUPON}`).join(", ")).first();
   const found = await marked.count().catch(() => 0) ? [{ button: marked }] : await checkoutSubmitButtons(page, SDK_05_STEP_FORM_SELECTOR);
   const labels = [...new Set(found.map(({ text }) => text))];
   if (labels.length > 1) {
@@ -6494,7 +6498,7 @@ const SDK_05_CHECKOUT_FORM_SELECTOR = "form[data-next-checkout]:is([data-next-go
 // A typed submit button, but not a wallet's, not the SDK's discount-code block's
 // and not one in another form of a page that names its checkout form: a coupon's
 // or a newsletter's button submits its own form.
-const TYPED_SUBMIT_SELECTOR = `button[type="submit"]${NOT_WALLET}:not([data-next-coupon], [data-next-coupon] *, :root:has(form[data-next-checkout]) form:not([data-next-checkout]) *)`;
+const TYPED_SUBMIT_SELECTOR = `button[type="submit"]${NOT_WALLET}${NOT_COUPON}:not(:root:has(form[data-next-checkout]) form:not([data-next-checkout]) *)`;
 
 // The button that pays. A page that marks or types it keeps that choice. The
 // SDK 0.5 guide writes a plain <button> in the checkout form, which a browser
@@ -6625,8 +6629,11 @@ function isAbout(pattern, orderRef = null) {
 async function buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody = null, allowLateWait = true, orderRef = null }) {
   if (allowLateWait) await waitForLateOrderEvidence(page, events);
   const orderCreate = lastJsonResponse(events, isOrderCreate);
-  const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, orderRef));
-  const upsellOrderResponse = lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN, orderRef));
+  // The next page can still read an older order, so only responses about the
+  // created one count. Its address names it when the create's reply was lost.
+  const createdRef = orderRef || stringArg(orderCreate?.body?.ref_id) || refIdFromUrl(page.url());
+  const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, createdRef));
+  const upsellOrderResponse = lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN, createdRef));
   const orderBody = preferredOrderBody || upsellOrderResponse?.body || orderRead?.body || orderCreate?.body || null;
   const refId = stringArg(orderBody?.ref_id) || refIdFromUrl(page.url());
   const number = stringArg(orderBody?.number) || stringArg(orderBody?.id) || null;
@@ -6697,13 +6704,13 @@ function assessOrderCreation({ orderCreate, orderRead, upsellOrderResponse, refI
 // (the strongest live signal an order exists) but no order API evidence has
 // landed in the event log yet, poll briefly for the late capture.
 async function waitForLateOrderEvidence(page, events, { timeoutMs = 4000, intervalMs = 250 } = {}) {
+  const refId = refIdFromUrl(safePageUrl(page));
   const hasOrderEvidence = () => Boolean(
     lastJsonResponse(events, isOrderCreate)
-    || lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN))
-    || lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN)),
+    || lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, refId))
+    || lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN, refId)),
   );
-  if (hasOrderEvidence()) return;
-  if (!refIdFromUrl(safePageUrl(page))) return;
+  if (!refId || hasOrderEvidence()) return;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
@@ -7492,6 +7499,7 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
       if (summaryIds.has(ref)) matchedSummaryIds.add(ref);
       continue;
     }
+    if (isGift(line, nonUpsellLines)) continue;
     extra.push({
       package_ref_id: ref,
       title: line.title,
@@ -8019,7 +8027,7 @@ async function recoverCreatedOrder({ context, attempt, plan = null, checkoutPage
     // the ORIGINAL attempt's line items would re-assess the receipt using
     // numbers this pass never re-confirmed, which is the dishonest stop the
     // recovery contract exists to forbid.
-    const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN));
+    const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, order.ref_id));
     const orderReadOk = Boolean(
       orderRead && orderRead.status >= 200 && orderRead.status < 300 && orderRead.body && typeof orderRead.body === "object",
     );

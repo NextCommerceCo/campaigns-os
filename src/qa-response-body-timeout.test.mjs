@@ -57,6 +57,29 @@ test("a successful order read-back whose body loads after the bound still proves
   assert.equal(order.verification.order_read_status, 200);
 });
 
+test("a read-back of an older order does not stand in for the one the page names", { timeout: 15000 }, async () => {
+  const handlers = new Map();
+  const page = {
+    on(event, handler) { handlers.set(event, handler); },
+    url: () => "http://127.0.0.1/upsell/?ref_id=FIXTUREREF3",
+    locator: () => ({ evaluateAll: async () => [] }),
+  };
+  const events = hooks.captureCheckoutEvents(page);
+  const read = (ref) => handlers.get("response")({
+    url: () => `http://127.0.0.1/api/v1/orders/${ref}/`,
+    status: () => 200,
+    text: async () => JSON.stringify({ ref_id: ref, number: ref, lines: [] }),
+  });
+  const evidence = () => hooks.buildOrderEvidence({ page, events, path: "accept", email: null, checkoutPage: { url: "http://127.0.0.1/checkout/" }, args: {} });
+
+  await read("OLDERREF");
+  const unproven = await evidence();
+  assert.deepEqual([unproven.ok, unproven.ref_id, unproven.next_order_id], [false, "FIXTUREREF3", null]);
+  setTimeout(() => read("FIXTUREREF3"), 600);
+  const proven = await evidence();
+  assert.deepEqual([proven.ok, proven.ref_id, proven.next_order_id], [true, "FIXTUREREF3", "FIXTUREREF3"]);
+});
+
 // --- An accept whose mutation body read timed out ---
 //
 // The checkout already left order evidence (its read-back, base line only).

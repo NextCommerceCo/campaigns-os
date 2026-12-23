@@ -2216,7 +2216,8 @@ Two or more units picked before the checkout (on an entry page, on a checkout
 step or through a `forcePackageId` link) are matched at that quantity too,
 though the checkout has no card for them. A `--select-package` ref without a
 quantity takes the picked one; a tier plan's ref without a quantity is one unit.
-Each picked item takes one order line, or several that add up to it. When the
+Each picked item takes one order line at its quantity, and lines of one unit that
+add up to it are no second charge. When the
 order charges money for more of a picked product than that, on one line or on
 several, the row fails and names both quantities, unless a line is another package
 the checkout shows (one line for each); a free gift does not count. Without a
@@ -2562,7 +2563,8 @@ accept/add control, observes the order upsell API mutation, and the final order
 evidence contains the selected upsell package. A pre-purchase bump line marked
 `is_upsell` is not enough to satisfy accepted-upsell proof. An accept that goes to
 another order than the one this checkout created fails the step and says so: the
-offer page still holds an older order.
+offer page still holds an older order. The path ends there, because the next offer
+would charge that order too.
 
 On an SDK 0.5 page the offer is the option that was picked, as the SDK itself
 lists it, or as the accept asked for it when the SDK lists none. A package id

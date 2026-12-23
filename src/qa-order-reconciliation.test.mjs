@@ -725,6 +725,7 @@ test("lines that add up to what was picked, and lines nobody has to pick, are no
     ["as many free ones, listed first", { picked: [{ 1: 2 }], lines: [{ ...bottles(2)[0], price: "0.00" }, ...bottles(2)] }],
     ["one unit a line, and as many free ones as were picked", { picked: [{ 1: 2 }], lines: [...bottles(1, 1), { ...bottles(2)[0], price: "0.00" }] }],
     ["a free bottle on top of two asked for by name", { picked: [], selected_packages: [{ packageId: "1", quantity: 2, quantityExplicit: true }], lines: [...bottles(2), gift] }],
+    ["a free bottle on top of a three-pack, where the campaign sells single bottles too", { picked: [{ 3: 1 }], charged: { 3: 1 }, lines: [...bottles(3), gift] }],
     ["one unit a line, beside another package of the product the checkout shows", { picked: [{ 1: 2 }], charged: { 1: 2, 3: 1 }, lines: bottles(1, 1, 3) }],
     ["one unit picked, then three on the checkout's own card", { picked: [{ 1: 1 }], checkoutCard: { 1: 3 }, lines: bottles(3) }],
     ["one pick shown on two pages", { picked: [{ 1: 2 }, { 1: 2 }], lines: bottles(2) }],

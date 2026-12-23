@@ -540,7 +540,8 @@ for (const path of ["decline-accept", "decline-decline"]) {
 // lines than the ones picked. With `replyLost` it leaves at once, before the
 // reply's body is there; otherwise it stays long enough for QA to read it.
 // `oldMarkup` is what a converted page keeps: the older package id in each option.
-const sdk05Offer = ({ posts = null, replyLost = false, oldMarkup = false, sells = 7, next = "/x/receipt/" }) => `<!doctype html>
+// `holds` is an order the page still has from before.
+const sdk05Offer = ({ posts = null, replyLost = false, oldMarkup = false, sells = 7, next = "/x/receipt/", holds = null }) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>One more thing</title></head>
 <body>
   <div data-next-selector="offer">
@@ -550,7 +551,7 @@ const sdk05Offer = ({ posts = null, replyLost = false, oldMarkup = false, sells 
   <button data-next-action="acceptUpsell" data-next-selector-id="offer" data-next-go="${next}">Add to my order</button>
   <button data-next-action="skipUpsell" data-next-selector-id="offer" data-next-go="${next}">No thanks</button>
   <script>
-    const order = "/api/v1/orders/" + new URLSearchParams(location.search).get("ref_id") + "/";
+    const order = "/api/v1/orders/" + (${JSON.stringify(holds)} || new URLSearchParams(location.search).get("ref_id")) + "/";
     const headers = { authorization: "example-key" };
     const picked = document.querySelector("[data-next-option][data-next-selected]").getAttribute("data-next-items").split(",")
       .map((item) => item.split("x").map(Number)).map(([package_id, quantity = 1]) => ({ package_id, quantity }));
@@ -571,11 +572,23 @@ const sdk05Offer = ({ posts = null, replyLost = false, oldMarkup = false, sells 
 
 // `charged` is what the order API adds instead of the posted lines; with
 // `readable` false it no longer answers for the order once it has. A path of
-// two accepts meets a second offer, whose reply is never lost.
-async function runSdk05Offer({ charged = null, posts = null, replyLost = false, readable = true, oldMarkup = false, path = "accept" }) {
+// two accepts meets a second offer, whose reply is never lost. With `older` the
+// store has an order already, and the offer pages still hold that one; the
+// checkout then stays long enough for QA to read the new one's reply.
+async function runSdk05Offer({ charged = null, posts = null, replyLost = false, readable = true, oldMarkup = false, older = false, path = "accept" }) {
   const letters = path.split("-").map((_, index) => "ab"[index]);
   const titles = { 7: "Serum", 9: "Protection" };
   const orders = [];
+  const placeOrder = () => orders.push({
+    ref_id: `ref-${orders.length + 1}`,
+    number: `${1000 + orders.length + 1}`,
+    is_test: true,
+    currency: "USD",
+    total_incl_tax: "19.00",
+    lines: [{ product_title: "Package 1", product_sku: "PACKAGE-1", quantity: 1, is_upsell: false, price_incl_tax: "19.00" }],
+  });
+  if (older) placeOrder();
+  const holds = older ? orders[0].ref_id : null;
   const reads = [];
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
@@ -598,14 +611,7 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
       return response.write(" ");
     }
     if (request.method === "POST" && url.pathname === "/api/v1/orders/") {
-      orders.push({
-        ref_id: `ref-${orders.length + 1}`,
-        number: `${1000 + orders.length + 1}`,
-        is_test: true,
-        currency: "USD",
-        total_incl_tax: "19.00",
-        lines: [{ product_title: "Package 1", product_sku: "PACKAGE-1", quantity: 1, is_upsell: false, price_incl_tax: "19.00" }],
-      });
+      placeOrder();
       return json(201, orders.at(-1));
     }
     if (order) {
@@ -616,10 +622,13 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
     if (url.pathname === "/campaigns.apps/packages/") {
       return json(200, { packages: [1, 7, 9].map((id) => ({ ref_id: id, qty: 1, name: titles[id] || "Package 1", product_sku: `PACKAGE-${id}` })) });
     }
-    if (url.pathname === "/shim.js") return send(200, await readFile(join(FIXTURES, "shim.js")), "text/javascript");
+    if (url.pathname === "/shim.js") {
+      const shim = await readFile(join(FIXTURES, "shim.js"), "utf8");
+      return send(200, older ? shim.replace(/location\.href = (.*);/, "setTimeout(() => { location.href = $1; }, 500);") : shim, "text/javascript");
+    }
     if (url.pathname === "/x/checkout/") return send(200, await readFile(join(FIXTURES, "checkout.html")));
-    if (url.pathname === "/x/upsell-a/") return send(200, sdk05Offer({ posts, replyLost, oldMarkup, next: letters.length > 1 ? "/x/upsell-b/" : "/x/receipt/" }));
-    if (url.pathname === "/x/upsell-b/") return send(200, sdk05Offer({ sells: 9 }));
+    if (url.pathname === "/x/upsell-a/") return send(200, sdk05Offer({ posts, replyLost, oldMarkup, holds, next: letters.length > 1 ? "/x/upsell-b/" : "/x/receipt/" }));
+    if (url.pathname === "/x/upsell-b/") return send(200, sdk05Offer({ sells: 9, holds }));
     if (url.pathname === "/x/receipt/") {
       const rows = orders.at(-1).lines.map((line) => `<div data-next-order-item>${line.product_title} x${line.quantity}</div>`).join("");
       return send(200, (await readFile(join(FIXTURES, "receipt.html"), "utf8")).replace("__READ_BACK__", "no").replace("__ROWS__", rows));
@@ -640,6 +649,7 @@ async function runSdk05Offer({ charged = null, posts = null, replyLost = false, 
       order: result.orders[0],
       assertion: result.assertions.find((entry) => entry.id === `browser-test-order:${path}`),
       placed: orders.length,
+      orders,
       reads,
     };
   } finally {
@@ -702,6 +712,15 @@ browserTest("SDK 0.5: an accept is not blamed for the line of an earlier one tha
   assert.equal(order.receipt_line_items.filter((line) => line.is_upsell).length, 2);
   assert.equal(assertion.status, "manual_review", assertion.actual);
   assert.match(assertion.actual, /accepted upsell unverified/);
+});
+
+browserTest("SDK 0.5: offer pages that still hold an older order fail by name, and the path stops before it is charged again", { timeout: 150000 }, async () => {
+  const { order, orders, assertion } = await runSdk05Offer({ path: "accept-accept", older: true });
+  assert.equal(assertion.status, "fail", assertion.actual);
+  assert.match(assertion.actual, /step 1: .*the accept went to another order than the one this checkout created/);
+  assert.equal(order.ref_id, "ref-2", "the order this checkout created is the one that is judged");
+  assert.equal(order.receipt_line_items.filter((line) => line.is_upsell).length, 0);
+  assert.deepEqual(orders.map(({ lines }) => lines.filter((line) => line.is_upsell).length), [1, 0]);
 });
 
 browserTest("SDK 0.5: when the accept's reply is lost as the page changes, the order is read again to decide", { timeout: 150000 }, async () => {
