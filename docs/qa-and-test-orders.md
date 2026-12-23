@@ -2717,8 +2717,12 @@ campaign-level `demo-campaign-key:expected` blocker that names where the key
 came from (packet, CampaignSpec or env source). None of these record the key.
 The page rows say to bind the merchant's campaign with `npm run config`.
 While any of them stands, `--test-order` and `--legacy-api-test-order` start no
-order run, and the blocker and the upsell coverage row say so. A key that a
-page script puts together is only seen with `--browser`.
+order run, and the blocker says so; with `--test-order` the upsell coverage row
+says it too. A key that a page script puts together is only seen with
+`--browser`. A demo key in `--api-key` or `QA_CAMPAIGNS_API_KEY` stops the
+`--legacy-api-test-order` run that would send it, with a
+`demo-campaign-key:legacy-api-test-order` blocker that names which of the two
+holds it.
 
 External executable scripts other than the recognized jsDelivr Campaign Cart
 loader or index are inspected only on the page's origin. Three Campaign Cart

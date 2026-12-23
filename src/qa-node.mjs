@@ -4,7 +4,7 @@ import { campaignSpecIdentity, resolveCampaignIdentity, campaignIdentitiesMatch 
 import { applyLocalPreviewToCheckpoint, applyLocalPreviewToPolishGate, applyPageOnlyChangeToCheckpoint, applyPageOnlyChangeToPolishGate, carriedForwardMessage, CARRIED_FORWARD, ensureUrlTrailingSlash, isPageOnlyCarry, normalizeQaBaseUrl, starterResidueIsExpected } from "./local-preview-policy.mjs";
 import { assessEvidenceDebt } from "./evidence-debt.mjs";
 import { routePageIdForUrl } from "./change-scope.mjs";
-import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion, demoBoundAssertion, demoExpectedAssertion, isDemoKeyBlocker } from './qa-binding-evidence.mjs';
+import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion, demoBoundAssertion, demoExpectedAssertion, demoOrderKeyAssertion, isDemoKeyBlocker } from './qa-binding-evidence.mjs';
 import { shellToken } from "./shell-token.mjs";
 import { currentBriefMaterial, deriveInputCurrency } from "./input-currency.mjs";
 import { applyQaBuildScope, specForQaScope } from "./qa-build-scope.mjs";
@@ -3659,7 +3659,7 @@ async function maybeRunTestOrders(
   const emptyReceiptAnalytics = () => ({ plannedPlanIds: [], attempts: [] });
   // While a demo key is in place, an order proves nothing about the merchant's
   // campaign and can land on NEXT's demo one: no order run starts, and the
-  // blocker and the coverage row say so.
+  // blocker says so (with --test-order the coverage row too).
   const demoKeyRows = assertions.filter(isDemoKeyBlocker);
   if (demoKeyRows.length && (mode !== "off" || legacyMode !== "off")) {
     for (const row of demoKeyRows) row.actual = `${row.actual} No test order was started, because the demo key is still in place.`;
@@ -3793,6 +3793,11 @@ async function maybeRunLegacyApiTestOrders({ args, resolved, runId, assertions }
   const apiKey = stringArg(args["api-key"]) || process.env.QA_CAMPAIGNS_API_KEY;
   const apiBase = stringArg(args["campaigns-api-base"]) || process.env.CAMPAIGNS_API_BASE;
   if (!apiKey || !apiBase) throw new Error("Legacy direct API test orders require --api-key/QA_CAMPAIGNS_API_KEY and --campaigns-api-base/CAMPAIGNS_API_BASE.");
+  const demoKey = demoOrderKeyAssertion(apiKey, stringArg(args["api-key"]) ? "--api-key" : "QA_CAMPAIGNS_API_KEY");
+  if (demoKey) {
+    assertions.push(assertion({ ...demoKey, page: { page_id: "campaign" } }));
+    return [];
+  }
   const { cart, paths } = legacyTestOrderInputs(args);
   // The Checkout on the tested path, never the first page typed checkout: on a
   // split checkout that was the first step, whose forward link is the next

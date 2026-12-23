@@ -253,44 +253,68 @@ test("qa run against a demo-bound page is blocked (exit 4), never a completed QA
   }
 });
 
-// The page alone names the demo key; the order run would use the key the
-// operator passed. Every request is answered here, so a sent order is counted.
-test("qa run sends no test order while a served page is bound to a demo key, and sends it once the key is the merchant's", async () => {
-  const run = async (pageKey) => {
-    const outputDir = mkdtempSync(join(tmpdir(), "demo-key-qa-order-"));
-    const previous = globalThis.fetch;
-    const orders = [];
-    globalThis.fetch = async (url, init = {}) => {
-      const { pathname } = new URL(String(url));
-      if (pathname === "/api/campaign") return new Response(JSON.stringify({ ok: false, status: 404, upstream_shape: "array", error: "No campaign found for this key" }), { status: 404 });
-      if (init.method === "POST") {
-        orders.push(pathname);
-        return new Response(JSON.stringify({ number: 1001, ref_id: "ref-1001", lines: [{}] }), { status: 201 });
-      }
-      return new Response(`<script>window.nextConfig = {apiKey: ${JSON.stringify(pageKey)}};</script>`);
-    };
-    const spec = { schema_version: "4.3", campaign: { slug: "demo-fixture", campaigns_api_key: MERCHANT_KEY }, funnels: [] };
-    try {
-      const { verdict } = await __qaNodeTestHooks.runResolvedQa({
-        _: ["qa", "run"], "output-dir": outputDir, "no-post-verdict": true, "no-remit": true,
-        "legacy-api-test-order": "accept", cart: "1:1", "api-key": MERCHANT_KEY, "campaigns-api-base": "https://fixture.example.test/api/v1",
-      }, resolvedRun(spec));
-      return { orders, verdict, demo: verdict.assertions.find((item) => item.id === "demo-campaign-key:checkout") };
-    } finally {
-      globalThis.fetch = previous;
-      rmSync(outputDir, { recursive: true, force: true });
+// A direct API order for a page that declares `pageKey`, sent with the key the
+// operator passes. Every request is answered here, so a sent order is counted.
+async function runDirectApiOrder(pageKey, keyArgs = { "api-key": MERCHANT_KEY }) {
+  const outputDir = mkdtempSync(join(tmpdir(), "demo-key-qa-order-"));
+  const previous = globalThis.fetch;
+  const orders = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const { pathname } = new URL(String(url));
+    if (pathname === "/api/campaign") return new Response(JSON.stringify({ ok: false, status: 404, upstream_shape: "array", error: "No campaign found for this key" }), { status: 404 });
+    if (init.method === "POST") {
+      orders.push(pathname);
+      return new Response(JSON.stringify({ number: 1001, ref_id: "ref-1001", lines: [{}] }), { status: 201 });
     }
+    return new Response(`<script>window.nextConfig = {apiKey: ${JSON.stringify(pageKey)}};</script>`);
   };
-  const stopped = await run(DEMO_KEYS[0]);
+  const spec = { schema_version: "4.3", campaign: { slug: "demo-fixture", campaigns_api_key: MERCHANT_KEY }, funnels: [] };
+  try {
+    const { verdict } = await __qaNodeTestHooks.runResolvedQa({
+      _: ["qa", "run"], "output-dir": outputDir, "no-post-verdict": true, "no-remit": true,
+      "legacy-api-test-order": "accept", cart: "1:1", ...keyArgs, "campaigns-api-base": "https://fixture.example.test/api/v1",
+    }, resolvedRun(spec));
+    return { orders, verdict, demo: verdict.assertions.find((item) => item.id === "demo-campaign-key:checkout") };
+  } finally {
+    globalThis.fetch = previous;
+    rmSync(outputDir, { recursive: true, force: true });
+  }
+}
+
+test("qa run sends no test order while a served page is bound to a demo key, and sends it once the key is the merchant's", async () => {
+  const stopped = await runDirectApiOrder(DEMO_KEYS[0]);
   assert.deepEqual(stopped.orders, []);
   assert.deepEqual(stopped.verdict.test_orders, []);
   assert.equal(stopped.verdict.disposition, "blocked");
   assert.match(stopped.demo.actual, /No test order was started, because the demo key is still in place\.$/);
 
-  const placed = await run(MERCHANT_KEY);
+  const placed = await runDirectApiOrder(MERCHANT_KEY);
   assert.deepEqual(placed.orders, ["/api/v1/orders/"]);
   assert.equal(placed.verdict.test_orders.length, 1);
   assert.equal(placed.demo, undefined);
+});
+
+test("a demo key given by hand for the direct API order stops that order, on a page bound to the merchant's key", async () => {
+  const previous = process.env.QA_CAMPAIGNS_API_KEY;
+  process.env.QA_CAMPAIGNS_API_KEY = DEMO_KEYS[1];
+  try {
+    for (const [keyArgs, named] of [[{ "api-key": DEMO_KEYS[0] }, /^The key in --api-key is/], [{}, /^The key in QA_CAMPAIGNS_API_KEY is/]]) {
+      const { orders, verdict } = await runDirectApiOrder(MERCHANT_KEY, keyArgs);
+      assert.deepEqual(orders, []);
+      assert.deepEqual(verdict.test_orders, []);
+      assert.equal(verdict.disposition, "blocked");
+      const row = verdict.assertions.find((item) => item.id === "demo-campaign-key:legacy-api-test-order");
+      assert.deepEqual([row?.status, row?.severity], ["fail", "blocker"]);
+      assert.match(row.actual, named);
+      assert.match(row.actual, /No test order was started\.$/);
+      assert.ok(!DEMO_KEYS.some((key) => JSON.stringify(row).includes(key)), "the row does not print the key");
+    }
+    // The flag decides, not the environment.
+    assert.equal((await runDirectApiOrder(MERCHANT_KEY)).orders.length, 1);
+  } finally {
+    if (previous === undefined) delete process.env.QA_CAMPAIGNS_API_KEY;
+    else process.env.QA_CAMPAIGNS_API_KEY = previous;
+  }
 });
 
 test("each demo-key blocker keeps the browser order run from starting; other blockers do not", async () => {
