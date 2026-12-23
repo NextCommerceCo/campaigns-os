@@ -342,7 +342,8 @@ export function cartEntryControlsScript() {
     // can replay it with nth() instead of rebuilding a selector from the
     // attribute value.
     const actions = Array.from(document.querySelectorAll(selector)).map((element, index) => {
-      const [line] = readItems(element);
+      const items = readItems(element);
+      const [line] = items;
       return {
         kind: "add_to_cart",
         index,
@@ -352,6 +353,7 @@ export function cartEntryControlsScript() {
         quantity: line?.quantity || readQuantity(element.getAttribute("data-next-quantity")),
         next_url: clean(element.getAttribute("data-next-url") || element.getAttribute("data-next-go")) || null,
         tag: element.tagName.toLowerCase(),
+        ...(items.length ? { items } : {}),
       };
     });
     const checkout = canonical(checkoutUrl);

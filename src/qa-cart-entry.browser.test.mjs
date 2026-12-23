@@ -110,11 +110,16 @@ function withCardBehaviour(html, behaviour) {
   return html.replace("</body>", `${script}\n</body>`);
 }
 
+// The campaign's packages, for the pages that load them; the runner records
+// what a campaigns.apps URL answers.
+const CATALOGUE_PATH = "/campaigns.apps/packages/";
+
 // Serves one fixture under /x/ plus the shim and a fake orders API.
 // cardFields "next-payment" serves checkout with SDK 0.4.41's card iframes;
 // "both" serves the iFrame v1 and 0.4.41 pairs together. `edit` changes a
-// page's HTML before it is served, by page name.
-async function serveFixture(name, { cardFields = "iframe-v1", cardBehaviour = null, lateSdk = false, edit = {} } = {}) {
+// page's HTML before it is served, by page name. `charge` is the quantity the
+// orders API charges for a posted line.
+async function serveFixture(name, { cardFields = "iframe-v1", cardBehaviour = null, lateSdk = false, edit = {}, charge = (line) => line.quantity } = {}) {
   const dir = join(FIXTURES, name);
   const orders = [];
   // Page-HTML loads by page name: every checkout load is an SDK boot and a
@@ -136,7 +141,7 @@ async function serveFixture(name, { cardFields = "iframe-v1", cardBehaviour = nu
         is_test: true,
         currency: "USD",
         total_incl_tax: "19.00",
-        lines: (posted.lines || []).map((line) => ({ product_title: `Package ${line.packageId}`, quantity: line.quantity, price_incl_tax: "19.00" })),
+        lines: (posted.lines || []).map((line) => ({ product_title: `Package ${line.packageId}`, product_sku: `PACKAGE-${line.packageId}`, quantity: charge(line), price_incl_tax: "19.00" })),
       };
       orders.push(order);
       return send(201, JSON.stringify(order), "application/json");
@@ -144,6 +149,9 @@ async function serveFixture(name, { cardFields = "iframe-v1", cardBehaviour = nu
     if (request.method === "GET" && /^\/api\/v1\/orders\/[^/]+\/?$/.test(url.pathname)) {
       const order = orders.find((candidate) => url.pathname.includes(candidate.ref_id));
       return order ? send(200, JSON.stringify(order), "application/json") : send(404, "{}", "application/json");
+    }
+    if (url.pathname === CATALOGUE_PATH) {
+      return send(200, JSON.stringify({ packages: [1, 2].map((ref) => ({ ref_id: ref, qty: 1, product_sku: `PACKAGE-${ref}` })) }), "application/json");
     }
     const script = /^\/(sdk-shim|variant-slots)\.js$/.exec(url.pathname);
     if (script) {
@@ -657,8 +665,8 @@ function threeStepTopologies(base) {
   ] }];
 }
 
-async function runMultiStep(name, topologiesFor, args = {}, edit = {}) {
-  const server = await serveFixture(name, { edit });
+async function runMultiStep(name, topologiesFor, args = {}, edit = {}, charge = undefined) {
+  const server = await serveFixture(name, { edit, charge });
   try {
     const result = await runBrowserTestOrders(topologiesFor(server.base), { ...ARGS, ...args }, `qa-multi-step-${name}`);
     const order = result.orders[0];
@@ -912,3 +920,68 @@ browserTest("same-page script cart without the marker: still a named failure at 
   assert.match(byName.entered_via_landing.error, /^cart_entry_unresolved: /);
   assert.equal(server.orders.length, 0);
 });
+
+// Two units picked on a page before the Checkout, or set by the link into it.
+// The Checkout displays the package and renders no card for it, so the
+// quantity reaches the order check only from the page it was picked on.
+const TWO_UNITS = `<script>window.next.swapCart([{ packageId: "1", quantity: 2 }]);</script>`;
+const TWO_UNIT_CARD = `data-next-bundle-items='[{"packageId":1,"quantity":2}]'`;
+const beforeBodyEnd = (html, added) => html.replace("</body>", `${added}\n</body>`);
+const TWO_UNIT_PAGES = {
+  "a selected bundle card": {
+    fixture: "select-bundle-entry",
+    topologiesFor: selectTopologies,
+    page: "select",
+    rewrite: (html) => beforeBodyEnd(html.replace('data-next-package-id="1"', `data-next-package-id="1" ${TWO_UNIT_CARD}`), TWO_UNITS),
+  },
+  "a selected SDK 0.5 option": {
+    fixture: "landing-entry",
+    topologiesFor: topologies,
+    page: "landing",
+    rewrite: landingWith(`<div data-next-selector="main"><div data-next-option="one" data-next-items="1">1 bottle</div><div data-next-option="two" data-next-items="1x2" data-next-selected>2 bottles</div></div>${CONTINUE}`).landing,
+  },
+  "an SDK 0.5 addItem button, after its other item": {
+    fixture: "landing-entry",
+    topologiesFor: topologies,
+    page: "landing",
+    rewrite: landingWith('<button data-next-action="addItem" data-next-items="2, 1x2" data-next-go="/x/checkout/">Buy now</button>').landing,
+    others: [["PACKAGE-2", 1]],
+  },
+  "a forcePackageId link": {
+    fixture: "landing-link-entry",
+    topologiesFor: topologies,
+    page: "landing",
+    rewrite: (html) => html.replaceAll("forcePackageId=1:1", "forcePackageId=1:2"),
+  },
+  "a bundle card on the first checkout step": {
+    fixture: "three-step-checkout",
+    topologiesFor: threeStepTopologies,
+    page: "information",
+    rewrite: (html) => beforeBodyEnd(html.replace("<form", `<section data-next-bundle-selector data-next-selector-id="main">
+    <div class="card next-selected" data-next-bundle-card ${TWO_UNIT_CARD}>2 bottles</div>
+  </section>
+  <form`), TWO_UNITS),
+  },
+};
+const CART_SUMMARY = "<aside data-next-cart-summary><div data-summary-lines></div></aside>";
+
+for (const [label, { fixture, topologiesFor, page, rewrite, others = [] }] of Object.entries(TWO_UNIT_PAGES)) {
+  browserTest(`two units entered by ${label} pass the order check when two are charged, and fail it when three are`, async () => {
+    const payment = (html) => {
+      const summary = html.includes("data-next-cart-summary") ? html : html.replace("<form", `${CART_SUMMARY}<form`);
+      return beforeBodyEnd(summary, `<script>fetch("${CATALOGUE_PATH}");</script>`);
+    };
+    const run = async (charged) => {
+      const { result, order, server } = await runMultiStep(fixture, topologiesFor, {}, { [page]: rewrite, checkout: payment, billing: payment }, (line) => (line.quantity === 2 ? charged : line.quantity));
+      const lines = [...others, ["PACKAGE-1", charged]];
+      assert.deepEqual(server.orders.map((entry) => entry.lines.map((line) => [line.product_sku, line.quantity])), [lines]);
+      assert.deepEqual(order.verification.display_reconciliation.displayed_package_ids, lines.map(([sku]) => sku.replace("PACKAGE-", "")));
+      return result.assertions.find((entry) => entry.id === "browser-order-display-parity:checkout");
+    };
+    const [right, wrong] = await Promise.all([run(2), run(3)]);
+    assert.equal(right.status, "pass", right.actual);
+    assert.equal(wrong.status, "fail");
+    assert.equal(wrong.severity, "blocker");
+    assert.match(wrong.actual, /displayed but never charged: 1/);
+  });
+}

@@ -624,3 +624,76 @@ test("a card --select-package chose on an entry page: a --cart ref for another i
   const bump = reconcileOrderAgainstDisplay({ lines, display, events, selected_packages, selected_cards, requested_cart: cart([["2", 1]]) });
   assert.deepEqual(bump.quantity_mismatches.map((entry) => entry.package_ref_id), ["2"]);
 });
+
+// Several units picked on a page before the checkout, or set by a
+// forcePackageId link: the checkout displays the package and no card for it.
+function enteredOrder({ picked, charged, displayed = Object.keys(charged), packages = null, ...rest }) {
+  const { reconcileOrderAgainstDisplay } = __qaBrowserTestHooks;
+  const catalogue = packages || [
+    { ref_id: 1, qty: 1, product_sku: "DEMO-BOTTLE", product_id: 201 },
+    { ref_id: 3, qty: 3, product_sku: "DEMO-BOTTLE", product_id: 201 },
+    { ref_id: 5, qty: 1, product_sku: "DEMO-BOTTLE-L", product_id: 201 },
+    { ref_id: 7, qty: 1, product_sku: "DEMO-CASE", product_id: 207 },
+  ];
+  const unitQuantity = (ref) => catalogue.find((pkg) => String(pkg.ref_id) === ref).qty;
+  const sku = (ref) => catalogue.find((pkg) => String(pkg.ref_id) === ref).product_sku;
+  return reconcileOrderAgainstDisplay({
+    lines: Object.entries(charged).map(([ref, quantity]) => ({ title: `Package ${ref}`, quantity: unitQuantity(ref) * quantity, sku: sku(ref) })),
+    display: {
+      summary_present: true,
+      summary_rows: displayed.map((ref) => ({ package_id: ref, text: `Package ${ref}` })),
+      selected_bundle_package_ids: [],
+      selected_bundle_items: [],
+      active_toggle_package_ids: [],
+    },
+    events: { responses: [{ body: { packages: catalogue } }] },
+    entered_cards: picked.map((card) => ({ items: Object.entries(card).map(([ref, quantity]) => ({ package_id: ref, quantity })) })),
+    ...rest,
+  });
+}
+
+test("several units entered before the checkout reconcile when the order charges them", () => {
+  for (const units of [2, 3]) {
+    const order = enteredOrder({ picked: [{ 1: units }], charged: { 1: units } });
+    assert.equal(order.ok, true, JSON.stringify(order));
+    assert.deepEqual(order.missing, []);
+    // Three units also read as one of the three-unit package; the pick decides.
+    assert.deepEqual(order.matched_quantities, [{ package_ref_id: "1", unit_quantity: 1, purchase_multiplier: units, persisted_quantity: units }]);
+  }
+  const kit = enteredOrder({ picked: [{ 1: 2, 7: 1 }], charged: { 1: 2, 7: 1 } });
+  assert.equal(kit.ok, true, JSON.stringify(kit));
+});
+
+test("another quantity than the one entered before the checkout is still a blocker", () => {
+  for (const [picked, charged] of [[3, 2], [2, 3], [2, 4], [1, 2]]) {
+    const order = enteredOrder({ picked: [{ 1: picked }], charged: { 1: charged } });
+    assert.equal(order.ok, false, `picked ${picked}, charged ${charged}`);
+    assert.deepEqual(order.missing, ["1"]);
+  }
+  // Nothing was read off the entry page.
+  assert.equal(enteredOrder({ picked: [], charged: { 1: 2 } }).ok, false);
+});
+
+test("an order without one of the items entered before the checkout is still a blocker", () => {
+  for (const displayed of [["1", "7"], ["1"]]) {
+    const order = enteredOrder({ picked: [{ 1: 2, 7: 1 }], charged: { 1: 2 }, displayed });
+    assert.equal(order.ok, false, `displayed ${displayed}`);
+    assert.ok(order.missing.includes("1"));
+  }
+});
+
+test("two cards entered at different quantities of one package say nothing about it", () => {
+  assert.equal(enteredOrder({ picked: [{ 1: 1 }, { 1: 2 }], charged: { 1: 2 } }).ok, false);
+});
+
+test("units entered in slots that became two variants reconcile line by line, as before", () => {
+  const order = enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 1, 5: 1 } });
+  assert.equal(order.ok, true, JSON.stringify(order));
+  assert.equal(enteredOrder({ picked: [{ 1: 2 }], charged: { 1: 1, 5: 2 } }).ok, false);
+});
+
+test("an entered item the checkout does not display is reported as before, not as a stray charge", () => {
+  const order = enteredOrder({ picked: [{ 1: 1, 7: 2 }], charged: { 1: 1, 7: 2 }, displayed: ["1"] });
+  assert.equal(order.ok, true, JSON.stringify(order));
+  assert.deepEqual(order.unresolved_lines, [{ title: "Package 7", quantity: 2 }]);
+});

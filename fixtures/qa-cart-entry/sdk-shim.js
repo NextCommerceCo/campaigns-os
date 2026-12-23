@@ -31,8 +31,8 @@
 //      lines (campaigns-os#804).
 //   8. SDK 0.5 landing markup: the picked `[data-next-option]` of a
 //      `[data-next-selector]` is the cart, unless the selector has
-//      `data-next-defer`; `[data-next-action="addItem"]` puts its package, or
-//      the pick of the selector it names, in the cart and then opens its
+//      `data-next-defer`; `[data-next-action="addItem"]` puts its package(s),
+//      or the pick of the selector it names, in the cart and then opens its
 //      `data-next-go`, if it has one. An option outside a selector is an order
 //      bump, in the cart on load only when it carries `data-next-selected`.
 //
@@ -114,6 +114,8 @@
       var picked = document.querySelector('[data-next-selector="' + named + '"] [data-next-option][data-next-selected]');
       if (!picked) return;
       write(optionLines(picked));
+    } else if (button.hasAttribute("data-next-items")) {
+      optionLines(button).forEach(function (line) { add(line.packageId, line.quantity); });
     } else {
       add(button.getAttribute("data-next-package-id"), button.getAttribute("data-next-quantity"));
     }

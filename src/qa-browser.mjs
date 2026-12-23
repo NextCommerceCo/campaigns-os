@@ -4376,6 +4376,9 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
     startsOnCheckoutStep: formEntryPage !== checkoutPage,
   }), { timeoutMs: budget() });
   const enteredViaLanding = Boolean(entry && typeof entry === "object" && entry.entered);
+  // What the pages before the Checkout put in the cart. The Checkout may show
+  // no card for it, so the order check gets the quantities from here.
+  const enteredCards = enteredViaLanding ? [...(entry.entered_cards || [])] : [];
   // Responses captured from here on belong to the checkout the ladder drives.
   // The guard's cart-API fallback must not read a cart call the entry page
   // made before the hand-off.
@@ -4415,9 +4418,12 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
     // step's declared next page, then fill what the arrived page renders. No
     // order is placed until the Checkout (campaigns-os#641).
     for (const [index, step] of stepPages.entries()) {
-      await ladder.run("checkout_step_submitted", () => submitCheckoutStepAndArrive({
-        page, step, index, args, email, budget, checkoutUrl: checkoutPage.url, tracking,
-      }), { timeoutMs: budget() });
+      await ladder.run("checkout_step_submitted", async () => {
+        enteredCards.push(...await selectedPageCards(page));
+        return submitCheckoutStepAndArrive({
+          page, step, index, args, email, budget, checkoutUrl: checkoutPage.url, tracking,
+        });
+      }, { timeoutMs: budget() });
     }
     await ladder.run("coupon_applied", async () => {
       const code = stringArg(args["apply-coupon"]);
@@ -4488,6 +4494,7 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
     selected_packages: selectedPackages,
     requested_cart: parseCart(args.cart),
     selected_cards: enteredViaLanding ? entry.selected_cards || [] : [],
+    entered_cards: enteredCards,
   });
   order.verification.total_parity = assessOrderTotalParity({
     display: checkoutDisplay,
@@ -4853,6 +4860,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   // select with its first in-stock option now, after the card that decides
   // the slots, and refuse by name when one has nothing to choose.
   const variantSelections = control.kind === "checkout_button" ? await fillSlotVariants(page) : [];
+  const enteredCards = await entryPageCards(page, control);
   // The index is the control's position among what its own locator matches,
   // so it replays with nth(); no selector is rebuilt from an attribute value.
   const controlSelector = {
@@ -4888,6 +4896,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
     // The card --select-package chose here, for the order check on checkout,
     // which renders no selector. Not recorded in the step.
     selected_cards: selectedCards,
+    entered_cards: enteredCards,
     detail: `entered via ${entryPage.page_type || "entry"} page: clicked "${control.text || "(no text)"}"${control.package_id ? ` (package ${control.package_id})` : ""}, ${handOff}`,
     evidence: {
       landing_url: redactUrlQuery(entryPage.url),
@@ -5091,6 +5100,30 @@ async function selectedBundleCardPackage(page, selectorId = null) {
     const value = holder ? String(holder.getAttribute("data-next-package-id") || "").trim() : /^\s*(\d+)/.exec(card?.getAttribute("data-next-items") || "")?.[1];
     return value || null;
   }, { cardSelector: CART_ENTRY_BUNDLE_CARD_SELECTOR, selectorId }).catch(() => null);
+}
+
+// What leaving the entry page puts in the cart, as cards: the packages a
+// forcePackageId link names, those an add-to-cart control adds, or the
+// card(s) selected on the page.
+async function entryPageCards(page, control) {
+  const forced = parseCart(forcedPackageIds(control.next_url));
+  if (forced.length) return [{ items: forced.map(({ packageId, quantity }) => ({ package_id: packageId, quantity })) }];
+  if (control.kind === "add_to_cart" && control.package_id) {
+    return [{ items: control.items || [{ package_id: control.package_id, quantity: control.quantity }] }];
+  }
+  return selectedPageCards(page);
+}
+
+function forcedPackageIds(href) {
+  try {
+    return new URL(href || "", "http://entry.invalid/").searchParams.get("forcePackageId");
+  } catch {
+    return null;
+  }
+}
+
+async function selectedPageCards(page) {
+  return (await checkoutDisplayEvidence(page)).selected_bundle_items || [];
 }
 
 // One checkout_step rung: the page must be on this step, its form's submit is
@@ -7134,7 +7167,30 @@ function selectedBundleDeclarations(display) {
   };
 }
 
-function reconcileOrderAgainstDisplay({ lines = [], display = null, events = null, selected_packages = [], requested_cart = [], selected_cards = [] } = {}) {
+// The quantities of the card(s) or link the cart was entered with before the
+// checkout, for the lines of an order that carries them. A card counts only
+// when every item it declares is charged at its quantity; otherwise, or when
+// two cards declare a package at different quantities, the order is judged
+// without it.
+function chargedCardQuantities(cards, lines, events) {
+  const packages = latestEventPackages(events) || [];
+  const picks = (cards || []).map((card) => {
+    const pick = new Map();
+    for (const item of card?.items || []) {
+      const ref = String(item.package_id);
+      pick.set(ref, (pick.get(ref) || 0) + Number(item.quantity));
+    }
+    return pick;
+  });
+  const agreed = (ref, quantity) => picks.every((pick) => !pick.has(ref) || pick.get(ref) === quantity);
+  const charged = (ref, quantity) => packages.some((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === ref
+    && lines.some((line) => packageMatchesLine(pkg, line, { purchaseMultiplier: quantity })));
+  return picks
+    .filter((pick) => [...pick].every(([ref, quantity]) => agreed(ref, quantity) && charged(ref, quantity)))
+    .flatMap((pick) => [...pick].map(([packageId, quantity]) => ({ packageId, quantity })));
+}
+
+function reconcileOrderAgainstDisplay({ lines = [], display = null, events = null, selected_packages = [], requested_cart = [], selected_cards = [], entered_cards = [] } = {}) {
   if (!display) {
     return { comparable: false, reason: "checkout display evidence was not captured for this order" };
   }
@@ -7165,12 +7221,16 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   const nonUpsellLines = (lines || []).filter((line) => !line?.is_upsell);
   // A two-unit bundle card puts its package in the cart at quantity two, so a
   // line resolves at the quantity the selected card declares; --select-package
-  // still wins for the packages it names.
+  // still wins for the packages it names. Several units entered before the
+  // checkout resolve the same way, for a package the checkout displays.
   const declarations = selectedBundleDeclarations(display);
   const strictRefs = new Set((selected_packages || []).map((item) => String(item.packageId)));
   const resolutionPackages = [
     ...(selected_packages || []),
     ...declarations.quantities.filter((item) => !strictRefs.has(item.packageId)),
+    ...chargedCardQuantities(entered_cards, nonUpsellLines, events).filter((item) => item.quantity > 1
+      && resolved.displayed_package_ids.includes(item.packageId)
+      && !strictRefs.has(item.packageId) && !declarations.refs.has(item.packageId)),
   ];
   // Every explicit --cart <pkg>:<qty> is judged on its own: the order must
   // carry that package at that quantity, whichever card, if any, declares it.
