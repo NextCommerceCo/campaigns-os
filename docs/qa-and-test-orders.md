@@ -1881,7 +1881,9 @@ page is an add-to-cart control, and the `[data-next-option]`s of a
 their button. With `data-next-defer` the pick is not in the cart yet, so only an
 `addItem` button that names the selector (`data-next-selector-id`) and has a
 `data-next-go` page is one. An `addItem` without `data-next-go`, and an option
-outside a selector (an order bump), are no way into the checkout.
+outside a selector (an order bump), are no way into the checkout. One whose
+`data-next-go` opens another page, such as a cart page, is left alone while a
+visible control leads to the checkout.
 A page that writes the cart with its own
 script (`next.swapCart`, as a made-to-measure configurator does when the
 package depends on the options, a surcharge quantity is computed, and lines

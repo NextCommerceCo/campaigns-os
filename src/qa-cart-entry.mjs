@@ -309,9 +309,9 @@ export function cartEntryControlsScript() {
       const style = getComputedStyle(element);
       return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
     };
-    const canonical = (value) => {
+    const canonical = (value, base = document.baseURI) => {
       try {
-        const url = new URL(value, document.baseURI);
+        const url = new URL(value, base);
         url.search = "";
         url.hash = "";
         url.pathname = url.pathname.replace(/\/index\.html$/i, "/").replace(/\/+$/, "") || "/";
@@ -337,6 +337,11 @@ export function cartEntryControlsScript() {
       const match = /^\s*(\d+)\s*(?:x\s*(\d+))?\s*$/i.exec(part);
       return match ? [{ package_id: String(Number(match[1])), quantity: readQuantity(match[2]) }] : [];
     });
+    const checkout = canonical(checkoutUrl);
+    // Whether an addItem button opens another page, such as a cart page. The
+    // SDK reads data-next-go against the page's own address.
+    const elsewhere = (element) => element.getAttribute("data-next-action") === "addItem"
+      && canonical(element.getAttribute("data-next-go"), location.href) !== checkout;
     // `index` is the control's position among the elements its own locator
     // matches (the SDK-control selector, or every `a[href]`), so the caller
     // can replay it with nth() instead of rebuilding a selector from the
@@ -354,9 +359,9 @@ export function cartEntryControlsScript() {
         next_url: clean(element.getAttribute("data-next-url") || element.getAttribute("data-next-go")) || null,
         tag: element.tagName.toLowerCase(),
         ...(items.length ? { items } : {}),
+        ...(elsewhere(element) ? { elsewhere: true } : {}),
       };
     });
-    const checkout = canonical(checkoutUrl);
     const links = checkout
       ? Array.from(document.querySelectorAll("a[href]")).flatMap((element, index) => {
         const href = element.getAttribute("href");
@@ -424,6 +429,7 @@ export function cartEntryControlsScript() {
           quantity: 1,
           next_url: isAction ? element.getAttribute("data-next-go") : element.getAttribute("href"),
           tag: element.tagName.toLowerCase(),
+          ...(elsewhere(element) ? { elsewhere: true } : {}),
         }];
       })
       : [];
@@ -439,7 +445,11 @@ export function cartEntryControlsScript() {
         tag: element.tagName.toLowerCase(),
       }))
       : [];
-    return [...actions, ...links, ...buttons, ...scripted];
+    // A button that opens another page is left out while a visible control
+    // leads to the checkout.
+    const controls = [...actions, ...links, ...buttons, ...scripted];
+    const onward = controls.filter((control) => !control.elsewhere);
+    return onward.some((control) => control.visible) ? onward : controls;
   };
 }
 

@@ -435,12 +435,15 @@ const BUMP = '<div data-next-option="protect" data-next-items="9">Add protection
 const BUMP_IN_CART = BUMP.replace(">", " data-next-selected>");
 const CONTINUE = '<a href="/x/checkout/">Continue</a>';
 const BUY_PICK = '<button data-next-action="addItem" data-next-selector-id="main" data-next-go="/x/checkout/">Buy now</button>';
+const ADD_AND_LEAVE = '<button data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-go="/x/receipt/">Add to cart</button>';
 const landingWith = (markup) => ({ landing: (html) => html.replace(/<button type="button" data-next-action="add-to-cart".*<\/button>/, markup) });
 
 for (const [name, markup, args, kind, line] of [
   ["a selector and a plain link", `${ADD_ON}${BUMP}${PICKER}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["a selector's other option, asked for with --select-package,", `${PICKER}${CONTINUE}`, { "select-package": "1:1" }, "checkout_button", ["Package 1", 1]],
   ["an addItem button with its own package", '<button data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-replace data-next-go="/x/checkout/">Buy now</button>', {}, "add_to_cart", ["Package 1", 2]],
+  ["a link beside an addItem button that opens another page", `${ADD_AND_LEAVE}<a href="/x/checkout/?forcePackageId=1">Buy now</a>`, {}, "checkout_link", ["Package 1", 1]],
+  ["a picked option's plain link beside a button that opens another page", `${PICKER}${ADD_AND_LEAVE.replace('data-next-package-id="1"', 'data-next-selector-id="main"')}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["an addItem button that names a deferred selector", `<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${CONTINUE}${DEFERRED_PICKER}${BUY_PICK}`, {}, "checkout_button", ["Package 1", 3]],
 ]) {
   browserTest(`SDK 0.5 guide landing page: ${name} fills the cart, and the order carries the pick`, async () => {
@@ -475,6 +478,15 @@ for (const [name, markup, args, message] of [
     assert.equal(assertion.evidence.order_creation.classification, "not_created");
   });
 }
+
+browserTest("SDK 0.5 landing page: an addItem button that opens another page, with no other way on, is pressed and reported", async () => {
+  const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(ADD_AND_LEAVE), args: { "browser-timeout": 3000 } });
+  const byName = stepsByName(steps);
+  assert.equal(byName.entered_via_landing.status, "failed");
+  assert.match(byName.entered_via_landing.error, /^cart_entry_no_navigation: clicked "Add to cart"/);
+  assert.equal(server.orders.length, 0, "no order was posted");
+  assert.equal(assertion.status, "fail");
+});
 
 // A checkout as the SDK 0.5 guide writes it: a bare data-next-checkout form
 // that ends in a plain <button>, which a browser submits the form with.
