@@ -16,6 +16,9 @@
 //    from the redirect chain's final response, a late final body is matched
 //    to the step by the chain's root request, and a chain with no final
 //    response is not taken as answered (campaigns-os#516).
+// 5. On SDK 0.5 markup the order has to gain what the picked option sells, at
+//    its quantity. When the accept's reply is lost as the page changes, the
+//    order is read again to decide that.
 //
 // Chromium is not part of `npm ci --ignore-scripts`, so the file skips when it
 // cannot launch locally. The browser CI lane requires Chromium.
@@ -529,3 +532,159 @@ for (const path of ["decline-accept", "decline-decline"]) {
     assert.equal(assertion.status, "pass", assertion.actual);
   });
 }
+
+// An SDK 0.5 offer page (a selector and the buttons that name it) with a small
+// stand-in for the SDK: it loads the order on arrival, its model lists the
+// picked option's lines, and the accept posts them and opens data-next-go. `posts` makes the page send other
+// lines than the ones picked. With `replyLost` it leaves at once, before the
+// reply's body is there; otherwise it stays long enough for QA to read it.
+const sdk05Offer = ({ posts, replyLost }) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>One more thing</title></head>
+<body>
+  <div data-next-selector="offer">
+    <div data-next-option="one" data-next-items="7">1 more</div>
+    <div data-next-option="two" data-next-items="7x2" data-next-selected>2 more</div>
+  </div>
+  <button data-next-action="acceptUpsell" data-next-selector-id="offer" data-next-go="/x/receipt/">Add to my order</button>
+  <button data-next-action="skipUpsell" data-next-selector-id="offer" data-next-go="/x/receipt/">No thanks</button>
+  <script>
+    const order = "/api/v1/orders/" + new URLSearchParams(location.search).get("ref_id") + "/";
+    const headers = { authorization: "example-key" };
+    const picked = document.querySelector("[data-next-option][data-next-selected]").getAttribute("data-next-items").split(",")
+      .map((item) => item.split("x").map(Number)).map(([package_id, quantity = 1]) => ({ package_id, quantity }));
+    window.next = { query: async (path) => (path === "selector.offer.lines" ? picked : undefined) };
+    document.querySelector('[data-next-action="acceptUpsell"]').addEventListener("click", async (event) => {
+      const response = await fetch(order + "upsells/", {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ lines: ${JSON.stringify(posts)} || picked }),
+      });
+      if (!${replyLost}) await response.json().then(() => new Promise((done) => setTimeout(done, 500)));
+      location.href = event.target.getAttribute("data-next-go") + location.search;
+    });
+    Promise.all([fetch("/campaigns.apps/packages/"), fetch(order, { headers })])
+      .then(() => document.documentElement.setAttribute("data-next-ready", ""));
+  </script>
+</body></html>`;
+
+// `charged` is what the order API adds instead of the posted lines; with
+// `readable` false it no longer answers for the order once it has.
+async function runSdk05Offer({ charged = null, posts = null, replyLost = false, readable = true }) {
+  const titles = { 7: "Serum", 9: "Protection" };
+  const orders = [];
+  const reads = [];
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, "http://localhost");
+    const send = (status, body, type = "text/html; charset=utf-8") => {
+      response.writeHead(status, { "content-type": type });
+      response.end(body);
+    };
+    const json = (status, body) => send(status, JSON.stringify(body), "application/json");
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    const [, ref, upsells] = /^\/api\/v1\/orders\/(?:([^/]+)\/(upsells\/)?)?$/.exec(url.pathname) || [];
+    const order = orders.find((candidate) => candidate.ref_id === ref);
+    if (request.method === "POST" && upsells) {
+      for (const { package_id, quantity } of charged || JSON.parse(raw).lines) {
+        order.lines.push({ product_title: titles[package_id], product_sku: `PACKAGE-${package_id}`, quantity, is_upsell: true, price_incl_tax: "12.00" });
+      }
+      if (!replyLost) return json(201, order);
+      response.writeHead(201, { "content-type": "application/json" });
+      return response.write(" ");
+    }
+    if (request.method === "POST" && url.pathname === "/api/v1/orders/") {
+      orders.push({
+        ref_id: `ref-${orders.length + 1}`,
+        number: `${1000 + orders.length + 1}`,
+        is_test: true,
+        currency: "USD",
+        total_incl_tax: "19.00",
+        lines: [{ product_title: "Package 1", product_sku: "PACKAGE-1", quantity: 1, is_upsell: false, price_incl_tax: "19.00" }],
+      });
+      return json(201, orders.at(-1));
+    }
+    if (order) {
+      const added = order.lines.some((line) => line.is_upsell);
+      if (added) reads.push(request.headers.authorization);
+      return added && !readable ? json(503, {}) : json(200, order);
+    }
+    if (url.pathname === "/campaigns.apps/packages/") {
+      return json(200, { packages: [1, 7, 9].map((id) => ({ ref_id: id, qty: 1, name: titles[id] || "Package 1", product_sku: `PACKAGE-${id}` })) });
+    }
+    if (url.pathname === "/shim.js") return send(200, await readFile(join(FIXTURES, "shim.js")), "text/javascript");
+    if (url.pathname === "/x/checkout/") return send(200, await readFile(join(FIXTURES, "checkout.html")));
+    if (url.pathname === "/x/upsell-a/") return send(200, sdk05Offer({ posts, replyLost }));
+    if (url.pathname === "/x/receipt/") {
+      const rows = orders.at(-1).lines.map((line) => `<div data-next-order-item>${line.product_title} x${line.quantity}</div>`).join("");
+      return send(200, (await readFile(join(FIXTURES, "receipt.html"), "utf8")).replace("__READ_BACK__", "no").replace("__ROWS__", rows));
+    }
+    return send(404, "not found");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const result = await runBrowserTestOrders(topologies(`http://127.0.0.1:${server.address().port}`, ["a"]), {
+      "test-order": "accept",
+      "step-timeout-ms": 18000,
+      "order-timeout-ms": 150000,
+      "browser-timeout": 10000,
+      "analytics-settle": 250,
+    }, "qa-upsell-sdk-05-offer");
+    return {
+      step: result.orders[0].upsell_steps[0],
+      order: result.orders[0],
+      assertion: result.assertions.find((entry) => entry.id === "browser-test-order:accept"),
+      placed: orders.length,
+      reads,
+    };
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+const ACCEPTED_ONE_SERUM = [{ package_id: 7, quantity: 1 }];
+const PROTECTION = [{ package_id: 9, quantity: 1 }];
+const OTHER_THAN_PICKED = /accepted upsell package\(s\) 7 x2 not found in the upsell line\(s\) the order gained: /;
+
+browserTest("SDK 0.5: an accept passes when the picked option is charged, and fails when another item or quantity is", { timeout: 150000 }, async () => {
+  const [right, otherItem, otherQuantity, otherPosted] = await Promise.all([
+    runSdk05Offer({}),
+    runSdk05Offer({ charged: PROTECTION }),
+    runSdk05Offer({ charged: ACCEPTED_ONE_SERUM }),
+    // The page itself sends something else than the option it shows as picked.
+    runSdk05Offer({ posts: PROTECTION }),
+  ]);
+  assert.equal(right.assertion.status, "pass", right.assertion.actual);
+  assert.equal(right.step.verification.accepted_upsell_line_present, true);
+  assert.equal(right.step.api_response_body_read?.outcome, "available");
+  assert.deepEqual(right.reads, [], "a reply that was read needs no second look at the order");
+  for (const [run, gained] of [[otherItem, "Protection x1"], [otherQuantity, "Serum x1"], [otherPosted, "Protection x1"]]) {
+    assert.equal(run.assertion.status, "fail", run.assertion.actual);
+    assert.match(run.assertion.actual, OTHER_THAN_PICKED);
+    assert.ok(run.assertion.actual.includes(gained), run.assertion.actual);
+    assert.equal(run.step.verification.accepted_upsell_line_present, false);
+  }
+});
+
+browserTest("SDK 0.5: when the accept's reply is lost as the page changes, the order is read again to decide", { timeout: 150000 }, async () => {
+  const [right, otherItem, unreadable] = await Promise.all([
+    runSdk05Offer({ replyLost: true }),
+    runSdk05Offer({ replyLost: true, charged: PROTECTION }),
+    runSdk05Offer({ replyLost: true, readable: false }),
+  ]);
+  for (const run of [right, otherItem, unreadable]) {
+    assert.notEqual(run.step.api_response_body_read?.outcome, "available", "the accept's own reply was lost");
+    assert.deepEqual(run.reads, ["example-key"], "the order was read once, with the key the accept was sent with");
+    assert.equal(run.placed, 1);
+    assert.ok(!JSON.stringify(run.order).includes("example-key"), "the key is not in the recorded order");
+  }
+  assert.equal(right.step.late_evidence?.source, "order_read_back");
+  assert.equal(right.assertion.status, "pass", right.assertion.actual);
+  assert.equal(otherItem.step.late_evidence?.source, "order_read_back_missing_line");
+  assert.equal(otherItem.assertion.status, "fail", otherItem.assertion.actual);
+  assert.match(otherItem.assertion.actual, OTHER_THAN_PICKED);
+  // Without an answer nothing is known, and nothing is claimed.
+  assert.equal(unreadable.step.late_evidence?.source, "none");
+  assert.equal(unreadable.assertion.status, "manual_review", unreadable.assertion.actual);
+  assert.match(unreadable.assertion.actual, /accepted upsell unverified/);
+});

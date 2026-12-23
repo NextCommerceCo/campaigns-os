@@ -4575,7 +4575,7 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
         order.verification.currency = refreshed.verification.currency;
       }
       if (step === "accept") {
-        const proof = acceptedUpsellStepProof(upsell, lateUpsellEvidence, acceptedUpsellProof(order.receipt_line_items, initialLineItems, upsell.expected_items, events));
+        const proof = acceptedUpsellStepProof(upsell, lateUpsellEvidence, acceptedUpsellProof(order.receipt_line_items, initialLineItems, upsell.expected_items, events, upsell[SDK_OFFER_LINES]));
         upsell.verification = {
           accepted_upsell_line_present: proof.unverified ? null : proof.ok,
           accepted_upsell_match: proof,
@@ -6758,6 +6758,9 @@ async function clickUpsellPath(page, path, { trace = null, clickTimeoutMs, mutat
   }
   // What this offer sells: what an accept buys, and what a decline turns down.
   const expectedItems = await selectedUpsellItems(page);
+  // SDK 0.5 markup declares no such items; the SDK's model lists an accept's.
+  const sdkAccept = path === "accept" && SDK_05_UPSELL_ACTION_NAMES.has(action);
+  const offerLines = sdkAccept ? await sdkOfferLines(control) : [];
   const perpetual = await scrollControlIntoView(control);
   // Armed at the click, not before the scroll, and budgeted to outlast a
   // normal attempt that times out into its forced fallback: the watch must
@@ -6830,7 +6833,37 @@ async function clickUpsellPath(page, path, { trace = null, clickTimeoutMs, mutat
   // is this step's only when it answers this request.
   const mutationRequest = mutationResponse ? responseRequest(mutationResponse) : null;
   if (mutationRequest) record[REQUEST_IDENTITY] = mutationRequest;
+  if (sdkAccept) record[SDK_OFFER_LINES] = offerLines.length ? offerLines : postedUpsellLines(mutationRequest);
   return record;
+}
+
+// What an SDK 0.5 accept adds to the order, kept under a symbol key like the
+// request identity: the proof reads it and the recorded step stays as it was.
+const SDK_OFFER_LINES = Symbol("campaigns-os.sdk-offer-lines");
+
+// The packages and quantities the SDK's own model lists for the offer this
+// accept control names or sits in, looked up as the SDK does: its
+// data-next-selector-id, or the nearest offer around it. Empty when the page
+// lists none.
+async function sdkOfferLines(control) {
+  return control.evaluate(async (button) => {
+    const around = button.closest('[data-next-for^="selector."], [data-next-selector], [data-next-option]');
+    const selector = around?.closest("[data-next-selector]");
+    const id = button.getAttribute("data-next-selector-id")
+      || /^selector\.([^.]+)/.exec(around?.getAttribute("data-next-for") || "")?.[1]
+      || (selector ? selector.getAttribute("data-next-selector") || "default" : around && (around.getAttribute("data-next-option") || "offer"));
+    const lines = id ? await window.next.query(`selector.${id}.lines`) : null;
+    return (lines || []).map((line) => ({ package_id: String(line.package_id), quantity: Number(line.quantity) }));
+  }).catch(() => []);
+}
+
+// The packages and quantities the accept itself asked the order API to add.
+function postedUpsellLines(request) {
+  try {
+    return request.postDataJSON().lines.map((line) => ({ package_id: String(line.package_id), quantity: Number(line.quantity) }));
+  } catch {
+    return [];
+  }
 }
 
 function receiptProofEvidence(order) {
@@ -9496,7 +9529,7 @@ function upsellBodyUnavailable(upsell) {
 // "order_read_back_missing_line", and the step fails instead of going to
 // manual review. A read-back requested before that, or with no known start
 // time, never counts as a negative.
-async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, mutationRespondedAt = null, initialLineItems, expectedItems, timeoutMs, intervalMs = 250 }) {
+async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, mutationRespondedAt = null, initialLineItems, expectedItems, offerLines = [], timeoutMs, intervalMs = 250 }) {
   const started = Date.now();
   const deadline = started + Math.max(0, Number(timeoutMs) || 0);
   const latestMissingLineReadBack = () => {
@@ -9528,7 +9561,7 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
       if (!response.body || typeof response.body !== "object" || Array.isArray(response.body)) continue;
       if (!(response.status >= 200 && response.status < 300)) continue;
       if (!ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)) continue;
-      const proof = acceptedUpsellProof(extractReceiptLines(response.body), initialLineItems, expectedItems, events);
+      const proof = acceptedUpsellProof(extractReceiptLines(response.body), initialLineItems, expectedItems, events, offerLines);
       if (proof.ok) return { source: "order_read_back", body: response.body };
     }
     return null;
@@ -9545,6 +9578,23 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
   }
 }
 
+// SDK 0.5 does not read the order again after an accept, so when the accept's
+// reply is lost no later page shows what it added. The page the accept led to
+// is made to ask for the order, with the key the accept was sent with. Nothing
+// here waits for the answer: the event log records it like any other
+// read-back, and without one the step stays unverified.
+function requestOrderReadBack(page, acceptRequest) {
+  try {
+    const url = acceptRequest.url().replace(/upsells\/?(?:[?#].*)?$/i, "");
+    const { authorization } = acceptRequest.headers();
+    page.evaluate(([orderUrl, headers]) => {
+      fetch(orderUrl, { headers }).catch(() => {});
+    }, [url, authorization ? { authorization } : {}]).catch(() => {});
+  } catch {
+    // No accept request to read the order's address from.
+  }
+}
+
 // The order evidence an upsell step is judged against. An accept whose
 // mutation body is unavailable first waits for later evidence of that
 // mutation (waitForLateUpsellEvidence), and judges from that body when one
@@ -9553,12 +9603,14 @@ async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPa
   let lateUpsellEvidence = null;
   let judgedBody = preferredOrderBody;
   if (step === "accept" && upsellBodyUnavailable(upsell)) {
+    if (upsell[SDK_OFFER_LINES]) requestOrderReadBack(page, upsell[REQUEST_IDENTITY]);
     lateUpsellEvidence = await waitForLateUpsellEvidence(events, {
       responseIndexBefore,
       mutationRequest: upsell[REQUEST_IDENTITY] || null,
       mutationRespondedAt: upsell.mutation_responded_at,
       initialLineItems,
       expectedItems: upsell.expected_items,
+      offerLines: upsell[SDK_OFFER_LINES],
       timeoutMs: lateWaitMs,
     });
     upsell.late_evidence = { source: lateUpsellEvidence.source, waited_ms: lateUpsellEvidence.waited_ms };
@@ -9595,7 +9647,7 @@ function acceptedUpsellStepProof(upsell, lateEvidence, proof) {
   };
 }
 
-function acceptedUpsellProof(lines, initialLines, expectedItems, events) {
+function acceptedUpsellProof(lines, initialLines, expectedItems, events, offerLines = []) {
   if (!Array.isArray(lines) || lines.length === 0) {
     return { ok: false, reason: "final order lines were empty", expected_items: expectedItems || [], matched_lines: [] };
   }
@@ -9623,11 +9675,25 @@ function acceptedUpsellProof(lines, initialLines, expectedItems, events) {
 
   const newLines = addedLines(lines, initialLines);
   const matchedLines = newLines.filter((line) => line.is_upsell);
+  if (!matchedLines.length) {
+    return { ok: false, reason: "no new upsell line appeared after accept", expected_items: [], matched_lines: [] };
+  }
+  // SDK 0.5 markup: every package the accept adds needs its own new line. A
+  // line counts units, so a three-unit package added once is a line of three.
+  // A package missing from the campaign's own list cannot be judged.
+  const unclaimed = [...matchedLines];
+  const missing = offerLines.filter((item) => {
+    const pkg = campaignPackageMeta(events, item.package_id);
+    if (!pkg) return false;
+    const index = unclaimed.findIndex((line) => packageMatchesLine({ quantity: 1, ...pkg }, line, { purchaseMultiplier: item.quantity }));
+    if (index >= 0) unclaimed.splice(index, 1);
+    return index < 0;
+  });
   return {
-    ok: matchedLines.length > 0,
-    reason: matchedLines.length ? null : "no new upsell line appeared after accept",
+    ok: missing.length === 0,
+    reason: missing.length ? `accepted upsell package(s) ${missing.map((item) => `${item.package_id} x${item.quantity}`).join(", ")} not found in the upsell line(s) the order gained: ${matchedLines.map((line) => `${line.title || "(no title)"} x${line.quantity}`).join(", ")}` : null,
     expected_items: [],
-    matched_lines: matchedLines,
+    matched_lines: missing.length ? [] : matchedLines,
   };
 }
 
@@ -9958,6 +10024,7 @@ export const __qaBrowserTestHooks = Object.freeze({
   refreshUpsellStepEvidence,
   acceptedUpsellStepProof,
   REQUEST_IDENTITY,
+  SDK_OFFER_LINES,
   captureCheckoutEvents,
   buildOrderEvidence,
   testEmail,

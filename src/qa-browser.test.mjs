@@ -187,6 +187,82 @@ test("accepted upsell proof requires exact expected quantity", () => {
   assert.equal(exact.ok, true);
 });
 
+// An SDK 0.5 accept is judged by the lines its offer adds (the last argument);
+// expected_items is what older markup declares, and is empty there.
+function sdkAcceptProof(accepted, gained, { before = [{ product_title: "Bottle", quantity: 1, product_sku: "BOTTLE" }], packages } = {}) {
+  const { acceptedUpsellProof, extractReceiptLines } = __qaBrowserTestHooks;
+  const catalogue = packages || [
+    { ref_id: 5, qty: 1, name: "Serum L", product_sku: "SERUM-L", product_id: 70, product_variant_id: 705 },
+    { ref_id: 7, qty: 1, name: "Serum", product_sku: "SERUM", product_id: 70, product_variant_id: 707 },
+    { ref_id: 8, qty: 3, name: "Serum 3-pack", product_sku: "SERUM", product_id: 70, product_variant_id: 707 },
+    { ref_id: 9, qty: 1, name: "Protection", product_sku: "PLAN", product_id: 90, product_variant_id: 909 },
+  ];
+  const upsell = ([title, product_sku, quantity]) => ({ product_title: title, product_sku, quantity, is_upsell: true });
+  return acceptedUpsellProof(
+    extractReceiptLines({ lines: [...before, ...gained.map(upsell)] }),
+    extractReceiptLines({ lines: before }),
+    [],
+    { responses: [{ body: { packages: catalogue } }] },
+    accepted.map(([package_id, quantity]) => ({ package_id: String(package_id), quantity })),
+  );
+}
+
+test("an SDK 0.5 accept passes when the order gained the accepted packages at their quantity", () => {
+  for (const [accepted, gained] of [
+    [[[7, 1]], [["Serum", "SERUM", 1]]],
+    [[[7, 2]], [["Serum", "SERUM", 2]]],
+    [[[7, 1], [9, 1]], [["Protection", "PLAN", 1], ["Serum", "SERUM", 1]]],
+    // An order line counts units: one or two three-unit packages.
+    [[[8, 1]], [["Serum", "SERUM", 3]]],
+    [[[8, 2]], [["Serum", "SERUM", 6]]],
+  ]) {
+    const proof = sdkAcceptProof(accepted, gained);
+    assert.equal(proof.ok, true, proof.reason);
+    assert.equal(proof.reason, null);
+    assert.equal(proof.matched_lines.length, gained.length);
+  }
+});
+
+test("an SDK 0.5 accept fails when the order gained another item or another quantity", () => {
+  const cases = [
+    [[[7, 2]], [["Protection", "PLAN", 1]], "7 x2", "Protection x1"],
+    [[[7, 2]], [["Serum", "SERUM", 1]], "7 x2", "Serum x1"],
+    [[[7, 1]], [["Serum", "SERUM", 2]], "7 x1", "Serum x2"],
+    // Another variant of the same product.
+    [[[7, 1]], [["Serum L", "SERUM-L", 1]], "7 x1", "Serum L x1"],
+    [[[8, 1]], [["Serum", "SERUM", 1]], "8 x1", "Serum x1"],
+    // One of two items charged, and one line for the same package added twice.
+    [[[7, 1], [9, 1]], [["Serum", "SERUM", 1]], "9 x1", "Serum x1"],
+    [[[7, 1], [7, 1]], [["Serum", "SERUM", 1]], "7 x1", "Serum x1"],
+  ];
+  for (const [accepted, gained, missing, charged] of cases) {
+    const proof = sdkAcceptProof(accepted, gained);
+    assert.equal(proof.ok, false, JSON.stringify([accepted, gained]));
+    assert.equal(proof.reason, `accepted upsell package(s) ${missing} not found in the upsell line(s) the order gained: ${charged}`);
+    assert.deepEqual(proof.matched_lines, []);
+  }
+});
+
+test("an SDK 0.5 accept is not proven by an upsell line the order had before it", () => {
+  const before = [
+    { product_title: "Bottle", quantity: 1, product_sku: "BOTTLE" },
+    { product_title: "Serum", quantity: 1, product_sku: "SERUM", is_upsell: true },
+  ];
+  assert.equal(sdkAcceptProof([[7, 1]], [], { before }).reason, "no new upsell line appeared after accept");
+  assert.equal(sdkAcceptProof([[7, 1]], [["Protection", "PLAN", 1]], { before }).ok, false);
+  assert.equal(sdkAcceptProof([[7, 1]], [["Serum", "SERUM", 1]], { before }).ok, true);
+});
+
+test("an SDK 0.5 accept whose package or offer is unknown is judged as before, by any new upsell line", () => {
+  assert.equal(sdkAcceptProof([[7, 2]], [["Serum", "SERUM", 2]], { packages: [] }).ok, true);
+  // The unknown package does not stand in for the known one beside it.
+  const both = [[4, 1], [7, 1]];
+  assert.equal(sdkAcceptProof(both, [["Serum", "SERUM", 1], ["Gift", "GIFT", 1]]).ok, true);
+  assert.match(sdkAcceptProof(both, [["Protection", "PLAN", 1], ["Gift", "GIFT", 1]]).reason, /package\(s\) 7 x1 not found/);
+  assert.equal(sdkAcceptProof([], [["Protection", "PLAN", 1]]).ok, true);
+  assert.equal(sdkAcceptProof([], []).ok, false);
+});
+
 test("an order carrying a declined offer's upsell fails the path unless an accept on another offer explains it", () => {
   const { declinedUpsellLineFailures } = __qaBrowserTestHooks;
   const events = { responses: [{ body: { packages: [
