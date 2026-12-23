@@ -1885,7 +1885,8 @@ their button. With `data-next-defer` the pick is not in the cart yet, so only an
 `data-next-go` page is one. An `addItem` without `data-next-go`, and an option
 outside a selector (an order bump), are no way into the checkout. One whose
 `data-next-go` opens another page, such as a cart page, is left alone while a
-visible control leads to the checkout.
+visible control leads to the checkout. So is a link to the checkout that is
+another `data-next-action`, such as `removeItem`: the SDK stops its click.
 A page that writes the cart with its own
 script (`next.swapCart`, as a made-to-measure configurator does when the
 package depends on the options, a surcharge quantity is computed, and lines
@@ -1925,7 +1926,12 @@ here as it is on checkout: the control must carry that package id (own
 attribute, nearest card, or the `forcePackageId` ref) or the step fails by
 name; an explicit quantity (`--select-package 1:2`) must match what the
 control adds (`data-next-quantity`, `data-next-items`, or the link's `ref:qty`) and is never
-downgraded; and only one ref can be selected before the SDK navigates away. The
+downgraded; and only one ref can be selected before the SDK navigates away.
+Every item a control adds counts, each at its own quantity. When the page it
+opens has a `forcePackageId`, only those packages count, because the SDK empties
+the cart for them. With several offers on the page, the control or selector that
+sells the package alone goes before one that sells it with others, and the card
+is looked for only among those the clicked button takes to the checkout. The
 runner then **waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
 the runner never opens the checkout itself after the click, because a fresh
@@ -1939,8 +1945,8 @@ Evidence: `landing_url`, `landing_page_id`, `landing_page_type`,
 when `--select-package` clicked a bundle card, `variant_selections` when the
 runner chose slot variants (below), `cart_after_entry` for a `script_cart` entry (the SDK cart read on
 arrival, after waiting for the SDK: `readable`, `source`, `count`,
-`line_count`, `package_ids`; `line_count` and `package_ids` are filled only
-when the debugger cart store is present, and an unreadable read is
+`line_count`, `package_ids`; before SDK 0.5, `line_count` and `package_ids` are
+filled only when the debugger cart store is present, and an unreadable read is
 `readable: false`, with `error` when the read itself threw), `sdk_ready`, `arrived_url`, the
 `checkout_selection_surface` probe result, `selection_surface_probe`
 (`loaded`, `reused`, or `failed`), and `selection_surface_probe_error` when it
@@ -2043,9 +2049,10 @@ whose line shape is unreadable omits `line_count` rather than reporting zero.
 **`order_submitted` — empty-cart guard.** Immediately before the creation
 reservation and the submit click, the runner reads the cart the page holds:
 the SDK's public API first (`window.next.getCartCount()`, the store's own
-`totalQuantity`, installed on every SDK page), the debugger's cart store
+`totalQuantity`, or in SDK 0.5, which has no such function,
+`window.next.snapshot().cart` with its line items), the debugger's cart store
 second (`window.nextDebug.stores.cart`, present with `?debugger=true`, and
-the only public place the line items and package ids are readable), and the
+the only public place 0.4.x's line items and package ids are readable), and the
 observed cart-API create response third. The enriched line list on
 `getCartData()` is never read, for the reason the cart-state verification
 section above gives. A cart that reads as zero items fails
@@ -2063,8 +2070,10 @@ hand-off says nothing about the checkout's cart. There is no flag to skip the
 guard.
 
 **`order_submitted` — the pay button.** The runner clicks the page's
-`button[os-checkout-payment="combo"]` or its first `button[type="submit"]`. On
-a page with neither, whose checkout form is in SDK 0.5 markup (`data-next-go` or
+`button[os-checkout-payment="combo"]` or its first `button[type="submit"]`. When
+the page has a `form[data-next-checkout]`, a typed button in another form, such
+as a coupon or newsletter one, does not count. On a page with neither, whose
+checkout form is in SDK 0.5 markup (`data-next-go` or
 `data-next-field`), it clicks the plain `<button>` the SDK 0.5 guide ends that
 form with (a browser submits the form with such a button), when it is the only
 one that can be the pay button. A hidden plain button with another label counts
@@ -2075,7 +2084,8 @@ meant to pay, so the step's detail names the one that was clicked. The
 lookup comes before the creation reservation: a checkout with no visible pay
 button, or with several plain ones and none marked, fails by name as
 `not_created` and is never reported as submitted. Adding `type="submit"` to a
-visible pay button settles either.
+visible pay button settles either. A button that turns up after the step has
+ended is not clicked.
 
 ### Package/bundle card selection and coupons
 

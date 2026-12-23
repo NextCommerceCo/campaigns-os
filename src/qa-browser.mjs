@@ -1433,6 +1433,9 @@ function primaryCtaRoutelessForms(page) {
   return primaryCtaPageRoutesSdkControls(page) ? "form" : CHECKOUT_FORM_SELECTOR;
 }
 
+// Leaves express-wallet buttons out of a selector: a press on one places an order.
+const NOT_WALLET = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
+
 // The SDK controls on this page that go to a route the page declares rather
 // than one they carry, each with that route: on a checkout, the checkout
 // form's submit button goes to the success route (the page's forward route);
@@ -1449,9 +1452,8 @@ function primaryCtaDeclaredRoutes(page) {
   // A checkout_step's form submits to its declared next step the same way the
   // Checkout's submits to its success route: the SDK navigates, not the form.
   if (["checkout", "checkout_step"].includes(String(page.page_type).toLowerCase())) {
-    const notWallet = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
     const submit = ['button[type="submit"]', "button:not([type])", 'input[type="submit"]']
-      .flatMap((control) => CHECKOUT_FORM_SELECTOR.split(", ").map((form) => `${form} ${control}${notWallet}`))
+      .flatMap((control) => CHECKOUT_FORM_SELECTOR.split(", ").map((form) => `${form} ${control}${NOT_WALLET}`))
       .join(", ");
     return page.expected_next_url ? [{ selector: submit, url: page.expected_next_url }] : [];
   }
@@ -3280,7 +3282,7 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
     // test-order path enters that cart from the landing page instead.
     const emptyEntry = visibleCount === 0 && totalVisibleCount === 0
       ? await Promise.all([
-        browserPage.evaluate(() => (typeof window.next?.getCartCount === "function" ? window.next.getCartCount() : null)),
+        browserPage.evaluate(sdkCartSnapshotScript()).then((cart) => cart.count),
         browserPage.evaluate(checkoutSelectionSurfaceScript()),
       ]).then(
         ([cart_count, selection_surface]) => ({ cart_count, selection_surface }),
@@ -4480,6 +4482,9 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       // Found before the reservation: a checkout with no pay button to click was
       // never submitted, and the failure must say so.
       const { button, detail } = await findPayButton(page);
+      // The step can run out of time during that look, and the run then says
+      // that nothing was submitted.
+      if (ladder.has("order_submitted")) throw new Error("the pay button was found after the step had ended. The checkout was not submitted");
       // Last gate before a real purchase. It throws rather than clicking, so an
       // exhausted budget can never be discovered by counting orders afterwards.
       if (typeof reserveOrderCreation === "function") reserveOrderCreation();
@@ -4873,10 +4878,15 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   // selects for itself; otherwise the page's pre-selected card stands.
   let cardSelection = null;
   const selectedCards = [];
-  if (control.kind === "checkout_button") {
-    cardSelection = choice.select_card ? await selectPackageCard(page, choice.select_card, selectedCards) : null;
-    control.package_id = choice.select_card?.packageId || await selectedBundleCardPackage(page, control.selector_id);
+  if (choice.select_card) {
+    // Another offer on the page can have the same card: only one whose pick
+    // this button takes along will do.
+    const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.deferred);
+    cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
   }
+  // The package asked for, else the first one the control adds or takes along.
+  control.package_id = selectedPackages[0]?.packageId || control.package_id
+    || (control.kind === "checkout_button" ? await selectedBundleCardPackage(page, control.selector_id) : null);
   // Each bundle slot may need a variant (size, colour) before the page lets
   // Next through (campaigns-os#667). Fill every visible empty slot variant
   // select with its first in-stock option now, after the card that decides
@@ -5111,11 +5121,15 @@ async function fillSlotVariants(page) {
 }
 
 // The package of the bundle card a select page shows as selected, or null.
-// `selectorId` limits it to the SDK 0.5 selector the clicked button names.
+// `selectorId` limits it to the SDK 0.5 selector the clicked button names;
+// without one, a data-next-defer selector's pick is not in the cart.
 async function selectedBundleCardPackage(page, selectorId = null) {
   return page.evaluate(({ cardSelector, selectorId }) => {
+    const taken = (selector) => (selectorId
+      ? (selector?.getAttribute("data-next-selector") || "default") === selectorId
+      : !selector?.hasAttribute("data-next-defer"));
     const card = Array.from(document.querySelectorAll(cardSelector)).find((node) => (
-      (!selectorId || (node.closest("[data-next-selector]")?.getAttribute("data-next-selector") || "default") === selectorId)
+      taken(node.closest("[data-next-selector]"))
       && (node.classList.contains("next-selected") || node.getAttribute("data-next-selected") === "true" || node.getAttribute("aria-checked") === "true")
     ));
     const holder = card && (card.hasAttribute("data-next-package-id") ? card : card.querySelector("[data-next-package-id]"));
@@ -5200,10 +5214,8 @@ const SDK_05_STEP_FORM_SELECTOR = 'form[data-next-checkout][data-next-step][data
 async function submitCheckoutStep(page) {
   await closeAddressAutocomplete(page);
   const scope = "form[data-next-checkout-step]";
-  // Never an express-wallet button: on a step page those place an order.
-  const notWallet = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
   const marked = page.locator([`button[type="submit"]`, "button:not([type])", `input[type="submit"]`]
-    .map((control) => `${scope} ${control}${notWallet}`).join(", ")).first();
+    .map((control) => `${scope} ${control}${NOT_WALLET}`).join(", ")).first();
   const found = await marked.count().catch(() => 0) ? [{ button: marked }] : await checkoutSubmitButtons(page, SDK_05_STEP_FORM_SELECTOR);
   const labels = [...new Set(found.map(({ text }) => text))];
   if (labels.length > 1) {
@@ -5240,7 +5252,7 @@ function resolvePathEntryPage(topologies, formEntryPage, stepPages) {
 // The SDK installs `window.next` late in boot. Bounded and tolerant: a page
 // without the SDK (a plain forcePackageId link) still has a cart entry.
 async function waitForSdkReady(page, timeoutMs) {
-  return page.waitForFunction(() => typeof window.next?.getCartCount === "function", null, { timeout: Math.max(250, timeoutMs) })
+  return page.waitForFunction(() => typeof (window.next?.getCartCount || window.next?.snapshot) === "function", null, { timeout: Math.max(250, timeoutMs) })
     .then(() => true)
     .catch(() => false);
 }
@@ -5693,8 +5705,10 @@ async function selectRequestedPackages(page, requested, cards = []) {
   return details.join("; ");
 }
 
-async function selectPackageCard(page, item, cards = []) {
-  const candidate = resolvePackageCardCandidate(await renderedPackageCardCandidates(page), item);
+// `takes` limits the search to the cards the caller can use.
+async function selectPackageCard(page, item, cards = [], takes = () => true) {
+  const offered = async () => (await renderedPackageCardCandidates(page)).filter(takes);
+  const candidate = resolvePackageCardCandidate(await offered(), item);
   const selector = packageCardClickSelector(candidate);
   const target = page.locator(selector).first();
   const perpetual = await scrollControlIntoView(target);
@@ -5708,7 +5722,7 @@ async function selectPackageCard(page, item, cards = []) {
   }
   // Re-read after the click. Dynamic selectors may rewrite bundle contents;
   // the composition at submit time, not the pre-click markup, is the proof.
-  const selected = resolvePackageCardCandidate(await renderedPackageCardCandidates(page), item);
+  const selected = resolvePackageCardCandidate(await offered(), item);
   if (packageCardIdentity(selected) !== packageCardIdentity(candidate)) {
     throw new Error(`--select-package ${item.packageId}: rendered selection changed to a different card after click`);
   }
@@ -5802,6 +5816,10 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         const inUpsell = Boolean(upsellParent && upsellParent !== card);
         standaloneOption = !inSelector && !inUpsell;
         candidate.option_id = optionId;
+        if (inSelector) {
+          candidate.selector_id = selectorParent.getAttribute("data-next-selector") || "default";
+          candidate.deferred = selectorParent.hasAttribute("data-next-defer");
+        }
         if (standaloneOption) candidate.standalone_option = true;
         if (!items && rawItems) candidate.option = {
           rawItems,
@@ -5822,8 +5840,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
           if (optionSelector) {
             if (inSelector) {
               const selectorId = selectorParent.getAttribute("data-next-selector") || "";
-              const selectorPrefix = selectorId ? `[data-next-selector="${esc(selectorId)}"]` : "[data-next-selector]";
-              candidate.click_selector = `${selectorPrefix} ${optionSelector}`;
+              candidate.click_selector = `[data-next-selector="${esc(selectorId)}"] ${optionSelector}`;
             } else {
               candidate.click_selector = optionSelector;
             }
@@ -6471,6 +6488,10 @@ async function clickCreditPaymentMethod(page) {
 // A checkout form in SDK 0.5 markup.
 const SDK_05_CHECKOUT_FORM_SELECTOR = "form[data-next-checkout]:is([data-next-go], :has([data-next-field]))";
 
+// A typed submit button, but not one in another form of a page that names its
+// checkout form: a coupon's or a newsletter's button submits its own form.
+const TYPED_SUBMIT_SELECTOR = 'button[type="submit"]:not(:root:has(form[data-next-checkout]) form:not([data-next-checkout]) *)';
+
 // The button that pays. A page that marks or types it keeps that choice. The
 // SDK 0.5 guide writes a plain <button> in the checkout form, which a browser
 // submits the form with, so in such a form with neither it is that one, when it
@@ -6478,7 +6499,7 @@ const SDK_05_CHECKOUT_FORM_SELECTOR = "form[data-next-checkout]:is([data-next-go
 // refused by name.
 async function findPayButton(page) {
   await closeAddressAutocomplete(page);
-  const marked = page.locator('button.submit-button[os-checkout-payment="combo"], button[os-checkout-payment="combo"], button[type="submit"]').first();
+  const marked = page.locator(`button.submit-button[os-checkout-payment="combo"], button[os-checkout-payment="combo"], ${TYPED_SUBMIT_SELECTOR}`).first();
   const plain = await marked.count() ? [] : await checkoutSubmitButtons(page, SDK_05_CHECKOUT_FORM_SELECTOR);
   if (plain.length > 1) {
     throw new Error(`the checkout form has ${plain.length} plain buttons (${plain.map(({ text }) => `"${text}"`).join(", ")}) and nothing says which one pays; add type="submit" to the pay button. The checkout was not submitted`);
@@ -6486,7 +6507,7 @@ async function findPayButton(page) {
   const button = plain[0]?.button || marked;
   await button.waitFor({ state: "visible" }).catch((error) => {
     if (error?.name !== "TimeoutError") throw error;
-    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" or os-checkout-payment="combo" and, in an SDK 0.5 checkout form on a page with neither, a plain <button> that is not a wallet, option or discount-code button. The checkout was not submitted');
+    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" (not in another form) or os-checkout-payment="combo" and, in an SDK 0.5 checkout form on a page with neither, a plain <button> that is not a wallet, option or discount-code button. The checkout was not submitted');
   });
   return { button, detail: plain.length ? `clicked "${plain[0].text || "(no text)"}", taken as the pay button` : null };
 }
@@ -8628,7 +8649,9 @@ function summarizeResponseBody(body, { status = null } = {}) {
 
 async function clickVisibleControlByText(page, pattern, { within = null } = {}) {
   const root = within ? page.locator(within) : page;
-  const controls = root.locator('button:visible, a:visible, [role="button"]:visible, input[type="submit"]:visible, input[type="button"]:visible, div[class*="button"]:visible, div[class*="btn"]:visible');
+  // Never a wallet button, nor the box around one: a press lands in its middle.
+  const controls = root.locator(["button", "a", '[role="button"]', 'input[type="submit"]', 'input[type="button"]', 'div[class*="button"]', 'div[class*="btn"]']
+    .map((control) => `${control}:visible${NOT_WALLET}:not(:has([data-next-express-checkout]))`).join(", "));
   const count = await controls.count();
   for (let index = 0; index < count; index += 1) {
     const control = controls.nth(index);

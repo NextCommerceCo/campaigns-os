@@ -280,15 +280,26 @@ async function payButtonOn(payBlock, { edit = (html) => html, timeout = 500, lat
   }
 }
 
-for (const [name, payBlock, expected] of [
+// A typed button in another form, open or closed, is no pay button.
+const TYPED_APPLY = (html) => html.replace("<button>Apply</button>", '<button type="submit">Apply</button>');
+const CLOSED_POPUP = (html) => html.replace('<form id="newsletter">', '<form id="newsletter" style="display:none"><button type="submit">Subscribe</button>');
+const PAY_NOW = '<button type="submit">Pay now</button>';
+
+for (const [name, payBlock, expected, edit] of [
   ["the guide's plain button", PAY, "Complete order"],
   ["the plain button among a checkout's other buttons", `${OTHER_BUTTONS}${COUPON_BOX}${PAY}`, "Complete order"],
   ["a plain button after a consent checkbox named like a promo code", `<label><input type="checkbox" name="promo_emails"> Offers</label>${PAY}`, "Complete order"],
   ["a typed pay button, before any plain one", '<button>Show summary</button><button type="submit">Pay now</button>', "Pay now"],
   ["a marked pay button, before any plain one", '<button>Show summary</button><button os-checkout-payment="combo">Pay now</button>', "Pay now"],
+  ["the plain button, below a coupon form with a typed one", PAY, "Complete order", TYPED_APPLY],
+  ["the plain button, below a closed popup with a typed one", PAY, "Complete order", CLOSED_POPUP],
+  ["a typed pay button, below a coupon form with a typed one", PAY_NOW, "Pay now", TYPED_APPLY],
+  ["a marked pay button, below a coupon form with a typed one", PAY.replace(">", ' os-checkout-payment="combo">'), "Complete order", TYPED_APPLY],
+  ["a typed pay button outside every form", "", "Pay now", (html) => html.replace("<button>Menu</button>", PAY_NOW)],
+  ["a typed pay button on a page that marks no form as the checkout", PAY_NOW, "Pay now", (html) => html.replace("<form data-next-checkout", "<form")],
 ]) {
   browserTest(`SDK 0.5 pay button: ${name} is the one`, async () => {
-    assert.equal(await payButtonOn(payBlock), expected);
+    assert.equal(await payButtonOn(payBlock, { edit }), expected);
   });
 }
 

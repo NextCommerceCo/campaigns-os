@@ -1866,11 +1866,11 @@ test("SDK 0.5 option cards and order.lines receipts are recognized by browser QA
     selectPackageCard,
   } = __qaBrowserTestHooks;
 
-  const selectorRoot = { getAttribute: (name) => (name === "data-next-selector" ? "tiers" : null) };
-  const makeOption = (items, id, multiplier = "1") => ({
+  const selectorRoot = (id, defer = false) => ({ getAttribute: (name) => (name === "data-next-selector" ? id : null), hasAttribute: (name) => defer && name === "data-next-defer" });
+  const makeOption = (items, id, multiplier = "1", root = selectorRoot("tiers")) => ({
     closest(query) {
       if (query.includes("[data-next-option]")) return this;
-      if (query === "[data-next-selector]") return selectorRoot;
+      if (query === "[data-next-selector]") return root;
       return null;
     },
     hasAttribute(name) { return name === "data-next-option" || name === "data-next-items"; },
@@ -1913,6 +1913,14 @@ test("SDK 0.5 option cards and order.lines receipts are recognized by browser QA
   assert.deepEqual(candidates[1].items, [{ package_id: "101", quantity: 2 }]);
   await selectPackageCard(page, { packageId: "101", quantity: 2, quantityExplicit: true });
   assert.deepEqual(clicks, ['[data-next-selector="tiers"] [data-next-option="double"][data-next-items="101"]']);
+  // A selector without an id is "default", and its card is clicked in it, not
+  // in the first selector on the page.
+  optionNodes.push(makeOption("101", "101", "1", selectorRoot("", true)));
+  const placed = ({ selector_id, deferred, click_selector }) => ({ selector_id, deferred, click_selector });
+  assert.deepEqual((await renderedPackageCardCandidates(page)).filter((card) => card.option_id === "101").map(placed), [
+    { selector_id: "tiers", deferred: false, click_selector: '[data-next-selector="tiers"] [data-next-option="101"][data-next-items="101"]' },
+    { selector_id: "default", deferred: true, click_selector: '[data-next-selector=""] [data-next-option="101"][data-next-items="101"]' },
+  ]);
 
   const { vmPage } = await import("./readability-harness.test.mjs");
   const receiptVm = vmPage({

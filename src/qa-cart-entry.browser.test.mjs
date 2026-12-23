@@ -423,6 +423,29 @@ browserTest("landing-entry-empty-cart: an empty cart at submit time fails by nam
   assert.equal(assertion.evidence.order_creation.action, "rerun", "a not_created failure keeps its bounded re-run");
 });
 
+// SDK 0.5 has no getCartCount(): its cart is in next.snapshot().
+const sdk05Cart = (html) => html.replace("</body>", `<script>
+  var read = window.nextDebug.stores.cart.getState;
+  window.next = { snapshot: function () { return { cart: { lines: read().items.map(function (item) { return { package_id: Number(item.packageId), quantity: item.quantity }; }) } }; } };
+  delete window.nextDebug;
+</script></body>`);
+
+browserTest("SDK 0.5: an empty cart at submit time fails by name and clicks nothing, and a filled one is ordered", async () => {
+  const edit = { landing: sdk05Cart, checkout: sdk05Cart };
+  const empty = await runFixture("landing-entry-empty-cart", { edit });
+  assert.match(stepsByName(empty.steps).order_submitted.error, /^cart_empty_before_submit: SDK cart holds 0 item\(s\) at submit time \(read from window\.next\)/);
+  assert.equal(empty.server.orders.length, 0, "no order was posted");
+  assert.equal(empty.assertion.evidence.order_creation.classification, "not_created");
+  assert.equal(empty.assertion.evidence.order_creation.submissions_reserved, 0);
+
+  const filled = await runFixture("landing-entry", { edit });
+  const byName = stepsByName(filled.steps);
+  assert.equal(byName.entered_via_landing.evidence.sdk_ready, true);
+  assert.deepEqual(byName.order_submitted.evidence.cart_before_submit, { empty: false, source: "window.next", count: 1, line_count: 1, package_ids: ["1"] });
+  assert.equal(filled.server.orders.length, 1, "exactly one order was posted");
+  assert.equal(filled.assertion.status, "pass", filled.assertion.actual);
+});
+
 // Landing pages as the SDK 0.5 guide writes them. A selector's pick is the
 // cart, so a plain link moves on; with data-next-defer it is only remembered
 // until an addItem button names the selector. The add-on button and the order
@@ -438,13 +461,18 @@ const BUY_PICK = '<button data-next-action="addItem" data-next-selector-id="main
 const ADD_AND_LEAVE = '<button data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-go="/x/receipt/">Add to cart</button>';
 const landingWith = (markup) => ({ landing: (html) => html.replace(/<button type="button" data-next-action="add-to-cart".*<\/button>/, markup) });
 
-for (const [name, markup, args, kind, line] of [
+for (const [name, markup, args, kind, ...lines] of [
   ["a selector and a plain link", `${ADD_ON}${BUMP}${PICKER}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["a selector's other option, asked for with --select-package,", `${PICKER}${CONTINUE}`, { "select-package": "1:1" }, "checkout_button", ["Package 1", 1]],
   ["an addItem button with its own package", '<button data-next-action="addItem" data-next-package-id="1" data-next-quantity="2" data-next-replace data-next-go="/x/checkout/">Buy now</button>', {}, "add_to_cart", ["Package 1", 2]],
   ["a link beside an addItem button that opens another page", `${ADD_AND_LEAVE}<a href="/x/checkout/?forcePackageId=1">Buy now</a>`, {}, "checkout_link", ["Package 1", 1]],
   ["a picked option's plain link beside a button that opens another page", `${PICKER}${ADD_AND_LEAVE.replace('data-next-package-id="1"', 'data-next-selector-id="main"')}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["an addItem button that names a deferred selector", `<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${CONTINUE}${DEFERRED_PICKER}${BUY_PICK}`, {}, "checkout_button", ["Package 1", 3]],
+  ["a selector and a plain link, below a deferred selector the link does not use,", `${CONTINUE}<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${PICKER}`, {}, "checkout_button", ["Package 1", 3]],
+  ["a plain link below one whose click the SDK stops for another action", `${PICKER}<a href="/x/checkout/" data-next-action="removeItem" data-next-package-id="9" onclick="event.preventDefault()">Remove</a>${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
+  ["an addItem button whose second item is asked for with --select-package", '<button data-next-action="addItem" data-next-items="9, 1x3" data-next-go="/x/checkout/">Buy the kit</button>', { "select-package": "1:3" }, "add_to_cart", ["Package 9", 1], ["Package 1", 3]],
+  ["a forcePackageId link whose second package is asked for with --select-package", '<a href="/x/checkout/?forcePackageId=9:1,1:3">Buy the kit</a>', { "select-package": "1:3" }, "checkout_link", ["Package 9", 1], ["Package 1", 3]],
+  ["an addItem button whose next page forces the package --select-package asks for", '<button data-next-action="addItem" data-next-package-id="9" data-next-go="/x/checkout/?forcePackageId=1:2">Buy now</button>', { "select-package": "1:2" }, "add_to_cart", ["Package 1", 2]],
 ]) {
   browserTest(`SDK 0.5 guide landing page: ${name} fills the cart, and the order carries the pick`, async () => {
     const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args });
@@ -453,8 +481,32 @@ for (const [name, markup, args, kind, line] of [
     assert.equal(byName.entered_via_landing.evidence.control_kind, kind);
     assert.equal(byName.entered_via_landing.evidence.package_id, "1");
     assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
-    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [[line]]);
+    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [lines]);
     assert.equal(assertion.status, "pass", assertion.actual);
+  });
+}
+
+// Two offers on one landing page, each with a button of its own. The order
+// must hold only what the pressed button sells, and be checked only by that.
+const offer = (id, ...options) => `<div data-next-selector="${id}" data-next-defer>${options.map((items, index) => `<div data-next-option="${index}" data-next-items="${items}">${items}</div>`).join("")}</div><button data-next-action="addItem" data-next-selector-id="${id}" data-next-go="/x/checkout/">Buy ${id}</button>`;
+
+for (const [name, markup, args, button, lines] of [
+  ["a kit first, and the package asked for alone", offer("kit", "1, 2") + offer("single", "1x2", "1"), { "select-package": "1:1" }, "Buy single", [["Package 1", 1]]],
+  ["a kit with two of it first, and the package asked for alone", offer("kit", "1x2, 2") + offer("single", "1x2", "1"), { "select-package": "1:1" }, "Buy single", [["Package 1", 1]]],
+  ["the package asked for alone in both", offer("first", "1x2", "1") + offer("second", "1x3", "1"), { "select-package": "1:1" }, "Buy first", [["Package 1", 1]]],
+  ["the kit asked for by its own package", offer("single", "1") + offer("kit", "1, 2"), { "select-package": "2" }, "Buy kit", [["Package 1", 1], ["Package 2", 1]]],
+  ["the same package at another quantity in the other, and nothing asked for", offer("first", "1x2", "1") + offer("second", "1x3", "1"), {}, "Buy first", [["Package 1", 2]]],
+]) {
+  browserTest(`SDK 0.5 landing page with two offers, ${name}: the right one is bought, and the order check passes`, async () => {
+    const catalogue = (html) => html.replace("</body>", `<script>fetch("${CATALOGUE_PATH}");</script></body>`);
+    const { result, steps, assertion, server } = await runFixture("landing-entry", { edit: { ...landingWith(markup), checkout: catalogue }, args });
+    const byName = stepsByName(steps);
+    assert.equal(byName.entered_via_landing.status, "ok", byName.entered_via_landing.error);
+    assert.equal(byName.entered_via_landing.evidence.control_text, button);
+    assert.deepEqual(server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity])), [lines]);
+    assert.equal(assertion.status, "pass", assertion.actual);
+    const parity = result.assertions.find((entry) => entry.id === "browser-order-display-parity:checkout");
+    assert.equal(parity.status, "pass", parity.actual);
   });
 }
 
@@ -466,6 +518,8 @@ for (const [name, markup, args, message] of [
   ["an addItem button that opens no page", ADD_ON, {}, /no add-to-cart control/],
   ["an addItem button that names a selector the page does not have", `${DEFERRED_PICKER}${BUY_PICK.replace('"main"', '"mian"')}`, {}, /no add-to-cart control/],
   ["an addItem button that adds another quantity than --select-package asks for", '<button data-next-action="addItem" data-next-items="1x3" data-next-go="/x/checkout/">Buy 3</button>', { "select-package": "1:1" }, /add quantity 3, not 1/],
+  ["an addItem button whose next page forces another package than --select-package asks for", '<button data-next-action="addItem" data-next-package-id="1" data-next-go="/x/checkout/?forcePackageId=9">Buy now</button>', { "select-package": "1" }, /carries package 1 \(rendered: 9\)/],
+  ["an addItem button that names a selector, when its next page forces another package than --select-package asks for,", `${DEFERRED_PICKER}${BUY_PICK.replace("/x/checkout/", "/x/checkout/?forcePackageId=9")}`, { "select-package": "1:1" }, /carries package 1 \(rendered: 9\)/],
 ]) {
   browserTest(`SDK 0.5 landing page: ${name} is no way into the checkout, and no order starts`, async () => {
     const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args });
@@ -503,6 +557,19 @@ browserTest("SDK 0.5 guide checkout: the plain pay button places the order", asy
   assert.equal(assertion.status, "pass", assertion.actual);
 });
 
+// Another form's button does something else, whatever its type says.
+browserTest("SDK 0.5 guide landing page and checkout, with a typed Apply button in a coupon form above: the pay button places the order", async () => {
+  const coupon = '<form data-next-action="applyCoupon" onsubmit="return false"><input data-next-field="code"><button type="submit">Apply</button></form>';
+  const { steps, assertion, server } = await runFixture("landing-entry", {
+    edit: { ...landingWith(`${PICKER}${CONTINUE}`), checkout: (html) => guideCheckout(html).replace("<form data-next-checkout", `${coupon}$&`) },
+  });
+  const byName = stepsByName(steps);
+  assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
+  assert.equal(byName.order_submitted.detail, 'clicked "Complete order", taken as the pay button');
+  assert.equal(server.orders.length, 1, "exactly one order was posted");
+  assert.equal(assertion.status, "pass", assertion.actual);
+});
+
 browserTest("SDK 0.5 guide checkout whose pay button is hidden: another plain button is not pressed in its place", async () => {
   const { steps, assertion, server } = await runFixture("landing-entry", {
     edit: { checkout: (html) => guideCheckout(html).replace("<button>Complete order</button>", '<button>Show summary</button><button style="display:none">Complete order</button>') },
@@ -529,6 +596,30 @@ browserTest("SDK 0.5 guide checkout with no pay button: the run says so, and nev
   assert.equal(assertion.status, "fail");
   assert.match(assertion.actual, /no visible pay button on the checkout/);
   assert.doesNotMatch(assertion.actual, /the checkout was submitted/);
+  assert.equal(assertion.evidence.order_creation.classification, "not_created");
+  assert.equal(assertion.evidence.order_creation.submissions_reserved, 0);
+});
+
+// The step's time limit does not stop the look for the button, and the page
+// stays open a moment longer. An order placed then is one the run says does not
+// exist, so it places a second.
+browserTest("a pay button that turns up after the submit step has ended is not pressed, and no order starts", async (t) => {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  const pages = Object.getPrototypeOf(await browser.newPage());
+  await browser.close();
+  const { close } = pages;
+  t.mock.method(pages, "close", async function (...options) {
+    await this.evaluate(() => { document.querySelector("form button").style.display = ""; });
+    await this.waitForTimeout(1500);
+    return close.apply(this, options);
+  });
+  const { steps, assertion, server } = await runFixture("checkout-selector", {
+    edit: { checkout: (html) => html.replace('<button type="submit">', '<button type="submit" style="display:none">') },
+    args: { "step-timeout-ms": 8000, "max-order-creations": 2 },
+  });
+  assert.equal(stepsByName(steps).order_submitted.status, "timeout");
+  assert.equal(server.orders.length, 0, "no order was posted");
   assert.equal(assertion.evidence.order_creation.classification, "not_created");
   assert.equal(assertion.evidence.order_creation.submissions_reserved, 0);
 });
@@ -760,6 +851,18 @@ browserTest("SDK 0.5 guide split checkout: each data-next-step form leads on, an
   assert.equal(byName.order_submitted.status, "ok", byName.order_submitted.error);
   assert.equal(server.orders.length, 1, "exactly one order, placed from the payment page");
   assert.equal(result.assertions.find((entry) => entry.id === "browser-test-order:checkout")?.status, "pass");
+});
+
+// A page that shows no email box yet: the run presses the first button that
+// says checkout or continue to get to the form. Here that is the wallet's box.
+browserTest("SDK 0.5 split checkout: a wallet button that says checkout is not pressed to get to the form", async () => {
+  const wallet = (html) => guideStep(html).replace("<div data-next-express>", '<div data-next-express class="buttons">').replace(">PayPal</button>", ' style="width:100%">Checkout with PayPal</button>');
+  const folded = (html) => wallet(html).replace(/<input data-next-checkout-field="email"[^>]*>/, "<details><summary>Email</summary>$&</details>");
+  for (const [information, ...expected] of [[folded, 0, "fail", "not_created"], [wallet, 1, "pass", undefined]]) {
+    const { result, server } = await runMultiStep("three-step-checkout", threeStepTopologies, {}, { ...guideSteps, information });
+    const { status, actual, evidence } = result.assertions.find((entry) => entry.id === "browser-test-order:checkout");
+    assert.deepEqual([server.orders.length, status, evidence.order_creation?.classification], expected, actual);
+  }
 });
 
 const SUMMARY = "<button>Show summary</button>";

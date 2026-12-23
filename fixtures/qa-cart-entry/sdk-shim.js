@@ -8,9 +8,9 @@
 //   2. `[data-next-action="add-to-cart"]` adds `data-next-package-id` to the
 //      cart and navigates to `data-next-url`. A control with no package id
 //      navigates without adding anything (the empty-cart fixture).
-//   3. `?forcePackageId=<id>:<qty>` on arrival pre-loads the cart, and a
-//      pre-selected `[data-next-selector-card]` on checkout is the default
-//      selection.
+//   3. `?forcePackageId=<id>:<qty>,<id>:<qty>` on arrival replaces the cart
+//      with those packages, and a pre-selected `[data-next-selector-card]` on
+//      checkout is the default selection.
 //   4. The checkout submit posts `/api/v1/orders/` and lands on the receipt —
 //      and, like the SDK, does nothing at all when the cart is empty. The
 //      receipt reads the order back by ref_id.
@@ -52,8 +52,8 @@
 
   var forced = new URLSearchParams(location.search).get("forcePackageId");
   if (forced) {
-    var parts = forced.split(":");
-    add(parts[0], parts[1] || 1);
+    write([]);
+    forced.split(",").forEach(function (part) { add(part.split(":")[0], part.split(":")[1]); });
   }
 
   // A checkout that selects for itself: the pre-selected card is the cart, the
