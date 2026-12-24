@@ -1,24 +1,22 @@
 // Real-browser proof for the cart entry step on select pages and in checkouts
-// of several steps. The other cases are in qa-cart-entry.browser.test.mjs and
-// qa-cart-entry-picks.browser.test.mjs. A file runs its tests one after another,
-// so one file for all of them would take three times as long.
+// of several steps. The other cases are in qa-cart-entry.browser.test.mjs. A
+// file runs its tests one after another, so one file for all of them would
+// take twice as long.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { runBrowserTestOrders } from "./qa-browser.mjs";
 import {
+  ARGS,
   BUY_PICK,
   CATALOGUE_PATH,
   chromiumAvailable,
   CONTINUE,
   landingWith,
-  orderedLines,
   runFixture,
-  runMultiStep,
-  selectTopologies,
+  serveFixture,
   stepsByName,
-  threeStepTopologies,
-  TIER,
   topologies,
 } from "./qa-cart-entry-fixtures.mjs";
 
@@ -26,6 +24,36 @@ const available = await chromiumAvailable();
 const browserTest = available ? test : test.skip;
 if (!available) {
   test.skip("Playwright Chromium is unavailable; browser-backed cart-entry proof skipped (run `npm run qa:install-browser`)", () => {});
+}
+
+// Multi-step checkout (campaigns-os#641). The topologies are the shapes
+// extractTopologies emits for a v5 spec: page_type is the spec type.
+function selectTopologies(base) {
+  return [{ funnel_id: "default", funnel_name: "Default", pages: [
+    { page_id: "select", page_type: "select", order: 1, is_entry: true, url: `${base}/x/select/`, expected_next_url: `${base}/x/checkout/` },
+    { page_id: "checkout", page_type: "checkout", order: 2, url: `${base}/x/checkout/`, expected_next_url: `${base}/x/receipt/` },
+    { page_id: "receipt", page_type: "receipt", order: 3, url: `${base}/x/receipt/` },
+  ] }];
+}
+
+function threeStepTopologies(base) {
+  return [{ funnel_id: "default", funnel_name: "Default", pages: [
+    { page_id: "information", page_type: "checkout_step", order: 1, url: `${base}/x/information/`, expected_next_url: `${base}/x/shipping/` },
+    { page_id: "shipping", page_type: "checkout_step", order: 2, url: `${base}/x/shipping/`, expected_next_url: `${base}/x/billing/` },
+    { page_id: "billing", page_type: "checkout", order: 3, url: `${base}/x/billing/`, expected_next_url: `${base}/x/receipt/` },
+    { page_id: "receipt", page_type: "receipt", order: 4, url: `${base}/x/receipt/` },
+  ] }];
+}
+
+async function runMultiStep(name, topologiesFor, args = {}, edit = {}, charge = undefined) {
+  const server = await serveFixture(name, { edit, charge });
+  try {
+    const result = await runBrowserTestOrders(topologiesFor(server.base), { ...ARGS, ...args }, `qa-multi-step-${name}`);
+    const order = result.orders[0];
+    return { result, order, steps: order?.evidence?.steps || [], server };
+  } finally {
+    await server.close();
+  }
 }
 
 browserTest("select → checkout: bundle cards plus a checkout button enter the cart, and the order is placed on the Checkout", async () => {
@@ -58,7 +86,8 @@ browserTest("select → checkout with --select-package: a checkout button whose 
   assert.equal(server.orders.length, 0);
 });
 
-// An older select page, with another offer beside its cards.
+// An older select page as SDK 0.4 reads it, with another offer beside its cards.
+const TIER = (id, items) => `<div class="card" data-next-bundle-card data-next-bundle-id="${id}" data-next-bundle-items='${JSON.stringify(items)}'>${id}<b data-next-package-id="2"></b></div>`;
 const TIERS = TIER("one", [{ packageId: 2, quantity: 1 }]) + TIER("two", [{ packageId: 2, quantity: 2 }]).replace('"card"', '"card next-selected"');
 const SHUT = ' style="display:none"';
 const KIT = '<a href="/x/checkout/?forcePackageId=9:1,2:1">Buy the kit</a>';
@@ -82,6 +111,8 @@ for (const [name, other, args, quantity] of [
   });
 }
 
+const orderedLines = (server) => server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity]));
+
 browserTest("select → checkout, a bundle card that sells its items twice (data-next-quantity): it is bought for two units, and the kit link beside it for one", async () => {
   const card = TIER("double", [{ packageId: 2, quantity: 1 }]).replace(" data-next-bundle-id", ' data-next-quantity="2"$&');
   const select = (html) => html.replace(/<div class="card[^]*<\/div>/, card).replace(/<a href=.*<\/a>/, KIT);
@@ -95,6 +126,28 @@ browserTest("select → checkout, a bundle card that sells its items twice (data
   const one = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2:1" }, { select });
   assert.deepEqual(orderedLines(one.server), [[["Package 9", 1], ["Package 2", 1]]]);
 });
+
+// A pick can change the page around the checkout button, and another offer's
+// button then lies where it was.
+const THREE_CASES = '<button data-next-action="checkout" data-next-url="/x/checkout/" onclick="next.swapCart([{ packageId: 9, quantity: 3 }])">Buy three cases</button>';
+for (const [name, onPick, lines] of [
+  ["takes a link above the button off the page: the button itself is pressed", "sizes.remove();", [[["Package 2", 1]]]],
+  ["hides the button for a moment: it is waited for", "buy.hidden = true; setTimeout(() => { buy.hidden = false; }, 1500);", [[["Package 2", 1]]]],
+  ["lays another offer's button over it: the step stops, and no order starts", 'buy.nextElementSibling.style.cssText = "position: fixed; inset: 0";', []],
+  ["draws the button anew below another offer's: the step stops, and no order starts", "const old = buy; old.nextElementSibling.after(old.cloneNode(true)); old.remove();", []],
+]) {
+  browserTest(`select → checkout, a pick that ${name}`, async () => {
+    const cards = TIER("one", [{ packageId: 1, quantity: 1 }]).replace('"2"', '"1"') + TIER("two", [{ packageId: 2, quantity: 1 }]);
+    const select = (html) => html.replace(/<a href=.*<\/a>/, "")
+      .replace(/<div class="card[^]*<\/div>/, `<a id="sizes" href="#sizes">Sizes</a>${cards}`)
+      .replace(/<button(.*<\/button>)/, `<button id="buy"$1${THREE_CASES}
+        <script>document.querySelectorAll(".card")[1].addEventListener("click", () => { ${onPick} });</script>`);
+    const { steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2" }, { select });
+    const { status, error } = stepsByName(steps).entered_via_landing;
+    assert.deepEqual([status, orderedLines(server)], [lines.length ? "ok" : "failed", lines], error);
+    if (!lines.length) assert.match(error, /^cart_entry_control_missing: "Checkout now" could not be pressed/);
+  });
+}
 
 for (const [name, wrap] of [
   ["in a closed popup", (card) => `<div${SHUT}>${card}</div>`],
@@ -111,18 +164,14 @@ for (const [name, wrap] of [
 
 // Clicking such a card leaves the cart as it was, so the order would hold
 // another package, or the other card's two units.
-for (const [name, attrs, [packageId, quantity], cards = TIER("waiting", [{ packageId: 2, quantity: 1 }])] of [
+for (const [name, attrs, [packageId, quantity]] of [
   ["whose pick waits for its own button, beside another package", 'data-next-bundle-selector data-next-selection-mode="select"', [1, 1]],
   ["whose pick waits for its own button, beside two units", 'data-next-bundle-selector data-next-selection-mode="select"', [2, 2]],
   ["of an upsell, beside two units", 'data-next-upsell="offer"', [2, 2]],
-  ["whose pick waits for its own button, above the one with its bundle id", 'data-next-bundle-selector data-next-selection-mode="select"', [1, 1],
-    `${TIER("waiting", [{ packageId: 2, quantity: 3 }])}</div><div data-next-bundle-selector>${TIER("waiting", [{ packageId: 2, quantity: 1 }])}`],
-  ["below an SDK 0.5 option that waits for its button and kept its bundle id", 'data-next-selector="extra" data-next-defer', [1, 1],
-    `<div data-next-option="none" data-next-items="9">None</div><div data-next-option="two" data-next-items="2" data-next-bundle-id="waiting">2</div></div><div data-next-bundle-selector>${TIER("waiting", [{ packageId: 2, quantity: 1 }])}`],
 ]) {
   browserTest(`select → checkout, a card ${name}: --select-package refuses it by name, and no order starts`, async () => {
     const inCart = TIER("in-cart", [{ packageId, quantity }]).replace('"2"', `"${packageId}"`).replace('"card"', '"card next-selected"');
-    const waiting = `<div ${attrs}>${cards}</div>`;
+    const waiting = `<div ${attrs}>${TIER("waiting", [{ packageId: 2, quantity: 1 }])}</div>`;
     const select = (html) => html.replace(/<div class="card[^]*<\/div>/, inCart + waiting).replace(/<a href=.*<\/a>/, "");
     const { steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2" }, { select });
     assert.equal(stepsByName(steps).entered_via_landing.status, "failed");

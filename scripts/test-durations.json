@@ -267,7 +267,6 @@
     "src/qa-analytics-partial-scope.browser.test.mjs": 18.1,
     "src/qa-browser-netlify-drawer.browser.test.mjs": 8.8,
     "src/qa-bundle-order.browser.test.mjs": 382.7,
-    "src/qa-cart-entry-picks.browser.test.mjs": 800,
     "src/qa-cart-entry-steps.browser.test.mjs": 505.9,
     "src/qa-cart-entry.browser.test.mjs": 482,
     "src/qa-commerce-structure.browser.test.mjs": 450.4,

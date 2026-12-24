@@ -157,8 +157,8 @@
   });
 
   // `getCartCount()` is the store's totalQuantity. `getCartData().cartLines`
-  // is deliberately not provided: before SDK 0.4.37 it is always [], so the
-  // runner must never take it for proof (campaign-cart#36).
+  // is deliberately not provided: on the real SDK it is always [] and the
+  // runner must never read it (campaign-cart#36).
   //
   // `swapCart(items)` replaces the cart with the page's own lines, the way a
   // configurator page writes a cart no SDK control can express.

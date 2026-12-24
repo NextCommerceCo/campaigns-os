@@ -8,8 +8,7 @@
 // Chromium is not part of `npm ci --ignore-scripts`, so the whole file skips
 // when it cannot launch locally. The browser CI lane requires Chromium. The browser-free halves of the same logic are
 // covered unconditionally in qa-cart-entry.test.mjs. Select pages and checkouts
-// of several steps are in qa-cart-entry-steps.browser.test.mjs, and what a pick
-// changes on the page is in qa-cart-entry-picks.browser.test.mjs.
+// of several steps are in qa-cart-entry-steps.browser.test.mjs.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +20,6 @@ import {
   CATALOGUE_PATH,
   chromiumAvailable,
   CONTINUE,
-  guideCheckout,
   landingWith,
   runFixture,
   serveFixture,
@@ -361,6 +359,12 @@ browserTest("SDK 0.5 landing page: an addItem button that opens another page, wi
   assert.equal(assertion.status, "fail");
 });
 
+// A checkout as the SDK 0.5 guide writes it: a bare data-next-checkout form
+// that ends in a plain <button>, which a browser submits the form with.
+const guideCheckout = (html) => html
+  .replace("<form data-fixture-checkout>", '<form data-next-checkout data-next-go="/x/receipt/" data-fixture-checkout>')
+  .replace('<button type="submit">Complete order</button>', "<button>Complete order</button>");
+
 browserTest("SDK 0.5 guide checkout: the plain pay button places the order", async () => {
   const { steps, assertion, server } = await runFixture("landing-entry", { edit: { checkout: guideCheckout } });
   const byName = stepsByName(steps);
@@ -436,6 +440,20 @@ browserTest("a pay button that turns up after the submit step has ended is not p
   assert.equal(assertion.evidence.order_creation.classification, "not_created");
   assert.equal(assertion.evidence.order_creation.submissions_reserved, 0);
 });
+
+// Clicking such a card leaves the cart as it was, with package 1 in it.
+for (const [name, markup] of [
+  ["an older selector", `<section data-next-bundle-selector data-next-selection-mode="select"><div class="card" data-next-bundle-card data-next-bundle-id="extra" data-next-bundle-items='[{"packageId":3,"quantity":1}]'>Add one</div></section>`],
+  ["an SDK 0.5 selector", '<div data-next-selector="extra" data-next-defer><div data-next-option="none" data-next-items="9">None</div><div data-next-option="extra" data-next-items="3">Add one</div></div>'],
+]) {
+  browserTest(`checkout-selector with --select-package, a card of ${name} whose pick waits for its own button: it is refused by name, and no order starts`, async () => {
+    const checkout = (html) => html.replace("<aside", `${markup}$&`);
+    const { steps, assertion, server } = await runFixture("checkout-selector", { edit: { checkout }, args: { "select-package": "3" } });
+    assert.match(stepsByName(steps).selected_bundle.error, /^--select-package 3: the pick of .+ waits for a button of its own/);
+    assert.equal(server.orders.length, 0, "no order was posted");
+    assert.equal(assertion.evidence.order_creation.classification, "not_created");
+  });
+}
 
 browserTest("no-entry-resolvable: no selector on checkout and no entry page is a named failure at the entry step, not a step timeout", async () => {
   const started = Date.now();

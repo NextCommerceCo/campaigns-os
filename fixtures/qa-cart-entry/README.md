@@ -27,8 +27,8 @@ it reproduces only the cart read, the add-to-cart navigation, the
 | `checkout-script-cart-unmarked` | (none) | `checkout-script-cart` without the marker | `cart_entry_unresolved` at the entry step, nothing submitted |
 | `three-step-checkout` | (none; the path starts on its first `checkout_step`) | step pages (`information`, `shipping`) whose forms carry `data-next-checkout-step`, then the Checkout (`billing`) | `entered_via_landing` skipped, one `checkout_step_submitted` rung per step landing on its declared next page, the order placed from `billing`; the SDK 0.5 tests rewrite the same pages to `data-next-step` and `data-next-go` as they are served |
 
-Served by `src/qa-cart-entry-fixtures.mjs` on a local port under `/x/`, for the
-browser tests `src/qa-cart-entry*.browser.test.mjs`.
+Served by `src/qa-cart-entry-fixtures.mjs` on a local port under `/x/`, for
+`src/qa-cart-entry.browser.test.mjs` and `src/qa-cart-entry-steps.browser.test.mjs`.
 The checkout pages also render an order-bump toggle carrying
 `data-next-package-id` inside the cart summary, so the fixtures prove that a
 bump or a summary row is not mistaken for a main-cart selection surface.

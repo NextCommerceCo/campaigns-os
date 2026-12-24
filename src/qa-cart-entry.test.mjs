@@ -10,13 +10,11 @@ import {
   assessCartBeforeSubmit,
   cartEntryHrefFor,
   cartEntryControlsScript,
-  cartHoldsItems,
   checkoutSelectionSurfaceScript,
   chooseCartEntryControl,
   codedError,
   isCartEntryCode,
   resolveCartEntryPage,
-  sdkCartUnitsScript,
   summarizeSelectionSurface,
   UNDECLARED_ROUTE_ATTRIBUTES,
 } from "./qa-cart-entry.mjs";
@@ -668,28 +666,6 @@ test("the pre-submit guard trusts the SDK read first, the cart API second, and n
   const unknown = assessCartBeforeSubmit({ readable: false }, null);
   assert.equal(unknown.empty, false, "an unreadable cart is not proof of an empty one; the submit proceeds and the platform decides");
   assert.equal(unknown.unreadable, true);
-});
-
-test("the cart's packages are read from the SDK's own lines, and a list an older SDK leaves empty is not taken for an empty cart", () => {
-  const unitsIn = (window) => JSON.stringify(vm.runInNewContext(`(${sdkCartUnitsScript()})()`, { window }));
-  const current = (lines) => ({ next: { snapshot: () => ({ cart: { lines } }) } });
-  const older = (cartLines, count) => ({ next: { getCartCount: () => count, getCartData: () => ({ cartLines }) } });
-  assert.equal(unitsIn(current([{ package_id: 1, quantity: 2 }, { package_id: 1, quantity: 1, is_upsell: true }])), '{"1":3}');
-  assert.equal(unitsIn(current([])), "{}");
-  assert.equal(unitsIn(older([{ packageId: 46, quantity: 1 }], 1)), '{"46":1}');
-  assert.equal(unitsIn(older([], 0)), "{}");
-  assert.equal(unitsIn(older([], 2)), "null");
-  const debug = { stores: { cart: { getState: () => ({ items: [{ packageId: 7, quantity: 2 }] }) } } };
-  assert.equal(unitsIn({ ...older([], 2), nextDebug: debug }), '{"7":2}');
-  assert.equal(unitsIn({ ...older([], 2), nextDebug: { stores: { cart: debug.stores.cart.getState() } } }), '{"7":2}');
-  assert.equal(unitsIn({ ...current([]), nextDebug: debug }), "{}");
-  assert.equal(unitsIn({}), "null");
-});
-
-test("a cart holds a card's pick when it has each of its packages at the card's quantity", () => {
-  const card = [{ package_id: "1", quantity: 1 }, { package_id: "2", quantity: 1 }, { package_id: "1", quantity: 1 }];
-  assert.equal(cartHoldsItems({ 1: 2, 2: 1, 9: 1 }, card), true);
-  for (const units of [{ 1: 1, 2: 1 }, { 1: 3, 2: 1 }, { 1: 2 }, {}, null]) assert.equal(cartHoldsItems(units, card), false);
 });
 
 test("the guard's cart-API fallback reads only responses captured after the checkout was reached", async () => {
