@@ -857,6 +857,50 @@ for (const [name, other, args, quantity] of [
   });
 }
 
+const orderedLines = (server) => server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity]));
+
+browserTest("select → checkout, a bundle card that sells its items twice (data-next-quantity): it is bought for two units, and the kit link beside it for one", async () => {
+  const card = TIER("double", [{ packageId: 2, quantity: 1 }]).replace(" data-next-bundle-id", ' data-next-quantity="2"$&');
+  const select = (html) => html.replace(/<div class="card[^]*<\/div>/, card).replace(/<a href=.*<\/a>/, KIT);
+  const checkout = (html) => html.replace("</body>", `<script>fetch("${CATALOGUE_PATH}");</script></body>`);
+  const two = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2:2" }, { select, checkout });
+  assert.deepEqual(orderedLines(two.server), [[["Package 2", 2]]]);
+  for (const id of ["browser-test-order:checkout", "browser-order-display-parity:checkout"]) {
+    const row = two.result.assertions.find((entry) => entry.id === id);
+    assert.equal(row?.status, "pass", row?.actual);
+  }
+  const one = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2:1" }, { select });
+  assert.deepEqual(orderedLines(one.server), [[["Package 9", 1], ["Package 2", 1]]]);
+});
+
+for (const [name, wrap] of [
+  ["in a closed popup", (card) => `<div${SHUT}>${card}</div>`],
+  ["whose pick waits for its own button", (card) => `<div data-next-bundle-selector data-next-selection-mode="select">${card}</div>`],
+]) {
+  browserTest(`select → checkout, a card ${name} sells the package alone: the visible kit link that holds it is bought`, async () => {
+    const cards = TIER("other", [{ packageId: 1, quantity: 1 }]).replace('"2"', '"1"') + wrap(TIER("apart", [{ packageId: 2, quantity: 1 }]));
+    const select = (html) => html.replace(/<div class="card[^]*<\/div>/, cards).replace(/<a href=.*<\/a>/, KIT);
+    const { steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2" }, { select });
+    assert.equal(stepsByName(steps).entered_via_landing.evidence.control_text, "Buy the kit");
+    assert.deepEqual(orderedLines(server), [[["Package 9", 1], ["Package 2", 1]]]);
+  });
+}
+
+// Both are pressed only by a forced click: the link has no box of its own, and
+// the button never stands still.
+for (const [name, markup] of [
+  ["a link around a floated picture, beside a kit link", `<div style="height:80px"><a href="/x/checkout/?forcePackageId=2:1"><img alt="Buy one" width="200" height="60" style="float:left" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"></a></div>${KIT}`],
+  ["a pulsing button that shows after six seconds", '<style>@keyframes pulse { 50% { transform: scale(1.1) } }</style><button id="late" data-next-action="add-to-cart" data-next-package-id="2" data-next-url="/x/checkout/" style="display:none;animation:pulse 1s infinite">Buy one</button><script>setTimeout(() => { document.getElementById("late").style.display = ""; }, 6000);</script>'],
+]) {
+  browserTest(`landing page with ${name}: it is pressed, and the order carries its package`, async () => {
+    const { steps, assertion, server } = await runFixture("landing-entry", { edit: landingWith(markup), args: { "select-package": "2" } });
+    const byName = stepsByName(steps);
+    assert.equal(byName.entered_via_landing.status, "ok", byName.entered_via_landing.error);
+    assert.deepEqual(orderedLines(server), [[["Package 2", 1]]]);
+    assert.equal(assertion.status, "pass", assertion.actual);
+  });
+}
+
 browserTest("a hidden button over another offer's button: neither is pressed, and no order starts", async () => {
   const place = "position:absolute;left:0;top:0;width:220px;height:48px";
   const button = (id, style) => `<button data-next-action="add-to-cart" data-next-package-id="${id}" data-next-url="/x/checkout/" style="${place};${style}">Buy ${id}</button>`;

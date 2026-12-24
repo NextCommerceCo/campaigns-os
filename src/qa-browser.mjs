@@ -4909,8 +4909,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   }[control.kind] || "a[href]";
   const target = page.locator(controlSelector).nth(control.index);
   const perpetual = await scrollControlIntoView(target);
-  // Forcing a click on a hidden control would press whatever lies in its place.
-  await clickControl(target, { timeout: 8000, forceFallback: control.visible, perpetual });
+  await clickControl(target, { timeout: 8000, perpetual });
 
   // The SDK owns the navigation (data-next-url, or the link the SDK reads
   // forcePackageId from on arrival). Waiting for the URL is what proves the
@@ -4984,7 +4983,7 @@ async function enterOnCheckoutPage({ page, checkoutPage, controls, selectedPacka
   await tracking?.readDocument(page);
   const target = page.locator(CART_ENTRY_SCRIPT_CONTROL_SELECTOR).nth(control.index);
   const perpetual = await scrollControlIntoView(target);
-  await clickControl(target, { timeout: 8000, forceFallback: control.visible, perpetual });
+  await clickControl(target, { timeout: 8000, perpetual });
   await page.waitForLoadState("networkidle", { timeout: DEFAULT_SETTLE_TIMEOUT_MS }).catch(() => {});
   await page.waitForTimeout(750);
   if (!checkoutUrlPredicate(checkoutPage.url)(safePageUrl(page))) {
@@ -5782,14 +5781,18 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
       || card.getAttribute("aria-pressed") === "true"
       || card.querySelector('input[type="radio"], input[type="checkbox"]')?.checked === true
     );
-    const parseItems = (value) => {
+    // Each item data-next-quantity times, within the card's min and max.
+    const parseItems = (card) => {
+      const value = card.getAttribute("data-next-bundle-items");
       if (!value) return null;
       try {
         const parsed = JSON.parse(value);
         if (!Array.isArray(parsed)) return null;
+        const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
+        const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
         return parsed.map((entry) => ({
           package_id: String(entry?.packageId ?? entry?.package_id ?? ""),
-          quantity: Number(entry?.quantity ?? 1),
+          quantity: Number(entry?.quantity ?? 1) * units,
         })).filter((entry) => entry.package_id && Number.isFinite(entry.quantity) && entry.quantity > 0);
       } catch {
         return null;
@@ -5809,7 +5812,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         ? card
         : card.querySelector("[data-next-package-id]");
       const packageId = packageNode?.getAttribute("data-next-package-id") || null;
-      let items = parseItems(card.getAttribute("data-next-bundle-items"));
+      let items = parseItems(card);
       const declaredQuantity = Number(card.getAttribute("data-next-quantity"));
       if (!items && !(isOptionCard && card.getAttribute("data-next-items")) && packageId && Number.isFinite(declaredQuantity) && declaredQuantity > 0) {
         items = [{ package_id: packageId, quantity: declaredQuantity }];
@@ -6782,6 +6785,8 @@ async function isPerpetuallyAnimated(locator, options = {}) {
 // for a control that can settle; a perpetually animated control is always
 // forced, whatever forceFallback says, because a strict click on it can only
 // time out. It must still become visible first, or the visibility error throws.
+// One with visibility: hidden is never forced: that presses whatever lies in
+// its place.
 async function clickControl(locator, { timeout, forceFallback = true, perpetual } = {}) {
   const animated = perpetual ?? await isPerpetuallyAnimated(locator);
   if (animated) {
@@ -6793,6 +6798,8 @@ async function clickControl(locator, { timeout, forceFallback = true, perpetual 
     await locator.click({ timeout });
   } catch (error) {
     if (!forceFallback) throw error;
+    const unseen = await locator.evaluate((element) => getComputedStyle(element).visibility !== "visible", null, { timeout: 1000 }).catch(() => false);
+    if (unseen) throw error;
     await locator.click({ force: true, timeout });
   }
 }
@@ -7096,16 +7103,19 @@ async function checkoutDisplayEvidence(browserPage, { counts = () => true } = {}
     }
 
     // A bundle card's packages are the ones its data-next-bundle-items
-    // declares, at the per-package quantity the SDK puts in the cart. Its
+    // declares, at the per-package quantity the SDK puts in the cart: each
+    // data-next-quantity times, within the card's min and max. Its
     // data-next-bundle-id names the tier, not a package an order line can
     // carry, so it stands in only for a card that declares no items.
     const declaredItems = (card) => {
       try {
         const parsed = JSON.parse(card.getAttribute("data-next-bundle-items") || "null");
         if (!Array.isArray(parsed)) return null;
+        const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
+        const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
         const items = parsed.map((entry) => ({
           package_id: String(entry?.packageId ?? entry?.package_id ?? ""),
-          quantity: Number(entry?.quantity ?? 1),
+          quantity: Number(entry?.quantity ?? 1) * units,
         })).filter((entry) => entry.package_id && Number.isFinite(entry.quantity) && entry.quantity > 0);
         return items.length ? items : null;
       } catch {

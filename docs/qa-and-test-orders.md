@@ -1920,9 +1920,10 @@ marker, a selector-less checkout with no page before it still fails with
 spelled any other way is not a cart entry, so a page that offers nothing else
 fails the step by name (`cart_entry_control_missing`) rather than clicking a
 control the SDK never wired and waiting out the navigation budget. A visible
-SDK control is preferred over a visible link, and a hidden control is used only
-when nothing visible fits; a click on it is not forced, since that would press
-whatever lies in its place. `--select-package <ref>` is strict
+add-to-cart control goes before a visible `forcePackageId` link, and that before
+a checkout button. A hidden control is used only when nothing visible fits. The
+page is read once the SDK is ready, so a button that shows later counts as
+hidden, and the click waits up to 8 seconds for it. `--select-package <ref>` is strict
 here as it is on checkout: the control must carry that package id (own
 attribute, nearest card, or the `forcePackageId` ref) or the step fails by
 name; an explicit quantity (`--select-package 1:2`) must match what the
@@ -1933,7 +1934,9 @@ opens has a `forcePackageId`, only those packages count, because the SDK empties
 the cart for them. With several offers on the page, the control or selector that
 sells the package alone goes before one that sells it with others, and for a ref
 without a quantity one that sells a single unit goes first. An older card counts
-by its `data-next-bundle-items`. The card
+by its `data-next-bundle-items`, times its `data-next-quantity`. A hidden card
+comes last, and so does one that waits for an add-to-cart button of its own
+(`data-next-selection-mode="select"`). The card
 is looked for only among those the clicked button takes to the checkout. The
 runner then **waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
@@ -2110,7 +2113,8 @@ Two flags target funnels the default-tier drive cannot prove:
   `[{"packageId":1,"quantity":2}]` or `data-next-items="1x2"` whether or not an inner node repeats the
   package id) and clicked. An explicit quantity requires one unambiguous rendered card whose
   `data-next-bundle-items` or `data-next-items` composition contains exactly that package and
-  quantity; package identity alone is not enough. A card declaring several
+  quantity; package identity alone is not enough. A card's `data-next-quantity`
+  multiplies its items, as in the SDK. A card declaring several
   items matches by any one of them (`4:1` finds a kit declaring
   `[{"packageId":1,"quantity":2},{"packageId":4,"quantity":1}]`); a card
   declaring the item alone is preferred over one declaring it among others. The card must then expose a

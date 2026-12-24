@@ -19,8 +19,8 @@
 //      before anything is tokenized, so no order posts.
 //   6. Multi-step checkout (campaigns-os#641): a swap-mode
 //      `[data-next-bundle-card]` click replaces the cart with its
-//      `data-next-bundle-items`, or the package it names, a
-//      `[data-next-action="checkout"]` control navigates to its
+//      `data-next-bundle-items` (or the package it names), `data-next-quantity`
+//      times, a `[data-next-action="checkout"]` control navigates to its
 //      `data-next-url`, a `form[data-next-checkout-step]` submit navigates to
 //      that step URL only when the fields named by
 //      `data-fixture-step-requires` are filled (the SDK's step validation),
@@ -67,8 +67,10 @@
 
   // A swap-mode bundle selector: the selected card IS the cart.
   function cardLines(card) {
-    return JSON.parse(card.getAttribute("data-next-bundle-items") || "null")
+    var items = JSON.parse(card.getAttribute("data-next-bundle-items") || "null")
       || [{ packageId: card.getAttribute("data-next-package-id"), quantity: 1 }];
+    var times = Number(card.getAttribute("data-next-quantity") || 1);
+    return items.map(function (item) { return { packageId: item.packageId, quantity: item.quantity * times }; });
   }
   var bundleDefault = document.querySelector('[data-next-bundle-selector] [data-next-bundle-card].next-selected:is([data-next-package-id], [data-next-bundle-items])');
   if (bundleDefault && !read().length) write(cardLines(bundleDefault));

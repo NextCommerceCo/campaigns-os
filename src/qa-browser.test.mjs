@@ -1493,6 +1493,8 @@ test("strict package selection reads bundle composition from rendered card marku
   const nestedBundle = node({ "data-next-bundle-id": "bundle-2x" });
   const bundleCard = node({
     "data-next-bundle-items": '[{"packageId":1,"quantity":2}]',
+    "data-next-quantity": "5",
+    "data-next-max-quantity": "3",
   }, {
     "[data-next-package-id]": nestedPackage,
     "[data-next-bundle-id]": nestedBundle,
@@ -1506,7 +1508,7 @@ test("strict package selection reads bundle composition from rendered card marku
   };
 
   assert.deepEqual(await renderedPackageCardCandidates(page), [
-    { bundle_id: "bundle-2x", package_id: "1", items: [{ package_id: "1", quantity: 2 }] },
+    { bundle_id: "bundle-2x", package_id: "1", items: [{ package_id: "1", quantity: 6 }] },
     { bundle_id: null, package_id: "2", items: [{ package_id: "2", quantity: 3 }] },
     { bundle_id: null, package_id: "3", items: null },
   ]);

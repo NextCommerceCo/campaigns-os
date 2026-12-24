@@ -315,10 +315,12 @@ export function summarizeSelectionSurface(surface) {
 export function cartEntryControlsScript() {
   return ({ selector, checkoutUrl, checkoutButtonSelector = null, bundleCardSelector = null, scriptControlSelector = null }) => {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
+    // An inline link around a floated or absolute picture has no box of its own.
     const isVisible = (element) => {
-      const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
+      if (style.display === "none" || style.visibility === "hidden") return false;
+      const nodes = style.display === "inline" ? [element, ...element.querySelectorAll("*")] : [element];
+      return nodes.map((node) => node.getBoundingClientRect()).some((box) => box.width > 0 && box.height > 0);
     };
     const canonical = (value, base = document.baseURI) => {
       try {
@@ -417,8 +419,8 @@ export function cartEntryControlsScript() {
       : [];
     const cards = Array.from(document.querySelectorAll(bundleCardSelector || "[data-next-bundle-card]"))
       .filter((card) => !card.closest("[data-next-cart-summary], [data-next-upsell-context], [data-next-upsell], template"));
-    // What an older card sells, read as selectPackageCard reads it: its
-    // data-next-bundle-items, else the package it names, at its quantity.
+    // What an older card lists in data-next-bundle-items, else the package it
+    // names.
     const olderCardItems = (card) => {
       try {
         return JSON.parse(card.getAttribute("data-next-bundle-items"))
@@ -427,22 +429,25 @@ export function cartEntryControlsScript() {
       } catch {
         const holder = card.hasAttribute("data-next-package-id") ? card : card.querySelector("[data-next-package-id]");
         const named = clean(holder?.getAttribute("data-next-package-id"));
-        return named ? [{ package_id: named, quantity: readQuantity(card.getAttribute("data-next-quantity")) }] : [];
+        return named ? [{ package_id: named, quantity: 1 }] : [];
       }
     };
     // What a card sells: its items, each as often as its data-next-quantity
     // says, within its data-next-min-quantity and data-next-max-quantity.
     const cardItems = (card) => {
-      if (!card.getAttribute("data-next-items")) return olderCardItems(card);
       const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
       const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
-      return readItems(card).map((line) => ({ ...line, quantity: line.quantity * units }));
+      const lines = card.getAttribute("data-next-items") ? readItems(card) : olderCardItems(card);
+      return lines.map((line) => ({ ...line, quantity: line.quantity * units }));
     };
     const packageIdsOf = (list) => [...new Set(list.flatMap((card) => {
       const own = clean(card.getAttribute("data-next-package-id"));
       const nested = Array.from(card.querySelectorAll("[data-next-package-id]")).map((node) => clean(node.getAttribute("data-next-package-id")));
       return [own, ...nested, ...cardItems(card).map((line) => line.package_id)].filter(Boolean);
     }))];
+    // A hidden card is no offer, nor is an older one whose pick waits for an
+    // add-to-cart button of its own: with --select-package they come last.
+    const isOffer = (card) => isVisible(card) && !card.closest('[data-next-selection-mode="select"]');
     // The cards whose pick a button takes to the checkout: for an addItem, the
     // options of the selector it names; for anything else, the cards whose pick
     // is already in the cart, which a data-next-defer selector's is not.
@@ -478,7 +483,7 @@ export function cartEntryControlsScript() {
           ...(forced.length ? { items: forced } : {}),
           selector_id: selectorId,
           bundle_package_ids: packageIdsOf(taken),
-          bundle_items: taken.map(cardItems),
+          bundle_items: taken.filter(isOffer).map(cardItems),
           next_url: nextUrl,
           tag: element.tagName.toLowerCase(),
           ...(elsewhere(element) ? { elsewhere: true } : {}),
@@ -567,8 +572,8 @@ function chooseUnmarkedControl(controls = [], requested = []) {
   const selling = offers.filter((control) => soldBy(control).some((lines) => lines.some(fits(control))));
   const aloneAs = (match) => selling.filter((control) => soldBy(control).some((lines) => lines.length === 1 && match(control)(lines[0])));
   const exactAmongOthers = selling.filter((control) => soldBy(control).some((lines) => lines.some(isExact)));
-  // A card that sells another quantity, or does not say what it sells:
-  // selectPackageCard takes or refuses it by name.
+  // A card that is no offer, or sells another quantity: selectPackageCard
+  // takes or refuses it by name.
   const withCard = cardButtons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(packageId)));
   const ranked = [aloneAs(() => isExact), aloneAs(fits), exactAmongOthers, selling, withCard];
   const control = ranked.map(visible).find(Boolean) || ranked.flat()[0];
