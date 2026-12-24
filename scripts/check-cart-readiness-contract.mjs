@@ -3,10 +3,11 @@
 /**
  * check-cart-readiness-contract — QA cart-state contract guard.
  *
- * `next.getCartData().cartLines` is currently ALWAYS an empty array, regardless
- * of cart contents: getCartData() returns cartStore.enrichedItems, which is
- * initialized [] and never populated. The real line items live in the cart
- * store's `items` / `summary.lines`. See NextCommerceCo/campaign-cart#36.
+ * Before SDK 0.4.37 `next.getCartData().cartLines` is ALWAYS an empty array,
+ * regardless of cart contents: getCartData() returned cartStore.enrichedItems,
+ * which was initialized [] and never populated. The real line items live in the
+ * cart store's `items` / `summary.lines`. SDK 0.4.37 fills the field, but QA also
+ * runs on older pages. See NextCommerceCo/campaign-cart#36.
  *
  * Verified live on deployed checkouts (SDK 0.4.18 and 0.4.24): a correctly
  * committed bundle shows populated internal `items` while `cartLines` stays [].
@@ -19,7 +20,7 @@
  * this keeps it that way.
  *
  * Escape hatch: append `cart-readiness-contract:allow` on the same line for a
- * deliberate, reviewed exception. Once #36 ships and `cartLines` is populated,
+ * deliberate, reviewed exception. Once QA no longer supports an SDK before 0.4.37,
  * relax or retire this guard (and update docs/qa-and-test-orders.md).
  */
 
@@ -71,7 +72,7 @@ if (hits.length) {
   console.error("");
   for (const hit of hits) console.error(`- ${hit}`);
   console.error("");
-  console.error("`getCartData().cartLines` is always [] (campaign-cart#36), so this");
+  console.error("`getCartData().cartLines` is always [] before SDK 0.4.37 (campaign-cart#36), so this");
   console.error("silently false-positives on an empty cart. Verify the committed cart via");
   console.error("the typed-card order read-back (receipt line items) or the `cart:updated`");
   console.error("payload (`items` / `summary.lines`); verify selection via DOM bundle");

@@ -1,6 +1,6 @@
 {
   "package": "@nextcommerce/campaigns-os",
-  "version": "1.72.2",
+  "version": "1.72.3",
   "status": "developer-preview",
   "contracts": {
     "campaign_spec": "4.2-5.0",
@@ -16,7 +16,7 @@
   "runtime": {
     "node": ">=20",
     "page_kit": "target repo dependency",
-    "campaign_cart_sdk": "0.4.x expected by current fixtures"
+    "campaign_cart_sdk": "0.5.3 in the certified starter templates; 0.4.20 is the minimum supported"
   },
   "notes": [
     "This toolkit is an agent-assisted build surface; launch still requires build, polish, deploy, and QA evidence.",

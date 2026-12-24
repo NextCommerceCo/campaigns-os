@@ -1130,10 +1130,11 @@ campaigns-os#329 and is not available today.
 ## Cart-state verification: do not trust `cartLines`
 
 When QA needs to confirm the cart actually holds the expected items, **do not read
-`next.getCartData().cartLines`**. That field is currently always an empty array
-regardless of cart contents — `getCartData()` returns `cartStore.enrichedItems`,
-which is initialized `[]` and never populated; the real line items live in the
-store's `items` / `summary.lines`. See
+`next.getCartData().cartLines`**. Before SDK 0.4.37 that field is always an empty
+array regardless of cart contents: `getCartData()` returned
+`cartStore.enrichedItems`, which was initialized `[]` and never populated, while
+the real line items live in the store's `items` / `summary.lines`. SDK 0.4.37
+fills it, but QA also runs on older pages. See
 [NextCommerceCo/campaign-cart#36](https://github.com/NextCommerceCo/campaign-cart/issues/36).
 Verified live on deployed checkouts (SDK 0.4.18 and 0.4.24): a correctly committed
 bundle shows populated internal `items` while `cartLines` stays `[]`. An assertion
@@ -1154,7 +1155,7 @@ Use the signals this runner already relies on instead:
 
 This is enforced by `scripts/check-cart-readiness-contract.mjs` (part of
 `npm run check`), which fails if QA source reaches for `cartLines`. Relax or
-retire that guard once #36 ships and `cartLines` is populated.
+retire that guard once QA no longer supports an SDK before 0.4.37.
 
 ## Analytics correctness (inventory, then receipt Purchase)
 
@@ -1963,7 +1964,8 @@ filled only when the debugger cart store is present, and an unreadable read is
 failed. The failure codes are
 `cart_entry_unresolved` (no selection surface on checkout and no entry page
 resolves from the topology), `cart_entry_control_missing` (the entry page
-renders no control, or none carrying the requested ref), and
+renders no control, or none carrying the requested ref, or the checkout button
+the runner chose could not be pressed),
 `cart_entry_no_navigation` (the click did not reach the checkout URL), and
 `cart_entry_variant_unfilled` (a bundle slot's variant control has no in-stock
 option or row, or its row could not be clicked, named by slot). Each fails the path inside the step budget with the

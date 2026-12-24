@@ -7984,6 +7984,141 @@
         }
       ],
       "entry_sha256": "0bd203e84d267f51539a45da959cf779b9b7f8ae3664c463de5484a8a7e73ac9"
+    },
+    {
+      "id": "RL-0410",
+      "sequence": 392,
+      "date": "2026-12-24",
+      "kind": "release",
+      "surface_version": "1.72.3",
+      "changelog_section": "1.72.3",
+      "changelog_sha256": "f06692c75c3a4ccf4395b241017f73a0585a0a8f238dd1d05640a08ab4439b79",
+      "agent_impact": "The 1.72.3 package publishes the changes since 1.72.2 (1.72.2+agent.1 to agent.11). Doctor, QA and test orders work on funnels written in Campaign Cart SDK 0.5 markup, so a qa run that used to stop at the landing page, at a data-next-step form or at the pay button can now create store orders. doctor and qa run refuse pages bound to a starter demo campaign key. --select-package picks an older bundle card by the quantity it sells, and no order starts when the cart does not hold every pick. A 5xx on the order create is ambiguous, not not_created: look for an existing order before another run. start, prepare-build and build regenerate a design package that only a design or page change made stale without --force. The contribution-intake skill is retired.",
+      "compatibility": "compatible",
+      "migration": "Update the pinned package to 1.72.3 and run install-skills to get 1.72.3+skills.1 before starting a fresh session.",
+      "changes": [
+        {
+          "class": "compatibility_policy",
+          "path": "compatibility.json",
+          "surface_entry": "compatibility.json",
+          "summary": "Version advances to 1.72.3. The Campaign Cart line names SDK 0.5.3 in the certified starter templates and 0.4.20 as the minimum supported."
+        },
+        {
+          "class": "compatibility_policy",
+          "path": "contracts/effects.v1.json",
+          "surface_entry": "contracts/effects.v1.json",
+          "summary": "The start, prepare-build and build notes say when a plain rerun regenerates a stale design package and what --force adds. contract_version 1.7.0."
+        },
+        {
+          "class": "compatibility_policy",
+          "path": "contracts/supported-surface.json",
+          "surface_entry": "contracts/supported-surface.json",
+          "summary": "surface_version advances to 1.72.3 for the package release, with the new hash of contracts/effects.v1.json."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/local-setup.md",
+          "surface_entry": "docs/local-setup.md",
+          "summary": "Install pins @nextcommerce/campaigns-os@1.72.3."
+        },
+        {
+          "class": "documentation",
+          "path": "docs/orientation-contract-reference.md",
+          "surface_entry": "docs/orientation-contract-reference.md",
+          "summary": "Regenerated at surface 1.72.3."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/qa-and-test-orders.md",
+          "surface_entry": "docs/qa-and-test-orders.md",
+          "summary": "cartLines is named as empty only before SDK 0.4.37, and cart_entry_control_missing also covers a chosen checkout button that could not be pressed."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/runtime-readiness.md",
+          "surface_entry": "docs/runtime-readiness.md",
+          "summary": "Regenerated at surface 1.72.3."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/skills-revision.md",
+          "surface_entry": "docs/skills-revision.md",
+          "summary": "Examples name 1.72.3+skills.1."
+        },
+        {
+          "class": "generated_runtime",
+          "path": "package-lock.json",
+          "surface_entry": null,
+          "summary": "Both package version stamps advance to 1.72.3."
+        },
+        {
+          "class": "package_export",
+          "path": "package.json",
+          "surface_entry": null,
+          "summary": "Package version advances to 1.72.3."
+        },
+        {
+          "class": "skill",
+          "path": "skills.json",
+          "surface_entry": "skills.json",
+          "summary": "Bundle advances to 1.72.3+skills.1 and each bundled skill one patch."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-lifecycle-orientation/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-readback-classification/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/campaign-run-evidence/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-build/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-os-setup/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-polish/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-qa/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1. The cartLines warning names SDKs before 0.4.37, and the list of test-order modes names tiers, tiers:common and tiers:full."
+        },
+        {
+          "class": "skill",
+          "path": "skills/next-campaigns-sdk-bump/SKILL.md",
+          "surface_entry": null,
+          "summary": "One patch higher, stamped with bundle 1.72.3+skills.1."
+        }
+      ],
+      "entry_sha256": "28c1ebc16a14b20c0dd37c936313f3a5e67ff7a5cc77e6516837718f6bbc5271"
     }
   ]
 }
