@@ -1919,11 +1919,12 @@ marker, a selector-less checkout with no page before it still fails with
 `cart_entry_unresolved`. A control
 spelled any other way is not a cart entry, so a page that offers nothing else
 fails the step by name (`cart_entry_control_missing`) rather than clicking a
-control the SDK never wired and waiting out the navigation budget. A visible
-add-to-cart control goes before a visible `forcePackageId` link, and that before
-a checkout button. A hidden control is used only when nothing visible fits. The
-page is read once the SDK is ready, so a button that shows later counts as
-hidden, and the click waits up to 8 seconds for it. `--select-package <ref>` is strict
+control the SDK never wired and waiting out the navigation budget. Among
+controls that fit equally well, a visible add-to-cart control goes before a
+visible `forcePackageId` link, and that before a checkout button. A hidden
+control is used only when nothing visible fits. The page is read once the SDK is
+ready, so a button that shows later counts as hidden, and the click waits up to
+8 seconds for it. `--select-package <ref>` is strict
 here as it is on checkout: the control must carry that package id (own
 attribute, nearest card, or the `forcePackageId` ref) or the step fails by
 name; an explicit quantity (`--select-package 1:2`) must match what the
