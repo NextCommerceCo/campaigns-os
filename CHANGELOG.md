@@ -2,6 +2,30 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.3] - 2026-12-24
+
+This release makes doctor, QA and test orders work on funnels written in Campaign Cart SDK 0.5 markup, and publishes the sections on `main` since 1.72.2 (`1.72.2+agent.1` to `agent.11`). No command or flag is added or removed. A funnel nobody changed can get another result than on 1.72.2: `doctor` and `qa run` refuse pages that still carry a starter demo campaign key, `--select-package` picks an older bundle card by the quantity it sells, and a server error on the order create no longer counts as "no order was created". To take it, pin `@nextcommerce/campaigns-os@1.72.3` and refresh the installed skills to `1.72.3+skills.1`.
+
+### Fixed
+
+- Test orders run on landing pages, split checkouts and plain pay buttons written from the SDK 0.5 guide. An accepted offer is compared with what the order was charged for, and a test order goes out only with the packages and quantities that were picked, or not at all (`1.72.2+agent.11`, #854).
+- `browser-commerce-structure` judges a checkout copied from the campaign's own design by whether it works, an unedited family script from an earlier starter commit is no longer reported as a campaign edit, and `page-kit sync` clears a starter demo value for a field the CampaignSpec sets to `null` (`1.72.2+agent.10`, #853).
+- `start`, `prepare-build` and `build` regenerate a design package that only a design or page change made stale without `--force` (`1.72.2+agent.10`, #853). Their notes in `contracts/effects.v1.json` now say so.
+- Doctor and QA read SDK 0.5 selectors, price queries, order bumps and receipt lists. A page whose SDK 0.5 prices were never compared reads `incomplete`, no longer `pass` (`1.72.2+agent.8`, #848).
+- QA reads an SDK 0.5 price display as filled when the page was written with the very price the SDK computes (`1.72.2+agent.5`, #842).
+
+### Changed
+
+- `doctor` and `qa run` refuse pages bound to a starter template's demo campaign key: nothing checked on them is proof about the merchant's campaign (`1.72.2+agent.4` and `agent.8`, #841, #848).
+- The starter catalog, family script reference and certified fixtures follow the starter templates to Campaign Cart SDK 0.5.3, and `compatibility.json` names it (`1.72.2+agent.9`, #851).
+- `spec derive` results carry `record_spec_required`, which `after-edit --yes` reads (`1.72.2+agent.1`, #838). `doctor` and `spec derive` share one live campaign read (`1.72.2+agent.2`, #839).
+- The quickstart sets up payments first, then the campaign, then the Map (`1.72.2+agent.3`, #840).
+- Browser checks run on Playwright 1.66.0 (#850).
+
+### Removed
+
+- The `contribution-intake` skill is retired with no replacement (`1.72.2+agent.7`, #849).
+
 ## [1.72.2+agent.11] - 2026-12-23
 
 ### Fixed
