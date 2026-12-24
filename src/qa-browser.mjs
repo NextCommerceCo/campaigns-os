@@ -4880,6 +4880,18 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
     throw codedError(CART_ENTRY_CODES.ENTRY_CONTROL_MISSING, `${choice.reason} (entry page ${redactUrlQuery(entryPage.url)})`);
   }
   const control = choice.control;
+  // The index is the control's position among what its own locator matches,
+  // so it replays with nth(); no selector is rebuilt from an attribute value.
+  const matches = page.locator({
+    add_to_cart: CART_ENTRY_ADD_SELECTOR,
+    checkout_button: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
+    script_cart: CART_ENTRY_SCRIPT_CONTROL_SELECTOR,
+  }[control.kind] || "a[href]");
+  // Picking a card or a variant can add or remove a link above the button, so
+  // the button's position is read again before the click.
+  const button = control.kind === "checkout_button"
+    ? await matches.nth(control.index).elementHandle({ timeout: 5000 }).catch(() => null)
+    : null;
   // A select page (#641): the bundle card is the cart. --select-package clicks
   // the matching data-next-bundle-card first, strictly, as on a checkout that
   // selects for itself; otherwise the page's pre-selected card stands.
@@ -4904,14 +4916,8 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   // the slots, and refuse by name when one has nothing to choose.
   const variantSelections = control.kind === "checkout_button" ? await fillSlotVariants(page) : [];
   const enteredCards = await entryPageCards(page, control);
-  // The index is the control's position among what its own locator matches,
-  // so it replays with nth(); no selector is rebuilt from an attribute value.
-  const controlSelector = {
-    add_to_cart: CART_ENTRY_ADD_SELECTOR,
-    checkout_button: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
-    script_cart: CART_ENTRY_SCRIPT_CONTROL_SELECTOR,
-  }[control.kind] || "a[href]";
-  const target = page.locator(controlSelector).nth(control.index);
+  const index = button ? await matches.evaluateAll((elements, known) => elements.indexOf(known), button).catch(() => -1) : -1;
+  const target = matches.nth(index < 0 ? control.index : index);
   const perpetual = await scrollControlIntoView(target);
   await clickControl(target, { timeout: 8000, perpetual });
 
@@ -7136,8 +7142,9 @@ async function checkoutDisplayEvidence(browserPage, { counts = () => true } = {}
       || card.getAttribute("aria-pressed") === "true"
       || card.querySelector('input[type="radio"], input[type="checkbox"]')?.checked === true
     );
+    // An SDK 0.5 option can keep the attributes of the older card it was.
     const selectedBundleCards = Array.from(document.querySelectorAll("[data-next-bundle-card]"))
-      .filter(isCardSelected);
+      .filter((card) => isCardSelected(card) && !card.hasAttribute("data-next-option"));
     const selectedSdk05Options = Array.from(document.querySelectorAll("[data-next-selector] [data-next-option]"))
       .filter(isCardSelected);
     const activeSdk05Bumps = Array.from(document.querySelectorAll("[data-next-option]"))

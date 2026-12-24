@@ -2042,7 +2042,7 @@ test("an active SDK bump is reconciled against its requested quantity independen
   const { vmPage } = await import("./readability-harness.test.mjs");
   const dom = vmPage({ body: [
     { tag: "div", attrs: { "data-next-selector": "main" }, children: [
-      { tag: "button", attrs: { "data-next-option": "base", "data-next-items": "1", "data-next-selected": "" } },
+      { tag: "button", attrs: { "data-next-option": "base", "data-next-items": "1", "data-next-selected": "", "data-next-bundle-card": "", "data-next-bundle-items": '[{"packageId":1,"quantity":2}]' } },
     ] },
     { tag: "button", attrs: { "data-next-option": "bump", "data-next-items": "4", "data-next-in-cart": "" } },
     { tag: "aside", attrs: { "data-next-cart-summary": "" }, children: [
@@ -2054,6 +2054,8 @@ test("an active SDK bump is reconciled against its requested quantity independen
   const display = await __qaBrowserTestHooks.checkoutDisplayEvidence({
     evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`),
   });
+  // The option kept the attributes of the older card it was; the SDK reads neither.
+  assert.equal(JSON.stringify(display.selected_bundle_items), '[{"bundle_id":"base","items":[{"package_id":"1","quantity":1}]}]');
   const refs = [1, 4];
   const events = { responses: [{ body: { packages: refs.map((id) => ({ ref_id: id, qty: 1, product_id: id, product_sku: `SKU-${id}` })) } }] };
   const lines = refs.map((id) => ({ quantity: 1, product_id: id, sku: `SKU-${id}`, is_upsell: id === 4 }));

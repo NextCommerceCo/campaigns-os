@@ -7959,7 +7959,7 @@
       "kind": "release",
       "surface_version": null,
       "changelog_section": "1.72.2+agent.11",
-      "changelog_sha256": "b7f0d1eb00e29277eac21cd5bdc48f97550ee62b0635833e9ad7c11db2d0d7d0",
+      "changelog_sha256": "70c1393455132c15bda74b7693e5254e65d0aea174f90523145df310700307b2",
       "agent_impact": "qa run: pages written from the SDK 0.5 guide now get their test orders, so a run that used to stop at the landing page, at a data-next-step form or at the pay button can now create store orders. A checkout with no pay button, or with several plain buttons and none marked, is not_created, and its message says why. A 5xx on the order create is ambiguous now, not not_created: look for an existing order before you start another run. When a plain button was taken as the pay button, the order_submitted detail names it: check that it is the one. A type=\"submit\" button in a coupon or newsletter form is no longer pressed in its place. An SDK 0.5 checkout with an empty cart ends in cart_empty_before_submit, where the pay button used to be pressed and the run ended ambiguous: find out why the page before it fills no cart. --select-package reads every package a landing-page button or forcePackageId link adds, puts a next page's forcePackageId before the button's own package, and takes the offer that sells the package alone: entered_via_landing names the button. browser-order-display-parity accepts two or more units picked before the checkout when the order charges exactly that quantity, and fails an order that charges the picked product a second time, also when one unit was picked: read that as a double charge. An SDK 0.5 accept that charges another package or quantity, or one more paid upsell line, now fails browser-test-order, where any new upsell line used to pass: read it as a wrong offer on the page or a double charge. An accept that went to another order than the one the checkout created fails too: the offer page still holds an older order. A demo-campaign-key blocker now also means that no test order was started: bind the merchant's key, then rerun. demo-campaign-key:legacy-api-test-order means that --api-key or QA_CAMPAIGNS_API_KEY holds a demo key: put the merchant's key there. doctor and qa run do not ask for a routing meta tag on a page that names the expected next page in SDK 0.5 markup, so do not add the tag for that; when the CampaignSpec leads to another site, the page has to name that full address. spec.campaign_drift and spec derive ignore an empty offer packages list. The shipped starter logo strip is residue for PayPal only; on a plan without PayPal, doctor's spec.store_profile.payment_methods_default_on can now name it, and the strip has to be removed or replaced under a new name, because show_paypal=false does not remove it. No gate, waiver, flag or command is added.",
       "compatibility": "compatible",
       "migration": "none",
@@ -7983,7 +7983,7 @@
           "summary": "sdk_hints.meta_tags.missing is not raised for a page that names the expected next page in SDK 0.5 markup; one that names another page is sdk_hints.meta_tags.route_mismatch."
         }
       ],
-      "entry_sha256": "0803382f8158d01a681d59807b72102f50d9291d0ff8bd47109cccbe2f45da96"
+      "entry_sha256": "e8acb6461c93530926c64085b87a5e7802c4c392c65a361e2d1a9dc564ced95d"
     }
   ]
 }

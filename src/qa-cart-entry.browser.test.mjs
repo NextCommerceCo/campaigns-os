@@ -874,6 +874,17 @@ browserTest("select → checkout, a bundle card that sells its items twice (data
   assert.deepEqual(orderedLines(one.server), [[["Package 9", 1], ["Package 2", 1]]]);
 });
 
+browserTest("select → checkout, a pick that takes a link above the button off the page: the button itself is pressed, not the offer below it", async () => {
+  const cards = TIER("one", [{ packageId: 1, quantity: 1 }]).replace('"2"', '"1"') + TIER("two", [{ packageId: 2, quantity: 1 }]);
+  const select = (html) => html
+    .replace(/<div class="card[^]*<\/div>/, `<a id="sizes" href="#sizes">Sizes</a>${cards}`)
+    .replace("</main>", `<a href="/x/checkout/?forcePackageId=9">Buy a case</a>
+      <script>document.querySelectorAll(".card")[1].addEventListener("click", () => document.getElementById("sizes").remove());</script>$&`);
+  const { steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2" }, { select });
+  assert.equal(stepsByName(steps).entered_via_landing.evidence.control_text, "Checkout now");
+  assert.deepEqual(orderedLines(server), [[["Package 2", 1]]]);
+});
+
 for (const [name, wrap] of [
   ["in a closed popup", (card) => `<div${SHUT}>${card}</div>`],
   ["whose pick waits for its own button", (card) => `<div data-next-bundle-selector data-next-selection-mode="select">${card}</div>`],
