@@ -317,10 +317,11 @@ export function cartEntryControlsScript() {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
     // An inline link around a floated or absolute picture has no box of its own.
     const isVisible = (element) => {
+      const shown = (node) => getComputedStyle(node).visibility === "visible";
       const nodes = getComputedStyle(element).display === "inline" ? [element, ...element.querySelectorAll("*")] : [element];
-      return nodes.some((node) => {
+      return shown(element) && nodes.some((node) => {
         const box = node.getBoundingClientRect();
-        return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility !== "hidden";
+        return box.width > 0 && box.height > 0 && shown(node);
       });
     };
     const canonical = (value, base = document.baseURI) => {
@@ -448,7 +449,7 @@ export function cartEntryControlsScript() {
     }))];
     // A hidden card is no offer, nor is an older one whose pick waits for an
     // add-to-cart button of its own.
-    const isOffer = (card) => isVisible(card) && !card.closest('[data-next-selection-mode="select"]');
+    const isOffer = (card) => isVisible(card) && !card.closest('[data-next-selection-mode="select"]:not([data-next-selector])');
     // The cards whose pick a button takes to the checkout: for an addItem, the
     // options of the selector it names; for anything else, the cards whose pick
     // is already in the cart, which a data-next-defer selector's is not.

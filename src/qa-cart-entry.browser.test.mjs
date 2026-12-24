@@ -468,6 +468,7 @@ for (const [name, markup, args, kind, ...lines] of [
   ["a link beside an addItem button that opens another page", `${ADD_AND_LEAVE}<a href="/x/checkout/?forcePackageId=1">Buy now</a>`, {}, "checkout_link", ["Package 1", 1]],
   ["a picked option's plain link beside a button that opens another page", `${PICKER}${ADD_AND_LEAVE.replace('data-next-package-id="1"', 'data-next-selector-id="main"')}${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["an addItem button that names a deferred selector", `<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${CONTINUE}${DEFERRED_PICKER}${BUY_PICK}`, {}, "checkout_button", ["Package 1", 3]],
+  ["a selector with an older page's selection mode left on it, asked for beside a kit with --select-package,", `<a href="/x/checkout/?forcePackageId=9:1,1:1">Buy the kit</a>${DEFERRED_PICKER.replace("defer", 'defer data-next-selection-mode="select"')}${BUY_PICK}`, { "select-package": "1:1" }, "checkout_button", ["Package 1", 1]],
   ["a selector and a plain link, below a deferred selector the link does not use,", `${CONTINUE}<div data-next-selector="other" data-next-defer><div data-next-option="case" data-next-items="9">1 case</div></div>${PICKER}`, {}, "checkout_button", ["Package 1", 3]],
   ["a plain link below one whose click the SDK stops for another action", `${PICKER}<a href="/x/checkout/" data-next-action="removeItem" data-next-package-id="9" onclick="event.preventDefault()">Remove</a>${CONTINUE}`, {}, "checkout_button", ["Package 1", 3]],
   ["a picked option's plain link, below a link that adds another package,", `${PICKER}<a href="/x/checkout/" data-next-action="add-to-cart" data-next-package-id="9" data-next-url="/x/checkout/">Add a case</a>${CONTINUE}`, { "select-package": "1:3" }, "checkout_button", ["Package 1", 3]],
@@ -921,11 +922,15 @@ for (const [name, markup] of [
   });
 }
 
-browserTest("landing page with a link around a floated picture that is not shown, beside a kit link: the kit is bought", async () => {
-  const markup = `${FLOATED.replace("float:left", "$&;visibility:hidden")}${KIT}`;
-  const { server } = await runFixture("landing-entry", { edit: landingWith(markup), args: { "select-package": "2" } });
-  assert.deepEqual(orderedLines(server), [[["Package 9", 1], ["Package 2", 1]]]);
-});
+for (const [name, unseen] of [
+  ["a link around a floated picture that is not shown", FLOATED.replace("float:left", "$&;visibility:hidden")],
+  ["a link that is not shown around a floated picture that is", FLOATED.replace("<a", '$& style="visibility:hidden"').replace("float:left", "$&;visibility:visible")],
+]) {
+  browserTest(`landing page with ${name}, beside a kit link: the kit is bought`, async () => {
+    const { server } = await runFixture("landing-entry", { edit: landingWith(`${unseen}${KIT}`), args: { "select-package": "2" } });
+    assert.deepEqual(orderedLines(server), [[["Package 9", 1], ["Package 2", 1]]]);
+  });
+}
 
 browserTest("a hidden button over another offer's button: neither is pressed, and no order starts", async () => {
   const place = "position:absolute;left:0;top:0;width:220px;height:48px";

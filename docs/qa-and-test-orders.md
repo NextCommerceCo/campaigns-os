@@ -1934,11 +1934,11 @@ opens has a `forcePackageId`, only those packages count, because the SDK empties
 the cart for them. With several offers on the page, the control or selector that
 sells the package alone goes before one that sells it with others, and for a ref
 without a quantity one that sells a single unit goes first. An older card counts
-by its `data-next-bundle-items`, times its `data-next-quantity`. A hidden card
-comes last. The card is looked for only among those the clicked button takes to
-the checkout, and an older one that waits for an add-to-cart button of its own
-(`data-next-selection-mode="select"`) is refused by name, because its pick is not
-in the cart. The runner then **waits for the page to reach the checkout URL** — the SDK owns
+by its `data-next-bundle-items`, times its `data-next-quantity`. A button whose
+fitting card is hidden comes last. The card is looked for only among those the
+clicked button takes to the checkout, and an older one that waits for an
+add-to-cart button of its own (`data-next-selection-mode="select"`) is refused by
+name, because its pick is not in the cart. The runner then **waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
 the runner never opens the checkout itself after the click, because a fresh
 navigation is what would throw the cart away. `opened_checkout` then records

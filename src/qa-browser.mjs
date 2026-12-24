@@ -5825,7 +5825,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
       // Names a package without being a card: an add-to-cart button, a price.
       if (!holder) candidate.no_card = true;
       // Its pick stays out of the cart until a button of its own adds it.
-      if (card.closest('[data-next-selection-mode="select"], [data-next-upsell-context], [data-next-upsell]')) candidate.waits = true;
+      if (card.closest('[data-next-selection-mode="select"]:not([data-next-selector]), [data-next-upsell-context], [data-next-upsell]')) candidate.waits = true;
       let standaloneOption = false;
       if (isOptionCard) {
         const optionId = card.getAttribute("data-next-option") || "";
