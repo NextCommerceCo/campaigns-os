@@ -192,20 +192,23 @@ test("a failed persisted read-back stops recovery honestly instead of clearing",
   );
 });
 
-test("a receipt reload that issues no read-back at all cannot clear either", async () => {
-  const { context } = fakeReceiptContext({ responses: [], rendered: renderedReceipt(3) });
+test("a receipt reload that issues no read-back at all, or one of another order, cannot clear either", async () => {
+  const another = { status: 200, url: ORDER_READ_URL.replace("ref-1", "ref-9"), body: { ...persistedOrderBody({ lines: 3 }), ref_id: "ref-9" } };
+  for (const responses of [[], [another]]) {
+    const { context } = fakeReceiptContext({ responses, rendered: renderedReceipt(3) });
 
-  const recovery = await recoverCreatedOrder({
-    context,
-    attempt: receiptFailureAttempt({ persistedLines: 3 }),
-    plan: "checkout",
-    checkoutPage: CHECKOUT_PAGE,
-    args: {},
-  });
+    const recovery = await recoverCreatedOrder({
+      context,
+      attempt: receiptFailureAttempt({ persistedLines: 3 }),
+      plan: "checkout",
+      checkoutPage: CHECKOUT_PAGE,
+      args: {},
+    });
 
-  assert.equal(recovery.cleared, false);
-  assert.equal(checkFor(recovery, "order_read_back").ok, false);
-  assert.match(checkFor(recovery, "order_read_back").reason, /no order read-back/);
+    assert.equal(recovery.cleared, false);
+    assert.equal(checkFor(recovery, "order_read_back").ok, false);
+    assert.match(checkFor(recovery, "order_read_back").reason, /no order read-back/);
+  }
 });
 
 test("a receipt that still does not render survives recovery as the blocker it was", async () => {

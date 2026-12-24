@@ -266,6 +266,22 @@ export function demoExpectedAssertion(expected) {
     evidence: { observation: 'expected_credential', source: expected.source || null, contract: 'contracts/demo-campaign-keys.v0.json' } };
 }
 
+// The key given by hand for the direct API order, which no page or packet
+// names; `named` is where it came from, never the key itself.
+export function demoOrderKeyAssertion(key, named) {
+  if (!isDemoCampaignKey(key)) return null;
+  return { id: 'demo-campaign-key:legacy-api-test-order', family: 'api-metadata', page: 'campaign', status: 'fail', severity: 'blocker',
+    expected: `the merchant campaign's own key in ${named}`,
+    actual: `The key in ${named} is a starter-template demo campaign key, so the direct API order would land on NEXT's demo campaign, not the merchant's. Put the merchant campaign's own key there. No test order was started.`,
+    evidence: { observation: 'order_credential', source: named, contract: 'contracts/demo-campaign-keys.v0.json' } };
+}
+
+// Any of the demo-key blockers: the campaign's expected key, a page that
+// declares one, a page whose SDK sent one, or the direct API order's key.
+export function isDemoKeyBlocker(row) {
+  return row?.status === 'fail' && /^demo-campaign-key(?:-sent)?:/.test(String(row.id));
+}
+
 export function sentDemoKey(sentKeys) {
   return Array.isArray(sentKeys) && sentKeys.some(isDemoCampaignKey);
 }

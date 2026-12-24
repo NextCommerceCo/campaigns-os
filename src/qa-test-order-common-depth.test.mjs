@@ -631,6 +631,14 @@ test("a tiers run names the quantity tiers only an offer declares, and is quiet 
   assert.equal(row.actual, 'no test order in this run for 2 of 3 tier(s): 1:2 (offer "Buy 2"), 1:3 (offer "Buy 3"); 1:2, 1:3 are quantity tiers only an offer declares: the checkout lists the package once, so no --test-order tiers plan orders them; --cart <ref>:<qty> orders one only where a rendered bundle card carries the package at that quantity');
   const connectorSpelling = await run({ topologies, spec: { offers: [quantityOffer(2, 2, "count_equal")] } }, [placed("1")]);
   assert.deepEqual(connectorSpelling.evidence.not_ordered, ["1:2"], "the count_equal spelling names the same tier");
+  // The Campaigns API can send an offer without its packages: an empty list
+  // names no package, so it never clears the quantity. A list that names only
+  // another package still does.
+  const unlisted = await run({ topologies, spec: { offers: spec.offers.map((offer) => ({ ...offer, packages: [] })) } }, [placed("1")]);
+  assert.deepEqual(unlisted?.evidence.not_ordered, ["1:2", "1:3"], "an offer sent without its packages keeps the warning");
+  assert.match(unlisted.actual, /1:2 \(offer "Buy 2", which lists no packages\), 1:3 \(offer "Buy 3", which lists no packages\); /);
+  assert.deepEqual(unlisted.evidence.tiers, row.evidence.tiers);
+  assert.equal(await run({ topologies, spec: { offers: [quantityOffer(2, 2, "count", 7)] } }, [placed("1")]), undefined, "an offer for another package names no tier of this checkout");
 
   assert.equal(await run({ topologies, spec }, [placed("1")], "common"), undefined, "only a tiers run claims tier coverage");
   const rowTiers = [{ ...topologies[0], pages: [{ ...topologies[0].pages[0], packages: [

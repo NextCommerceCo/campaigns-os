@@ -2,6 +2,23 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.2+agent.11] - 2026-12-23
+
+### Fixed
+
+- Test orders run on pages written from the SDK 0.5 guide: a landing page with a selector or an `addItem` button, a split checkout with `data-next-step` and `data-next-go`, and a checkout form that ends in a plain pay button, which the `order_submitted` step then names. A checkout where QA finds no pay button is reported as never submitted, no longer as submitted with an unknown outcome (#847).
+- A server error (5xx) on the order create no longer counts as "no order was created". The store may have kept the order, so QA does not submit again and asks for a check first. When a re-run fails too, the row reports what the re-run did.
+- A test order for two or more units picked before the checkout, on an earlier page or through a `forcePackageId` link, is no longer blocked as "displayed but never charged" when the order charges exactly that quantity. An order that charges the picked product a second time fails, and the row names both quantities. A pick that waits in a `data-next-defer` selector is left out when the clicked button or link does not use it. An order that charges another quantity is judged as before: a single unit is noticed only by the total the checkout shows.
+- Doctor and QA accept an SDK 0.5 page that names its next page with `data-next-go`, or with a link when the page takes no order, in place of the routing meta tag. A page that names no next page, or another one, is still reported. When the CampaignSpec leads to another site, the page has to name that full address. QA's main-button check reads the `data-next-go` of an `addItem` button too (F-269, #847).
+- On SDK 0.5 pages QA checks that an accepted offer is the one the order was charged for: another item, another quantity or a further paid upsell fails the test order, a free gift does not. The offer is read from the SDK, so a package id that older markup left on the page no longer counts. When the reply to the accept is lost as the page changes, QA reads the order again before it calls the accept unverified. An accept that goes to another order than the one this checkout created fails (#846).
+- An offer that the Campaigns API sends with an empty package list no longer makes doctor call a saved CampaignSpec out of date. `spec derive` keeps the offer's packages, and a `--test-order tiers` run still names the quantities it did not order.
+- `qa run` starts no test order when it finds a starter demo campaign key, and the demo-key blocker says so. A demo key given by hand to a `--legacy-api-test-order` run stops that order too (#701).
+- The starter templates' payment logo strip no longer counts as Klarna: it shows cards and PayPal. A strip edited to name Klarna still does (F-268).
+- `--select-package` on a landing page finds a package that a button or a `forcePackageId` link adds beside others, at its own quantity. With several offers on the page it takes the one that sells the package alone, and without a quantity the one that sells a single unit. When a button's next page has a `forcePackageId`, the packages named there count and not the button's own.
+- `--select-package` reads an older bundle card by its `data-next-bundle-items`, times its `data-next-quantity`. A card that sells its items twice is picked for two units, no longer for one, and on a landing page a card needs no `data-next-package-id` to be found. A card whose pick waits for an add-to-cart button of its own (`data-next-selection-mode="select"`, on a checkout also `data-next-defer`) is refused by name, on a landing page and on a checkout: the order would hold what was picked before. On a checkout whose own script adds the pick, `--cart` still picks it.
+- On a landing page a hidden button or link is used only when nothing visible fits, with or without `--select-package`. A button whose fitting card is hidden comes last too. After a card is picked, the checkout button chosen before is pressed and never another one in its place: a link that comes or goes above it no longer moves the click, and the step fails when the pick takes the button off the page or lays something over it. A control with `visibility: hidden` is no longer clicked by force: that pressed whatever lay in its place, and could order another package.
+- A test order no longer takes a `type="submit"` button in a coupon or newsletter form for the checkout's pay button, nor one in a `data-next-coupon` block for the pay button or a checkout step's Continue button, and never presses a wallet button on the way to the checkout form. On SDK 0.5 pages, too, an empty cart is now refused before the pay button is pressed.
+
 ## [1.72.2+agent.10] - 2026-12-22
 
 ### Fixed

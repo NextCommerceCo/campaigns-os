@@ -4,7 +4,7 @@ import { campaignSpecIdentity, resolveCampaignIdentity, campaignIdentitiesMatch 
 import { applyLocalPreviewToCheckpoint, applyLocalPreviewToPolishGate, applyPageOnlyChangeToCheckpoint, applyPageOnlyChangeToPolishGate, carriedForwardMessage, CARRIED_FORWARD, ensureUrlTrailingSlash, isPageOnlyCarry, normalizeQaBaseUrl, starterResidueIsExpected } from "./local-preview-policy.mjs";
 import { assessEvidenceDebt } from "./evidence-debt.mjs";
 import { routePageIdForUrl } from "./change-scope.mjs";
-import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion, demoBoundAssertion, demoExpectedAssertion } from './qa-binding-evidence.mjs';
+import { expectedBinding, createBindingScriptLoader, observeBinding, bindingAssertion, scriptParseAssertion, demoBoundAssertion, demoExpectedAssertion, demoOrderKeyAssertion, isDemoKeyBlocker } from './qa-binding-evidence.mjs';
 import { shellToken } from "./shell-token.mjs";
 import { currentBriefMaterial, deriveInputCurrency } from "./input-currency.mjs";
 import { applyQaBuildScope, specForQaScope } from "./qa-build-scope.mjs";
@@ -45,6 +45,7 @@ import { policyLinkNotRequestedRows, policyLinkQaAssertion } from "./qa-policy-l
 import { createVendorBeaconLedger, QA_VENDOR_BEACONS, vendorBeaconAssertion, vendorBeaconMode } from "./qa-vendor-beacons.mjs";
 import { createVerdict, formatTestOrderSummary, isFindingAssertion, QA_ASSERTION_FAMILY_VOCABULARY, SESSION_ENDING_DISPOSITIONS, SEVERITY, STATUS, validateVerdict } from "./qa-verdict.mjs";
 import { normalizeSdkMetaName, lookupSdkIgnoredMetaTag } from "./sdk-meta-tags.mjs";
+import { sdk05NextPage } from "./sdk-markup.mjs";
 import { annotateQaAssertionCauses, formatCauseReportLines, formatCauseTag } from "./finding-cause.mjs";
 import { promoteQaVerdict, writeQaSidecar } from "./qa-sidecar.mjs";
 import { publishQaVerdict, qaPortalUrl, qaVerdictPublishBlock, QA_VERDICT_PUBLISHERS, skippedQaVerdictPublish } from "./qa-verdict-publish.mjs";
@@ -3409,16 +3410,29 @@ async function runPageChecks(page, args, {
       }));
       continue;
     }
-    const matches = metaTagMatches(name, actual, expected);
+    // An SDK 0.5 page names its next page without the tag.
+    const named = actual ? null : sdk05NextPage({
+      content: html,
+      tag: normalizeMetaName(name),
+      page_type: page.page_type,
+      url: source.final_url || page.url,
+      planned_url: page.url,
+      expected,
+      next: page.expected_next_url,
+      samePath: (path, route) => metaTagMatches(name, path, route),
+    });
+    const matches = named ? named.matches : metaTagMatches(name, actual, expected);
     assertions.push(assertion({
       id: `meta:${page.page_id}:${name}`,
       family: "meta-tags",
       page,
       status: matches ? STATUS.PASS : STATUS.FAIL,
       severity: matches ? undefined : SEVERITY.BLOCKER,
-      expected,
-      actual,
-      evidence: matches ? undefined : { expected, actual },
+      expected: named ? named.expected : expected,
+      actual: named ? named.actual : actual,
+      evidence: named
+        ? { expected: named.expected, actual: named.actual, note: named.note }
+        : matches ? undefined : { expected, actual },
     }));
   }
 
@@ -3643,6 +3657,18 @@ async function maybeRunTestOrders(
   const mode = String(args["test-order"] || "off").toLowerCase();
   const legacyMode = String(args["legacy-api-test-order"] || "off").toLowerCase();
   const emptyReceiptAnalytics = () => ({ plannedPlanIds: [], attempts: [] });
+  // While a demo key is in place, an order proves nothing about the merchant's
+  // campaign and can land on NEXT's demo one: no order run starts, and the
+  // blocker says so (with --test-order the coverage row too).
+  const demoKeyRows = assertions.filter(isDemoKeyBlocker);
+  if (demoKeyRows.length && (mode !== "off" || legacyMode !== "off")) {
+    for (const row of demoKeyRows) row.actual = `${row.actual} No test order was started, because the demo key is still in place.`;
+    operations.runLegacy = async () => [];
+    operations.runBrowser = async () => {
+      const coverage = upsellActionCoverageWithoutOrders(resolved.topologies, { testOrdersOff: false });
+      return { orders: [], assertions: coverage ? [{ ...coverage, actual: `the demo campaign key stopped the test orders: ${coverage.actual}` }] : [] };
+    };
+  }
   if (!mode || mode === "off") {
     // No browser order clicks an upsell control, legacy API orders included,
     // so the coverage row says so instead of going missing (#530).
@@ -3707,15 +3733,18 @@ export function tierCoverageAssertion({ mode, topologies = [], spec = null, orde
       }
       // Offer quantities are tiers only when this Checkout lists one package:
       // with several, an offer's count spans packages and names no single tier.
+      // An empty list on the offer means the Campaigns API did not send its
+      // packages, so the quantity is still named, and the row says so.
       const refs = new Set([...tiers.values()].map((tier) => tier.ref));
       if (refs.size === 1) {
         const [ref] = refs;
         for (const offer of Array.isArray(spec?.offers) ? spec.offers : []) {
           const quantity = Number(offer?.condition?.value);
           if (!QUANTITY_OFFER_CONDITIONS.has(offer?.condition?.type) || !Number.isInteger(quantity) || quantity < 1) continue;
-          if (!(Array.isArray(offer.packages) ? offer.packages : []).some((pkg) => String(pkg?.package_id ?? "").trim() === ref)) continue;
+          if (!Array.isArray(offer.packages)) continue;
+          if (offer.packages.length && !offer.packages.some((pkg) => String(pkg?.package_id ?? "").trim() === ref)) continue;
           const id = identity(ref, quantity);
-          if (!tiers.has(id)) tiers.set(id, { identity: id, ref, quantity, declared_by: "offer", offer: offer.name || String(offer.ref_id ?? "") || null });
+          if (!tiers.has(id)) tiers.set(id, { identity: id, ref, quantity, declared_by: "offer", offer: offer.name || String(offer.ref_id ?? "") || null, unlisted: !offer.packages.length });
         }
       }
       if (!tiers.size) continue;
@@ -3747,9 +3776,9 @@ export function tierCoverageAssertion({ mode, topologies = [], spec = null, orde
     status: STATUS.WARN,
     severity: SEVERITY.WARN,
     expected: "every tier the CampaignSpec declares for the checkout, as a package row or a quantity offer, has a test order in this run",
-    actual: `no test order in this run for ${missing.length} of ${all.length} tier(s): ${missing.map((tier) => `${tier.label}${tier.offer ? ` (offer ${JSON.stringify(tier.offer)})` : ""}`).join(", ")}; ${notes.join("; ")}`,
+    actual: `no test order in this run for ${missing.length} of ${all.length} tier(s): ${missing.map((tier) => `${tier.label}${tier.offer ? ` (offer ${JSON.stringify(tier.offer)}${tier.unlisted ? ", which lists no packages" : ""})` : ""}`).join(", ")}; ${notes.join("; ")}`,
     evidence: {
-      tiers: all.map(({ label, ...tier }) => tier),
+      tiers: all.map(({ label, unlisted, ...tier }) => tier),
       not_ordered: missing.map((tier) => tier.label),
     },
   });
@@ -3764,6 +3793,11 @@ async function maybeRunLegacyApiTestOrders({ args, resolved, runId, assertions }
   const apiKey = stringArg(args["api-key"]) || process.env.QA_CAMPAIGNS_API_KEY;
   const apiBase = stringArg(args["campaigns-api-base"]) || process.env.CAMPAIGNS_API_BASE;
   if (!apiKey || !apiBase) throw new Error("Legacy direct API test orders require --api-key/QA_CAMPAIGNS_API_KEY and --campaigns-api-base/CAMPAIGNS_API_BASE.");
+  const demoKey = demoOrderKeyAssertion(apiKey, stringArg(args["api-key"]) ? "--api-key" : "QA_CAMPAIGNS_API_KEY");
+  if (demoKey) {
+    assertions.push(assertion({ ...demoKey, page: { page_id: "campaign" } }));
+    return [];
+  }
   const { cart, paths } = legacyTestOrderInputs(args);
   // The Checkout on the tested path, never the first page typed checkout: on a
   // split checkout that was the first step, whose forward link is the next
@@ -3984,7 +4018,7 @@ function extractExpectedMetaTags(page, { baseUrl, pageById, urlById, publicRoute
     if (typeof value !== "string") continue;
     if (isRoutingMetaTag(key)) {
       const resolved = resolveSibling(pageById || new Map(), urlById || new Map(), value, baseUrl, publicRouteSlug, mapPublicRouteSlug);
-      out[key] = stripOrigin(resolved || value);
+      out[key] = ownRoute(resolved || value, urlById?.get(page.id) || baseUrl);
     } else {
       out[key] = value;
     }
@@ -4594,6 +4628,13 @@ function stripOrigin(value) {
   } catch {
     return value;
   }
+}
+
+// A next page on the site the plan gives this page (`from`) is compared by its
+// path, whichever host serves it. One on another site keeps its full address.
+function ownRoute(value, from) {
+  const originOf = (address) => (URL.canParse(address) ? new URL(address).origin : null);
+  return originOf(value) === originOf(from) ? stripOrigin(value) : value;
 }
 
 function isRoutingMetaTag(name) {

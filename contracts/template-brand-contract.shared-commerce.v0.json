@@ -46,6 +46,9 @@
         "images/klarna-logo.svg",
         "images/upsell-payment-logos.svg"
       ],
+      "asset_methods": {
+        "images/upsell-payment-logos.svg": ["paypal"]
+      },
       "asset_sha256": {
         "images/paypal.svg": "7c84e9a91a694ca48ad6899325862bb509ba927281198d4c9d1c5da31de6054a",
         "images/paypal-logo.svg": "adf9b3c556710fac2e0f2ecf748a1f82afd023d7957336ef228db33f1deb83d3",
@@ -60,7 +63,7 @@
         "note": "asset_sha256 is the sha256 of each shipped starter asset at this commit (the commerce-surface-catalog _synced_from_sha pin; the bytes are identical across every family). A served asset whose bytes hash to the shipped value is the untouched starter asset and counts as residue even though its markup names no method; different bytes mean it was edited in place. check-template-doctrine verifies these hashes against the pinned checkout."
       },
       "rule": "Remove unless the method is listed in CampaignSpec available_payment_methods / available_express_payment_methods. Template chrome outside the SDK payment-method include counts as implied payment-method residue. The starter payment-logos.html row renders one <img data-payment-logo> per method and hides the ones the campaign does not offer, so it needs no removal; when one of its logos is flagged, set payment_flags.show_<method>: false in the page frontmatter instead of deleting markup.",
-      "note": "paypal intentionally has two selectors. QA fails if any selector for an unsupported method remains visible. images/upsell-payment-logos.svg stays listed: the starter still renders it ungated under payment_flags.style: flat and on the olympus-mv-two-step select page."
+      "note": "paypal intentionally has two selectors. QA fails if any selector for an unsupported method remains visible. images/upsell-payment-logos.svg stays listed: the starter still renders it ungated under payment_flags.style: flat and on the olympus-mv-two-step select page. asset_methods says what that strip shows as shipped (card brands and PayPal, no Klarna); check it again when its asset_sha256 changes."
     }
   },
   "demo_assets": {

@@ -13,7 +13,7 @@ import { CAMPAIGN_IDENTITY_KINDS, evaluateCampaignIdentity } from "./campaign-id
 import { DEMO_CAMPAIGN_KEYS_PATH, demoCampaignKeys, isDemoCampaignKey, parseDemoCampaignKeys } from "./demo-campaign-keys.mjs";
 import { validateCampaignIdentity } from "./doctor/checks.mjs";
 import { doctorBuiltOutput, doctorPacket } from "./doctor/inspect.mjs";
-import { demoExpectedAssertion, expectedBinding, observeBinding, sentDemoKey, sentKeyAssertions } from "./qa-binding-evidence.mjs";
+import { demoBoundAssertion, demoExpectedAssertion, expectedBinding, observeBinding, sentDemoKey, sentKeyAssertions } from "./qa-binding-evidence.mjs";
 import { __qaNodeTestHooks } from "./qa-node.mjs";
 
 const CONTRACT = JSON.parse(readFileSync(DEMO_CAMPAIGN_KEYS_PATH, "utf8"));
@@ -222,6 +222,17 @@ for (const demoKey of DEMO_KEYS) {
   });
 }
 
+const resolvedRun = (spec) => ({
+  themeGate: { status: "not_applicable", code: "theme_gate.no_theme_context", reason: "Synthetic fixture." },
+  polishGate: { status: "not_applicable", code: "polish.not_applicable", reason: "Synthetic fixture." },
+  checkpointGates: [], qaWaivers: {}, analyticsCaptureTarget: { url: null, source: "unresolved" },
+  brandContract: null, brandContractStatus: "not_evaluated", packetPath: null, packet: null,
+  mapId: "demo-fixture", publicRouteSlug: "demo-fixture", proxyBase: "https://fixture.example.test",
+  baseUrl: "https://fixture.example.test/", specPath: null, specSource: "test", portalManaged: false,
+  rawSpec: spec, spec, specVersion: "4.3", specHash: "sha256:fixture", templateFamily: null,
+  commerceStructureContract: null, topologies: [{ funnel_id: "default", pages: [qaPage] }],
+});
+
 test("qa run against a demo-bound page is blocked (exit 4), never a completed QA", async () => {
   const outputDir = mkdtempSync(join(tmpdir(), "demo-key-qa-run-"));
   const previous = globalThis.fetch;
@@ -231,16 +242,7 @@ test("qa run against a demo-bound page is blocked (exit 4), never a completed QA
   };
   const spec = { schema_version: "4.3", campaign: { slug: "demo-fixture", campaigns_api_key: DEMO_KEYS[0] }, funnels: [] };
   try {
-    const result = await __qaNodeTestHooks.runResolvedQa({ _: ["qa", "run"], "output-dir": outputDir, "no-post-verdict": true, "no-remit": true }, {
-      themeGate: { status: "not_applicable", code: "theme_gate.no_theme_context", reason: "Synthetic fixture." },
-      polishGate: { status: "not_applicable", code: "polish.not_applicable", reason: "Synthetic fixture." },
-      checkpointGates: [], qaWaivers: {}, analyticsCaptureTarget: { url: null, source: "unresolved" },
-      brandContract: null, brandContractStatus: "not_evaluated", packetPath: null, packet: null,
-      mapId: "demo-fixture", publicRouteSlug: "demo-fixture", proxyBase: "https://fixture.example.test",
-      baseUrl: "https://fixture.example.test/", specPath: null, specSource: "test", portalManaged: false,
-      rawSpec: spec, spec, specVersion: "4.3", specHash: "sha256:fixture", templateFamily: null,
-      commerceStructureContract: null, topologies: [{ funnel_id: "default", pages: [qaPage] }],
-    });
+    const result = await __qaNodeTestHooks.runResolvedQa({ _: ["qa", "run"], "output-dir": outputDir, "no-post-verdict": true, "no-remit": true }, resolvedRun(spec));
     const ids = result.verdict.assertions.filter((item) => item.severity === "blocker").map((item) => item.id);
     assert.ok(ids.includes("demo-campaign-key:expected"), JSON.stringify(ids));
     assert.ok(ids.includes("demo-campaign-key:checkout"), JSON.stringify(ids));
@@ -249,4 +251,102 @@ test("qa run against a demo-bound page is blocked (exit 4), never a completed QA
     globalThis.fetch = previous;
     rmSync(outputDir, { recursive: true, force: true });
   }
+});
+
+// A direct API order for a page that declares `pageKey`, sent with the key the
+// operator passes. Every request is answered here, so a sent order is counted.
+async function runDirectApiOrder(pageKey, keyArgs = { "api-key": MERCHANT_KEY }) {
+  const outputDir = mkdtempSync(join(tmpdir(), "demo-key-qa-order-"));
+  const previous = globalThis.fetch;
+  const orders = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const { pathname } = new URL(String(url));
+    if (pathname === "/api/campaign") return new Response(JSON.stringify({ ok: false, status: 404, upstream_shape: "array", error: "No campaign found for this key" }), { status: 404 });
+    if (init.method === "POST") {
+      orders.push(pathname);
+      return new Response(JSON.stringify({ number: 1001, ref_id: "ref-1001", lines: [{}] }), { status: 201 });
+    }
+    return new Response(`<script>window.nextConfig = {apiKey: ${JSON.stringify(pageKey)}};</script>`);
+  };
+  const spec = { schema_version: "4.3", campaign: { slug: "demo-fixture", campaigns_api_key: MERCHANT_KEY }, funnels: [] };
+  try {
+    const { verdict } = await __qaNodeTestHooks.runResolvedQa({
+      _: ["qa", "run"], "output-dir": outputDir, "no-post-verdict": true, "no-remit": true,
+      "legacy-api-test-order": "accept", cart: "1:1", ...keyArgs, "campaigns-api-base": "https://fixture.example.test/api/v1",
+    }, resolvedRun(spec));
+    return { orders, verdict, demo: verdict.assertions.find((item) => item.id === "demo-campaign-key:checkout") };
+  } finally {
+    globalThis.fetch = previous;
+    rmSync(outputDir, { recursive: true, force: true });
+  }
+}
+
+test("qa run sends no test order while a served page is bound to a demo key, and sends it once the key is the merchant's", async () => {
+  const stopped = await runDirectApiOrder(DEMO_KEYS[0]);
+  assert.deepEqual(stopped.orders, []);
+  assert.deepEqual(stopped.verdict.test_orders, []);
+  assert.equal(stopped.verdict.disposition, "blocked");
+  assert.match(stopped.demo.actual, /No test order was started, because the demo key is still in place\.$/);
+
+  const placed = await runDirectApiOrder(MERCHANT_KEY);
+  assert.deepEqual(placed.orders, ["/api/v1/orders/"]);
+  assert.equal(placed.verdict.test_orders.length, 1);
+  assert.equal(placed.demo, undefined);
+});
+
+test("a demo key given by hand for the direct API order stops that order, on a page bound to the merchant's key", async () => {
+  const previous = process.env.QA_CAMPAIGNS_API_KEY;
+  process.env.QA_CAMPAIGNS_API_KEY = DEMO_KEYS[1];
+  try {
+    for (const [keyArgs, named] of [[{ "api-key": DEMO_KEYS[0] }, /^The key in --api-key is/], [{}, /^The key in QA_CAMPAIGNS_API_KEY is/]]) {
+      const { orders, verdict } = await runDirectApiOrder(MERCHANT_KEY, keyArgs);
+      assert.deepEqual(orders, []);
+      assert.deepEqual(verdict.test_orders, []);
+      assert.equal(verdict.disposition, "blocked");
+      const row = verdict.assertions.find((item) => item.id === "demo-campaign-key:legacy-api-test-order");
+      assert.deepEqual([row?.status, row?.severity], ["fail", "blocker"]);
+      assert.match(row.actual, named);
+      assert.match(row.actual, /No test order was started\.$/);
+      assert.ok(!DEMO_KEYS.some((key) => JSON.stringify(row).includes(key)), "the row does not print the key");
+    }
+    // The flag decides, not the environment.
+    assert.equal((await runDirectApiOrder(MERCHANT_KEY)).orders.length, 1);
+  } finally {
+    if (previous === undefined) delete process.env.QA_CAMPAIGNS_API_KEY;
+    else process.env.QA_CAMPAIGNS_API_KEY = previous;
+  }
+});
+
+test("each demo-key blocker keeps the browser order run from starting; other blockers do not", async () => {
+  const topologies = [{ funnel_id: "default", pages: [
+    { ...qaPage, packages: [{ ref_id: 1, qty: 1 }], expected_next_url: "https://fixture.example.test/upsell" },
+    { page_id: "upsell", page_type: "upsell", url: "https://fixture.example.test/upsell" },
+  ] }];
+  const run = async (rows, mode) => {
+    const assertions = structuredClone(rows);
+    let started = 0;
+    const result = await __qaNodeTestHooks.maybeRunTestOrders({ args: { "test-order": mode }, resolved: { topologies, spec: {} }, runId: "demo-key", assertions }, {
+      async runBrowser() { started += 1; return { orders: [{ ref_id: "ref-1" }], assertions: [] }; },
+    });
+    return { started, result, row: (id) => assertions.find((item) => item.id === id) };
+  };
+  const sent = (key) => sentKeyAssertions(qaPage, [key], { value: MERCHANT_KEY });
+  for (const blocker of [demoExpectedAssertion({ value: DEMO_KEYS[0], source: "packet" }), demoBoundAssertion(qaPage, "static_declaration", ["inline"]), sent(DEMO_KEYS[0])[1]]) {
+    const { started, result, row } = await run([blocker], "tiers");
+    assert.equal(started, 0, blocker.id);
+    assert.deepEqual(result.orders, []);
+    assert.deepEqual(result.receiptAnalytics, { plannedPlanIds: [], attempts: [] });
+    assert.equal(row(blocker.id).severity, "blocker");
+    assert.match(row(blocker.id).actual, /No test order was started/);
+    // What went untested is still named, never left out.
+    assert.equal(row("browser-test-order:upsell-action-coverage").status, "manual_review");
+    assert.match(row("browser-test-order:upsell-action-coverage").actual, /^the demo campaign key stopped the test orders: no test order was placed.*upsell/);
+    assert.deepEqual(row("browser-test-order:tier-coverage").evidence.not_ordered, ["1"]);
+  }
+  // A run that asked for no order says nothing about orders on the blocker.
+  const off = await run([demoBoundAssertion(qaPage, "static_declaration", ["inline"])], "off");
+  assert.doesNotMatch(off.row("demo-campaign-key:checkout").actual, /test order/);
+  // Another campaign's own key is a page-binding blocker, which stops no order run.
+  assert.equal((await run(sent("another-campaign-key"), "common")).started, 1);
+  assert.equal((await run([], "common")).started, 1);
 });

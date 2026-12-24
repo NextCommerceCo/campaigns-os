@@ -7,7 +7,7 @@ it reproduces only the cart read, the add-to-cart navigation, the
 
 | Fixture | Landing | Checkout | Expected ladder |
 |---|---|---|---|
-| `landing-entry` | `[data-next-action="add-to-cart"][data-next-package-id="1"][data-next-url="/x/checkout/"]` | cart display only | `entered_via_landing` ok, `order_submitted` ok with a non-empty cart |
+| `landing-entry` | `[data-next-action="add-to-cart"][data-next-package-id="1"][data-next-url="/x/checkout/"]` | cart display only | `entered_via_landing` ok, `order_submitted` ok with a non-empty cart; the SDK 0.5 tests swap in the guide's landing and checkout markup as the pages are served |
 | `landing-link-entry` | no SDK control; a `?forcePackageId=1:1` link into the checkout, behind an anchor decoy and a hidden duplicate | cart display only | `entered_via_landing` ok with `control_kind: checkout_link`, the visible link clicked, cart pre-loaded on arrival |
 | `primary-cta-conflicts` | landing only (no checkout): a relative anchor under `<base href="/x/">`, a plain anchor carrying a decoy `data-next-url`, an SDK add-to-cart control with a stray `href`, one without `data-next-url`, and one with an origin-relative `data-next-url` | — | not a ladder fixture: `inspectPrimaryCta` must resolve the relative anchor natively, ignore the decoy, take the SDK control's `data-next-url`, give the attribute-less SDK control no route, and resolve a relative `data-next-url` against the origin as the SDK does (campaigns-os#321) |
 | `checkout-selector` | a plain link | `[data-next-bundle-selector]` with a pre-selected card | `entered_via_landing` skipped; the rest of the ladder is unchanged |
@@ -25,9 +25,10 @@ it reproduces only the cart read, the add-to-cart navigation, the
 | `select-script-cart` | a configurator `select` page (campaigns-os#804): no SDK cart-entry attribute; the page's script calls `next.swapCart` with an option-dependent package (31) and a width-derived surcharge (32 x3), each line carrying properties, then follows a plain `<a href="/x/checkout/?utm_source=fixture" data-qa-cart-entry>` | cart display only | `entered_via_landing` ok with `control_kind: script_cart` and `cart_after_entry` holding 31 and 32 (count 4); with `--select-package` the step fails with `cart_entry_control_missing` |
 | `checkout-script-cart` | (none; topology carries only the checkout) | the `select-script-cart` configurator on the checkout itself: a `<button data-qa-cart-entry>` whose click writes the cart with `next.swapCart` and stays, above the checkout form | `entered_via_landing` ok with `control_kind: script_cart`, `landing_resolution: same_page`, `cart_after_entry` holding 31 and 32; one checkout load; the order carries 31 x1 and 32 x3 |
 | `checkout-script-cart-unmarked` | (none) | `checkout-script-cart` without the marker | `cart_entry_unresolved` at the entry step, nothing submitted |
-| `three-step-checkout` | (none; the path starts on its first `checkout_step`) | step pages (`information`, `shipping`) whose forms carry `data-next-checkout-step`, then the Checkout (`billing`) | `entered_via_landing` skipped, one `checkout_step_submitted` rung per step landing on its declared next page, the order placed from `billing` |
+| `three-step-checkout` | (none; the path starts on its first `checkout_step`) | step pages (`information`, `shipping`) whose forms carry `data-next-checkout-step`, then the Checkout (`billing`) | `entered_via_landing` skipped, one `checkout_step_submitted` rung per step landing on its declared next page, the order placed from `billing`; the SDK 0.5 tests rewrite the same pages to `data-next-step` and `data-next-go` as they are served |
 
-Served by `src/qa-cart-entry.browser.test.mjs` on a local port under `/x/`.
+Served by `src/qa-cart-entry-fixtures.mjs` on a local port under `/x/`, for
+`src/qa-cart-entry.browser.test.mjs` and `src/qa-cart-entry-steps.browser.test.mjs`.
 The checkout pages also render an order-bump toggle carrying
 `data-next-package-id` inside the cart summary, so the fixtures prove that a
 bump or a summary row is not mistaken for a main-cart selection surface.

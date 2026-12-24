@@ -833,6 +833,21 @@ test("#764 mirror drift: several kinds at once read as one line, and a package o
   });
 });
 
+test("mirror drift: an offer the campaign sends with an empty package list is not a changed offer, and one whose packages changed is", async () => {
+  await withBuiltCampaign({ checkoutHtml: MIRROR_HTML, specEdit: matchingSpec }, ({ spec, doctor }) => {
+    const driftOf = (packages) => {
+      const body = mirroredCampaign(spec);
+      body.offers.forEach((offer, index) => { offer.packages = packages[index]; });
+      return doctor(liveRead(body)).warnings.find((entry) => entry.code === "spec.campaign_drift");
+    };
+    assert.deepEqual(spec.offers.map((offer) => offer.packages), [[{ package_id: 30 }], [{ package_id: 10 }]]);
+    assert.equal(driftOf([[], []]), undefined);
+    const changed = driftOf([[], [{ package_id: 17 }]]);
+    assert.equal(changed?.detail.drift.mirror.counts.offers_changed, 1);
+    assert.match(changed.message, /on 1 offer\./);
+  });
+});
+
 test("#764 mirror drift: without the campaign body, or with --no-live-refs, nothing is compared", async () => {
   await withBuiltCampaign({ checkoutHtml: MIRROR_HTML, specEdit: matchingSpec }, async ({ spec, doctor, packetPath }) => {
     const body = mirroredCampaign(spec);

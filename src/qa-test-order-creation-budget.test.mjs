@@ -12,6 +12,7 @@ const {
   summarizeOrderCreateActivity,
   confirmedOrderCreates,
   testOrderAssertion,
+  sanitizedEvents,
 } = __qaBrowserTestHooks;
 
 // A typed-card path that failed AFTER the platform created the order used to be
@@ -367,6 +368,76 @@ test("a 4xx after an earlier 2xx create is ambiguous, not a licence to buy again
   await dispatch({ runner });
   assert.equal(runner.calls.length, 1);
   assert.equal(runner.submissions.length, 1);
+});
+
+// The attempt whose submit left these create requests and answers behind.
+function submittedAttempt(error, { requests = 1, statuses = [], readStatuses = [] } = {}) {
+  const reply = (method) => (status) => ({ status, method, url: ORDERS_API, body: null });
+  const events = eventLog({
+    requests: Array.from({ length: requests }, () => ({ method: "POST", url: ORDERS_API })),
+    responses: [...statuses.map(reply("POST")), ...readStatuses.map(reply("GET"))],
+  });
+  return {
+    ok: false,
+    error,
+    submit: { reserved: true },
+    order_creates: summarizeOrderCreateActivity(events),
+    order: {
+      path: "checkout",
+      ok: false,
+      ref_id: null,
+      final_url: CHECKOUT_PAGE.url,
+      verification: { verified: false, error },
+      evidence: { steps: SUBMITTED_STEPS },
+    },
+    // As the runner hands it on: cut down, without the requests behind it.
+    events: sanitizedEvents(events),
+  };
+}
+
+test("a server error on the order create is ambiguous: a spare order is not spent on it", async () => {
+  // The platform can answer 5xx after it took the order.
+  for (const status of [500, 502, 503, 504]) {
+    const runner = scriptedRunner([
+      { submits: true, attempt: submittedAttempt(`order create failed: HTTP ${status}`, { statuses: [status] }) },
+      { submits: true, attempt: passedAttempt("ref-2") },
+    ]);
+    const { assertions } = await dispatch({ runner, args: { "max-order-creations": "2" } });
+
+    assert.deepEqual(runner.submissions, ["checkout"], `HTTP ${status}: submitted once`);
+    const result = testOrderAssertionFor(assertions);
+    assert.equal(result.status, "fail");
+    assert.equal(result.evidence.order_creation.classification, "ambiguous");
+    assert.equal(result.evidence.order_creation.action, "stopped");
+    assert.match(result.evidence.order_creation.operator_check, /existing order/i);
+    assert.match(result.actual, /existing order/i);
+    assert.doesNotMatch(JSON.stringify(result), /Raise --max-order-creations/);
+  }
+});
+
+test("a refusal speaks only for the create it answers", async () => {
+  // Two creates went out and one was refused: the other may have been taken.
+  const half = submittedAttempt("order create rejected: HTTP 422", { requests: 2, statuses: [422] });
+  assert.equal(classifyTestOrderCreation(half).creation, "ambiguous");
+  const mixed = submittedAttempt("order create rejected: HTTP 400", { requests: 2, statuses: [504, 400] });
+  assert.equal(classifyTestOrderCreation(mixed).creation, "ambiguous");
+  // A refused read of the same address answers no create.
+  const read = submittedAttempt("order create failed: HTTP 504", { statuses: [504], readStatuses: [405] });
+  assert.equal(classifyTestOrderCreation(read).creation, "ambiguous");
+  // Nor does the refused page a create was sent on to.
+  const sentOn = submittedAttempt("order create rejected: HTTP 405", { statuses: [303], readStatuses: [405] });
+  assert.equal(classifyTestOrderCreation(sentOn).creation, "ambiguous");
+
+  // Every create refused: nothing was bought, so a spare order still pays for a re-run.
+  const refused = submittedAttempt("order create rejected: HTTP 422", { requests: 2, statuses: [422, 422] });
+  assert.equal(classifyTestOrderCreation(refused).creation, "not_created");
+  const runner = scriptedRunner([
+    { submits: true, attempt: refused },
+    { submits: true, attempt: passedAttempt("ref-2") },
+  ]);
+  const { assertions } = await dispatch({ runner, args: { "max-order-creations": "2" } });
+  assert.equal(runner.submissions.length, 2);
+  assert.equal(testOrderAssertionFor(assertions).status, "pass");
 });
 
 test("a provably pre-submit failure keeps its one bounded re-run", async () => {
@@ -803,6 +874,66 @@ test("a re-run that stops on the budget never becomes the deciding result", asyn
   assert.equal(result.evidence.order_creation_budget, undefined, "a budget stop on the re-run is not this path's verdict");
   assert.equal(result.evidence.retry, undefined, "an attempt that never submitted is not a recorded retry");
   assert.match(result.evidence.order_creation.rerun_skipped, /budget/i);
+});
+
+test("a re-run that loses its reply is the outcome the row reports", async () => {
+  // The first try stopped before the submit. The second submitted and heard
+  // nothing, so the store may hold an order now.
+  const lost = submittedAttempt("step order_submitted timed out after 45000ms");
+  const runner = scriptedRunner([
+    { submits: false, attempt: preSubmitFailureAttempt() },
+    { submits: true, attempt: lost },
+  ]);
+  const { assertions } = await dispatch({ runner });
+
+  assert.deepEqual(runner.submissions, ["checkout"]);
+  const result = testOrderAssertionFor(assertions);
+  assert.equal(result.status, "fail");
+  assert.equal(result.evidence.order_creation.classification, "ambiguous");
+  assert.equal(result.evidence.order_creation.action, "rerun");
+  assert.match(result.evidence.order_creation.operator_check, /existing order/i);
+  assert.match(result.actual, /timed out after 45000ms.*existing order/i);
+  assert.doesNotMatch(result.actual, /not re-run/, "it was run a second time");
+  assert.equal(result.evidence.retry.attempts, 2);
+});
+
+test("a re-run that throws leaves no proof that nothing was ordered", async () => {
+  let calls = 0;
+  const runSingleTestOrder = async () => {
+    calls += 1;
+    if (calls === 2) throw new Error("page crashed");
+    return preSubmitFailureAttempt();
+  };
+  const { assertions } = await dispatch({ runner: { runSingleTestOrder } });
+
+  const result = testOrderAssertionFor(assertions);
+  assert.match(result.actual, /re-run threw: page crashed.*existing order/i);
+  assert.equal(result.evidence.order_creation.classification, "ambiguous");
+});
+
+test("a re-run whose only open point is an unverified upsell asks for no order check", async () => {
+  const reason = "accepted upsell unverified: the order upsell API answered HTTP 201 but its body did not load within 3000ms";
+  const runner = scriptedRunner([
+    { submits: false, attempt: preSubmitFailureAttempt() },
+    { submits: true, attempt: { ...passedAttempt("ref-2"), ok: false, upsell_unverified: [reason] } },
+  ]);
+  const { assertions } = await dispatch({ runner });
+
+  const result = testOrderAssertionFor(assertions);
+  assert.equal(result.status, "manual_review");
+  assert.doesNotMatch(JSON.stringify(result), /existing order/i);
+  assert.equal(result.evidence.order_creation.classification, "created");
+});
+
+test("two tries that both stop before the submit stay not_created", async () => {
+  const runner = scriptedRunner([
+    { submits: false, attempt: preSubmitFailureAttempt() },
+    { submits: false, attempt: preSubmitFailureAttempt() },
+  ]);
+  const result = testOrderAssertionFor((await dispatch({ runner })).assertions);
+  assert.equal(result.actual, preSubmitFailureAttempt().error);
+  assert.equal(result.evidence.order_creation.classification, "not_created");
+  assert.equal(result.evidence.order_creation.operator_check, undefined);
 });
 
 // --- What the counts mean --------------------------------------------------

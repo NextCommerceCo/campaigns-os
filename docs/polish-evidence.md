@@ -459,7 +459,7 @@ when it is absent or false, only the leak-text scan applies.
 
 The assets listed under `default_residue.payment_chrome.assets` in the family's
 brand contract are keyed by QA on the **referenced basename**. Editing one in
-place — stripping the PayPal or Klarna marks from inside a shared strip such as
+place — stripping the PayPal mark from inside a shared strip such as
 `upsell-payment-logos.svg` — leaves the basename referenced, so the page still
 reads as carrying chrome it no longer has.
 
@@ -470,8 +470,9 @@ QA fetches a referenced `.svg` and hashes the served bytes against the shipped
 starter hash recorded in the shared-commerce contract
 (`payment_chrome.asset_sha256`, pinned to a starter-templates commit by
 `asset_pin.sha`). The shipped bytes are the untouched starter strip and block
-as residue, whatever the markup says — the starter's `upsell-payment-logos.svg`
-draws its PayPal wordmark as path data and names no method. Bytes that differ
+as residue for PayPal, which it shows, and never for Klarna, whatever the
+markup says — the starter's `upsell-payment-logos.svg` draws its PayPal
+wordmark as path data and names no method. Bytes that differ
 and no longer mention the method are an edit in place, and that assertion is
 downgraded from a blocker to `manual_review` — the verdict lands on
 `ready_with_exceptions` and no autonomous repair is dispatched. That is a

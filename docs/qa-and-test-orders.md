@@ -803,7 +803,11 @@ asset the contract lists must carry a hash — a missing or malformed entry fail
 contract load naming the asset — so the markup test only decides for a contract
 that carries no `asset_sha256` map at all; the shipped
 `upsell-payment-logos.svg` draws its marks as bare path data and names no method
-in its markup, which is why the bytes decide.
+in its markup, which is why the bytes decide. That strip shows card brands and
+PayPal, and the contract says so (`payment_chrome.asset_methods`): its shipped
+bytes are residue for PayPal and never for Klarna, while a copy that was edited
+or cannot be read is judged for both. A page that names a second file of that
+name in another folder keeps the Klarna row, because QA reads only the first.
 
 Fresh Build Packets record the proof contract in `qa.proof_policy`, and
 Assembly Reports mirror it at `report.proof_policy`. The important fields are
@@ -825,6 +829,14 @@ mount. This debugger check is separate from the normal user-flow page load and
 test-order path so shopper behavior is not altered by QA instrumentation.
 
 Routing meta tags are evaluated in runtime-resolved form. If the spec carries `next-success-url: upsell/`, the deployed page should emit a campaign-root path such as `/roadside-ready/upsell/` so the SDK does not resolve the redirect from the site root.
+
+A page in Campaign Cart SDK 0.5 markup can name its next page without the tag, and QA and doctor both accept that by one rule (`sdk05NextPage` in `src/sdk-markup.mjs`):
+
+- `data-next-go` on the checkout form replaces `next-success-url`; on the `acceptUpsell` and `skipUpsell` buttons it replaces `next-upsell-accept-url` and `next-upsell-decline-url`. Every such button has to name the page.
+- A `presell`, `landing`, `select` or `checkout_step` page that takes no order (no checkout form, or a `data-next-step` form with no express buttons) never needs `next-success-url`. It has to lead to the page the CampaignSpec names next, by the `data-next-go` of its step form or button, or by a link; when the CampaignSpec names none, the tag is still needed. That address may carry parameters. A link that is a `data-next-action`, holds one or sits in one does not count, because the SDK stops the click. The check finds that a right link exists, not that the page's main button uses it.
+- When the CampaignSpec leads to another site, the page has to name that full address: the same path on the campaign's own site is a wrong page. A redirect that serves the page from another host (a bare domain sent to its `www`) does not make it another site.
+
+The row then passes with a note that says what named the page. A page that names no next page, or another one, still fails, and so does a page without the tag that is pinned below 0.5.0. So does a `checkout_step` page whose checkout form lacks `data-next-step`: that form places the order. A page in 0.4.x markup, which the starter templates use, still needs the tag, also when an upgrade to SDK 0.5 kept its older selector or `add-to-cart` button. A tag that is on the page is judged as before.
 
 Upsell accept/decline route checks accept rendered SDK controls as static evidence when there is no `<a href>`: `data-next-upsell-action="add"` for accept and `data-next-upsell-action="skip"` for decline. The browser walkthrough still needs to click the actual controls.
 
@@ -1864,7 +1876,18 @@ button: the SDK's `[data-next-action="checkout"]` or a plain link into the
 checkout URL. There the swap-mode selector already wrote the cart and the SDK
 persists it, so the runner keeps the pre-selected card, or with
 `--select-package <ref>` clicks the bundle card carrying that ref first,
-strictly, before the button. A page that writes the cart with its own
+strictly, before the button. SDK 0.5 markup is read the same way: an
+`[data-next-action="addItem"]` button with its own package and a `data-next-go`
+page is an add-to-cart control, and the `[data-next-option]`s of a
+`[data-next-selector]` are the cards, with a plain link into the checkout URL as
+their button. With `data-next-defer` the pick is not in the cart yet, so only an
+`addItem` button that names the selector (`data-next-selector-id`) and has a
+`data-next-go` page is one. An `addItem` without `data-next-go`, and an option
+outside a selector (an order bump), are no way into the checkout. One whose
+`data-next-go` opens another page, such as a cart page, is left alone while a
+visible control leads to the checkout. So is a link to the checkout that is
+another `data-next-action`, such as `removeItem`: the SDK stops its click.
+A page that writes the cart with its own
 script (`next.swapCart`, as a made-to-measure configurator does when the
 package depends on the options, a surcharge quantity is computed, and lines
 carry properties) and then follows a plain link or its own navigation marks
@@ -1896,18 +1919,34 @@ marker, a selector-less checkout with no page before it still fails with
 `cart_entry_unresolved`. A control
 spelled any other way is not a cart entry, so a page that offers nothing else
 fails the step by name (`cart_entry_control_missing`) rather than clicking a
-control the SDK never wired and waiting out the navigation budget. A visible
-SDK control is preferred over a visible link, and a hidden control is used only
-when nothing is visible. `--select-package <ref>` is strict
+control the SDK never wired and waiting out the navigation budget. Among
+controls that fit equally well, a visible add-to-cart control goes before a
+visible `forcePackageId` link, and that before a checkout button. A hidden
+control is used only when nothing visible fits. The page is read once the SDK is
+ready, so a button that shows later counts as hidden, and the click waits up to
+8 seconds for it. `--select-package <ref>` is strict
 here as it is on checkout: the control must carry that package id (own
 attribute, nearest card, or the `forcePackageId` ref) or the step fails by
 name; an explicit quantity (`--select-package 1:2`) must match what the
-control adds (`data-next-quantity`, or the `ref:qty` of the link) and is never
-downgraded; and only one ref can be selected before the SDK navigates away. The
-runner then **waits for the page to reach the checkout URL** — the SDK owns
-that navigation through `data-next-url`; the runner never opens the checkout
-itself after the click, because a fresh navigation is what would throw the
-cart away. `opened_checkout` then records the arrival instead of re-opening.
+control adds (`data-next-quantity`, `data-next-items`, or the link's `ref:qty`) and is never
+downgraded; and only one ref can be selected before the SDK navigates away.
+Every item a control adds counts, each at its own quantity. When the page it
+opens has a `forcePackageId`, only those packages count, because the SDK empties
+the cart for them. With several offers on the page, the control or selector that
+sells the package alone goes before one that sells it with others, and for a ref
+without a quantity one that sells a single unit goes first. An older card counts
+by its `data-next-bundle-items`, times its `data-next-quantity`. A button whose
+fitting card is hidden comes last. The card is looked for only among those the
+clicked button takes to the checkout, and an older one that waits for an
+add-to-cart button of its own (`data-next-selection-mode="select"`) is refused by
+name, because its pick is not in the cart. A pick can redraw the page: the
+runner presses the checkout button it chose, waits up to 8 seconds for one that
+is hidden, disabled or covered, and fails the step when it still cannot be
+pressed or has left the page. It presses no other button in its place. The runner then **waits for the page to reach the checkout URL** — the SDK owns
+that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
+the runner never opens the checkout itself after the click, because a fresh
+navigation is what would throw the cart away. `opened_checkout` then records
+the arrival instead of re-opening.
 
 Evidence: `landing_url`, `landing_page_id`, `landing_page_type`,
 `landing_resolution` (`routes_into_checkout`, `entry_page_fallback`,
@@ -1916,8 +1955,8 @@ Evidence: `landing_url`, `landing_page_id`, `landing_page_type`,
 when `--select-package` clicked a bundle card, `variant_selections` when the
 runner chose slot variants (below), `cart_after_entry` for a `script_cart` entry (the SDK cart read on
 arrival, after waiting for the SDK: `readable`, `source`, `count`,
-`line_count`, `package_ids`; `line_count` and `package_ids` are filled only
-when the debugger cart store is present, and an unreadable read is
+`line_count`, `package_ids`; before SDK 0.5, `line_count` and `package_ids` are
+filled only when the debugger cart store is present, and an unreadable read is
 `readable: false`, with `error` when the read itself threw), `sdk_ready`, `arrived_url`, the
 `checkout_selection_surface` probe result, `selection_surface_probe`
 (`loaded`, `reused`, or `failed`), and `selection_surface_probe_error` when it
@@ -1989,17 +2028,28 @@ timeout; a slow-but-working funnel waits no longer than it did before.
 **`checkout_step_submitted` — one rung per `checkout_step`.** On a path whose
 Checkout is preceded by `checkout_step` pages, each step's rung checks the page
 is on that step, clicks the submit control of its
-`form[data-next-checkout-step]` (the SDK validates the step's fields, keeps the
-answers and navigates), and waits for the page to land on the step's declared
-next page (`expected_next_url`). It then fills whatever fields the arrived page
-renders. A step whose form carries no `data-next-checkout-step`, or whose
-submit never reaches the declared next page (usually a required field the
-step validates), fails the rung by name; nothing is reserved or submitted, so
-the creation classifier reads it as `not_created`. Evidence: `step_page_id`,
-`step_number`, `expected_next_url`, `arrived_url` and the arrived page's
-`fields` trace. A path that starts on its first step, with no page routing into
-it, skips `entered_via_landing`: the step page fills the cart and the guard
-before submit checks it.
+`form[data-next-checkout-step]`, or in SDK 0.5 markup of its
+`form[data-next-checkout][data-next-step]` whose `data-next-go` names the next
+page (the SDK validates the step's fields, keeps the answers and navigates),
+and waits for the page to land on the step's declared next page
+(`expected_next_url`). It then fills whatever fields the arrived page renders.
+A step whose form carries neither, or whose submit never reaches the declared
+next page (usually a required field the step validates), fails the rung by
+name; nothing is reserved or submitted, so the creation classifier reads it as
+`not_created`. A `data-next-step` form without `data-next-go` is never
+submitted: the SDK would place the order from it. In a `data-next-step` form a
+typed `submit` button goes before a plain one, and when buttons with different
+labels are left, hidden ones included, the rung fails by name and nothing is
+clicked. Evidence: `step_page_id`, `step_number`, `expected_next_url`,
+`arrived_url` and the arrived page's `fields` trace. A path that starts on its
+first step, with no page routing into it, skips `entered_via_landing`: the step
+page fills the cart and the guard before submit checks it.
+
+When the arrived page keeps an address form in its markup but hidden, as the
+payment page of the `shop-three-step` starter does, QA waits about a minute for
+that form. The default limit for a step is 45 seconds, so the path ends there
+with `step checkout_step_submitted timed out after 45000ms`, before anything is
+submitted. Run such a checkout with `--step-timeout-ms 120000`.
 
 **`cart_created` — cart-API observation.** The step reports what the cart API
 actually returned: the most recent `POST /api/v1/carts/` response's `status`, an
@@ -2015,9 +2065,10 @@ whose line shape is unreadable omits `line_count` rather than reporting zero.
 **`order_submitted` — empty-cart guard.** Immediately before the creation
 reservation and the submit click, the runner reads the cart the page holds:
 the SDK's public API first (`window.next.getCartCount()`, the store's own
-`totalQuantity`, installed on every SDK page), the debugger's cart store
+`totalQuantity`, or in SDK 0.5, which has no such function,
+`window.next.snapshot().cart` with its line items), the debugger's cart store
 second (`window.nextDebug.stores.cart`, present with `?debugger=true`, and
-the only public place the line items and package ids are readable), and the
+the only public place 0.4.x's line items and package ids are readable), and the
 observed cart-API create response third. The enriched line list on
 `getCartData()` is never read, for the reason the cart-state verification
 section above gives. A cart that reads as zero items fails
@@ -2034,6 +2085,25 @@ after the checkout was reached — a cart call the entry page made before the
 hand-off says nothing about the checkout's cart. There is no flag to skip the
 guard.
 
+**`order_submitted` — the pay button.** The runner clicks the page's
+`button[os-checkout-payment="combo"]` or its first `button[type="submit"]`. When
+the page has a `form[data-next-checkout]`, a typed button in another form, such
+as a coupon or newsletter one, does not count, and on any page neither does a
+`data-next-coupon` button or one inside such a block. On a page with neither, whose
+checkout form is in SDK 0.5 markup (`data-next-go` or
+`data-next-field`), it clicks the plain `<button>` the SDK 0.5 guide ends that
+form with (a browser submits the form with such a button), when it is the only
+one that can be the pay button. A hidden plain button with another label counts
+too: it may be the pay button. Express wallets, SDK actions, package cards and
+options, and discount-code buttons are set aside, and a button outside the form
+is never considered. Markup does not say whether a form's only plain button is
+meant to pay, so the step's detail names the one that was clicked. The
+lookup comes before the creation reservation: a checkout with no visible pay
+button, or with several plain ones and none marked, fails by name as
+`not_created` and is never reported as submitted. Adding `type="submit"` to a
+visible pay button settles either. A button that turns up after the step has
+ended is not clicked.
+
 ### Package/bundle card selection and coupons
 
 Two flags target funnels the default-tier drive cannot prove:
@@ -2047,14 +2117,19 @@ Two flags target funnels the default-tier drive cannot prove:
   `[{"packageId":1,"quantity":2}]` or `data-next-items="1x2"` whether or not an inner node repeats the
   package id) and clicked. An explicit quantity requires one unambiguous rendered card whose
   `data-next-bundle-items` or `data-next-items` composition contains exactly that package and
-  quantity; package identity alone is not enough. A card declaring several
+  quantity; package identity alone is not enough. A card's `data-next-quantity`
+  multiplies its items, as in the SDK. A card declaring several
   items matches by any one of them (`4:1` finds a kit declaring
   `[{"packageId":1,"quantity":2},{"packageId":4,"quantity":1}]`); a card
   declaring the item alone is preferred over one declaring it among others. The card must then expose a
   selected-state marker (`data-next-selected="true"`, bare `data-next-selected`, or `.next-selected`) after
   the click. A missing card, ambiguous composition, wrong quantity, or
   unverifiable/refused selection **fails the `selected_bundle` step** instead
-  of silently driving the pre-selected default tier. A bundle ref remains an
+  of silently driving the pre-selected default tier. So does a card whose pick
+  the SDK does not put in the cart by itself: one in a
+  `data-next-selection-mode="select"` or `data-next-defer` selector, or in an
+  upsell block. On a checkout whose own script adds such a pick, `--cart`
+  still picks it. A bundle ref remains an
   authoritative identity when exactly one rendered card declares it. Use this
   flag to traverse non-default tiers of a multi-tier selector. `--cart` remains
   the best-effort variant. For a package that bundle cards declare, `--cart
@@ -2157,6 +2232,20 @@ package identity resolves them. Checkout total parity reads the standard
 readable, the total parity row is `warn`, says why the order total was not
 compared, and is listed with the verdict's exceptions rather than passed.
 
+Two or more units picked before the checkout (on an entry page, on a checkout
+step or through a `forcePackageId` link) are matched at that quantity too,
+though the checkout has no card for them. A `--select-package` ref without a
+quantity takes the picked one; a tier plan's ref without a quantity is one unit.
+Each picked item takes one order line at its quantity, and lines of one unit that
+add up to it are no second charge. When the
+order charges money for more of a picked product than that, on one line or on
+several, the row fails and names both quantities, unless a line is another package
+the checkout shows (one line for each); a free gift does not count. Without a
+pick, lines of one unit still match and
+any other quantity reads "displayed but never charged". The pick of a
+`data-next-defer` selector counts only when the clicked `addItem` button names
+that selector, or when a `data-qa-cart-entry` control ran the page's own script.
+
 Coupon plans stay single checkout orders in every variant: coupon proof is
 persisted-order read-back and does not need upsell traversal. Each planned
 order is labeled in assertions and evidence as `checkout@tier:<ref>`,
@@ -2181,7 +2270,9 @@ runs have no declared tiers to iterate.
 The warn row `browser-test-order:tier-coverage` belongs to this mode. It
 appears only on a `--test-order tiers`, `tiers:common` or `tiers:full` run, and
 it names the checkout tiers that run placed no order for: package rows on the
-checkout, plus quantity tiers that only an offer declares. A `common` or `full`
+checkout, plus quantity tiers that only an offer declares. An offer whose
+`packages` list is empty (the Campaigns API can leave it out) is still named,
+and the row says that it lists no packages. A `common` or `full`
 run orders the default tier and never carries the row, so its absence there
 says nothing about the other tiers. Upsell and downsell tiers (an upsell's 1x,
 2x and 3x bundle cards) are not checkout tiers: no mode plans one order per
@@ -2254,12 +2345,14 @@ deciding what to do next, it classifies what the attempt did to the store:
 
 | Classification | What it means | What the runner does |
 |---|---|---|
-| `not_created` | The path failed before the checkout was submitted (including the runner's own named refusals: `cart_entry_unresolved`, `cart_entry_control_missing`, `cart_entry_no_navigation`, `cart_entry_variant_unfilled`, `cart_empty_before_submit`), or the platform rejected every order create it saw. Nothing reached the store. | Re-runs the path once, if the creation budget has a slot no still-unrun planned path needs. This is the bounded retry for a transient miss; the re-run decides the assertion. |
+| `not_created` | The path failed before the checkout was submitted (including the runner's own named refusals: `cart_entry_unresolved`, `cart_entry_control_missing`, `cart_entry_no_navigation`, `cart_entry_variant_unfilled`, `cart_empty_before_submit`, or a checkout with no pay button), or the platform refused every order create that was sent with a 4xx reply. No order reached the store. | Re-runs the path once, if the creation budget has a slot no still-unrun planned path needs. This is the bounded retry for a transient miss; the re-run decides the assertion. |
 | `created` | An order exists and was read back — the failure happened after the purchase (most often a receipt that did not render its line items). | Runs a **read-only recovery pass**: reloads the receipt the order already produced, re-reads the persisted order, and re-checks the buyer-visible receipt surface and the voucher read-back. It clicks nothing, applies nothing, and submits nothing. |
-| `ambiguous` | The submit may have created an order this runner cannot see: a ref id with an unusable read-back, a lost create response, a network-failed create, or a 4xx that follows an earlier 2xx on the same endpoint. | Stops. It never resubmits, and the assertion names the check an operator should run — look for an existing order against the run's QA email or the observed ref id. |
+| `ambiguous` | The submit may have created an order this runner cannot see: a ref id with an unusable read-back, a lost create response, a server error (5xx) on the create, a network-failed create, or a 4xx that follows an earlier 2xx on the same endpoint. | Stops. It never resubmits, and the assertion names the check an operator should run — look for an existing order against the run's QA email or the observed ref id. |
 
 The classification fails closed: anything not provably not-created is ambiguous,
-and ambiguous is never resubmitted. A `manual_review` (a hosted-checkout
+and ambiguous is never resubmitted. When a re-run fails too, the assertion
+carries the outcome of the re-run, with the same check for an existing order
+when that one is ambiguous. A `manual_review` (a hosted-checkout
 redirect) is still never re-run, and it charges the creation budget, because the
 platform may have created an order behind the redirect.
 
@@ -2488,7 +2581,25 @@ Campaigns OS build blockers.
 The accepted-upsell path passes only after the browser clicks the rendered SDK
 accept/add control, observes the order upsell API mutation, and the final order
 evidence contains the selected upsell package. A pre-purchase bump line marked
-`is_upsell` is not enough to satisfy accepted-upsell proof.
+`is_upsell` is not enough to satisfy accepted-upsell proof. An accept that goes to
+another order than the one this checkout created fails the step and says so: the
+offer page still holds an older order. The path ends there, because the next offer
+would charge that order too.
+
+On an SDK 0.5 page the offer is the option that was picked, as the SDK itself
+lists it, or as the accept asked for it when the SDK lists none. A package id
+that older markup leaves on the page does not count. The order has to gain every
+package of that offer at its quantity and no other upsell line that costs money,
+so an upsell the shopper did not accept, or the offer charged twice, fails the
+step. A free gift is fine, and a line that may belong to an earlier accept
+nothing has verified is not held against a later one. An offer with a package
+the campaign's own list does not have is judged only by the packages QA knows.
+
+The price an accepted offer is charged is not part of this proof, on any page. QA
+does not compare it with the price the offer page showed. On a page in older
+markup a wrong charge only turns a `voucher-not-on-page` or `price-claim-mismatch`
+row that is already there into a blocker. So an offer that is charged without its
+discount can pass: compare the final order total with the prices on the pages.
 
 For launch-grade proof on funnels with a checkout bump and post-checkout offers,
 use the declared topology instead of a single happy path:
@@ -2650,6 +2761,13 @@ A packet or CampaignSpec that names a demo key as the expected key adds a
 campaign-level `demo-campaign-key:expected` blocker that names where the key
 came from (packet, CampaignSpec or env source). None of these record the key.
 The page rows say to bind the merchant's campaign with `npm run config`.
+While any of them stands, `--test-order` and `--legacy-api-test-order` start no
+order run, and the blocker says so; with `--test-order` the upsell coverage row
+says it too. A key that a page script puts together is only seen with
+`--browser`. A demo key in `--api-key` or `QA_CAMPAIGNS_API_KEY` stops the
+`--legacy-api-test-order` run that would send it, with a
+`demo-campaign-key:legacy-api-test-order` blocker that names which of the two
+holds it.
 
 External executable scripts other than the recognized jsDelivr Campaign Cart
 loader or index are inspected only on the page's origin. Three Campaign Cart

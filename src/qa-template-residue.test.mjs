@@ -12,6 +12,7 @@ import {
 } from "./template-brand-contract.mjs";
 
 const {
+  templateResidueAssertions,
   computedStyleResidueAssertions,
   logoResidueAssertion,
   methodPaymentArtifacts,
@@ -588,6 +589,66 @@ test("the untouched starter strip is residue by its bytes; one path removed is e
     html, pageUrl, referencedAssets, method: "paypal", shippedHashes,
   });
   assert.deepEqual(stillNamed, { residue: ["upsell-payment-logos.svg"], edited: [], starter: [] });
+});
+
+// The strip shows card brands and PayPal, no Klarna (F-268). Only the shipped
+// file is cleared: a strip edited in place is judged by its own bytes.
+test("the starter logo strip is not Klarna residue; one that shows Klarna still is", async () => {
+  const strip = "https://example.test/c/upsell/images/upsell-payment-logos.svg";
+  const stripHtml = '<img src="images/upsell-payment-logos.svg">';
+  const klarnaStrip = UNTOUCHED_STRIP.replace("<svg", '<svg aria-label="Visa, Mastercard, Klarna"');
+  const row = async ({ family, method, supported, html = stripHtml, served = {} }) => {
+    const page = {
+      content: async () => html,
+      evaluate: async (fn, arg) => {
+        if (arg?.target) return typeof served[arg.target] === "string" ? base64(served[arg.target]) : null;
+        // Style checks and visible selectors: nothing found on this page.
+        return Array.isArray(arg) && typeof arg[0] === "object" ? arg.map((entry) => ({ ...entry, found: false, properties: {} })) : [];
+      },
+    };
+    const rows = await templateResidueAssertions(page, upsellPage, { brandContract: loadTemplateBrandContract(family), supportedPaymentMethods: supported, residueSeverity: "blocker" });
+    return rows.find((entry) => entry.id === `template-residue:upsell-1:payment-chrome:${method}`);
+  };
+  for (const family of ["olympus", "olympus-mv-two-step", "demeter"]) {
+    const cardsAndPaypal = { family, method: "klarna", supported: ["card", "paypal"] };
+    const shipped = { [strip]: UNTOUCHED_STRIP };
+    assert.equal((await row({ ...cardsAndPaypal, served: shipped })).status, "pass", family);
+    // The starter pages name the strip twice, once per screen size, and the
+    // second time the path may be spelled another way.
+    for (const folder of ["images/", "./images/", "/c/upsell/images/", "https://example.test/c/upsell/images/"]) {
+      const html = `${stripHtml}<img srcset="${folder}upsell-payment-logos.svg?v=2 2x">`;
+      assert.equal((await row({ ...cardsAndPaypal, html, served: shipped })).status, "pass", `${family}: one file named twice, the second time in ${folder}`);
+    }
+    // A store that does not take PayPal still has to remove the strip.
+    const paypal = await row({ family, method: "paypal", supported: ["card"], served: shipped });
+    assert.equal(paypal.severity, "blocker");
+    assert.equal(paypal.actual, "residue found: upsell-payment-logos.svg [starter]");
+
+    const named = await row({ ...cardsAndPaypal, served: { [strip]: klarnaStrip } });
+    assert.equal(named.status, "fail", `${family}: a strip edited to show Klarna`);
+    assert.equal(named.severity, "blocker");
+    // Redrawn without naming a method: nobody can tell from the text, so a person looks.
+    assert.equal((await row({ ...cardsAndPaypal, served: { [strip]: EDITED_STRIP } })).status, "manual_review");
+    assert.equal((await row({ ...cardsAndPaypal })).severity, "blocker", "a strip that cannot be read is not cleared");
+    // Only the first of two files with this name is read, so the other may show
+    // Klarna, also when the first one is an old line in a comment.
+    const second = stripHtml.replace("images/", "custom/");
+    const oneFolderUp = stripHtml.replace("images/", "../images/");
+    for (const html of [`${stripHtml}${second}`, `<!-- ${stripHtml} -->${second}`, `${stripHtml}${oneFolderUp}`]) {
+      const both = await row({ ...cardsAndPaypal, html, served: { ...shipped, "https://example.test/c/upsell/custom/upsell-payment-logos.svg": klarnaStrip } });
+      assert.equal(both.actual, "residue found: upsell-payment-logos.svg [starter]", `${family}: ${html}`);
+      assert.equal(both.severity, "blocker");
+    }
+    // Klarna's own logo beside the shipped strip.
+    const logo = await row({ ...cardsAndPaypal, html: `${stripHtml}<img src="images/klarna-logo.svg">`, served: { ...shipped, "https://example.test/c/upsell/images/klarna-logo.svg": '<svg id="klarna"/>' } });
+    assert.equal(logo.actual, "residue found: klarna-logo.svg");
+    assert.equal(logo.severity, "blocker");
+  }
+  // A photo inlined in the page is one very long word.
+  const inlined = `${stripHtml}<img src="data:image/png;base64,${"A".repeat(2 ** 17)}">`;
+  const started = performance.now();
+  assert.equal((await row({ family: "olympus", method: "klarna", supported: ["card", "paypal"], html: inlined, served: { [strip]: UNTOUCHED_STRIP } })).status, "pass");
+  assert.ok(performance.now() - started < 2000, "the page is searched in time that grows with its length, not with its square");
 });
 
 test("without a shipped hash on record the token match alone decides", async () => {

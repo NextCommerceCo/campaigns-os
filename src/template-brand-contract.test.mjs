@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import {
+  clearedPaymentChromeAssets,
   demoAssetConfig,
   findForbiddenPriceHides,
   forbiddenComputedColors,
@@ -359,12 +360,12 @@ test("the starter's own icon-grid placeholders (Benefit one…four) are residue 
   assert.deepEqual(placeholderTextResidueMatches("Benefit once a month from free shipping", ["Benefit one"]), []);
 });
 
-// A private family's contract can say what a shared strip pictures. The
-// starter upsell-payment-logos.svg shows Visa, Mastercard, Amex, Discover and
-// PayPal: with asset_methods it is PayPal residue only, never Klarna residue,
-// which the file-name match alone could not tell.
+// A contract can say what a shared strip pictures. The starter
+// upsell-payment-logos.svg shows Visa, Mastercard, Amex, Discover and PayPal:
+// with asset_methods it is PayPal residue only, never Klarna residue, which
+// the file-name match alone could not tell.
 test("payment_chrome.asset_methods attributes a shared chrome asset to the methods it pictures", () => {
-  const shared = JSON.parse(readFileSync(new URL("../contracts/template-brand-contract.shared-commerce.v0.json", import.meta.url), "utf8")).default_residue.payment_chrome;
+  const { asset_methods: _declared, ...shared } = JSON.parse(readFileSync(new URL("../contracts/template-brand-contract.shared-commerce.v0.json", import.meta.url), "utf8")).default_residue.payment_chrome;
   const strip = "images/upsell-payment-logos.svg";
   assert.ok(paymentChromeArtifacts(shared, "klarna").assets.includes(strip), "undeclared: the strip is implied Klarna residue");
   const declared = { ...shared, asset_methods: { [strip]: ["paypal"] } };
@@ -376,6 +377,23 @@ test("payment_chrome.asset_methods attributes a shared chrome asset to the metho
   assert.deepEqual(paymentMethodStaticScanGaps(declared, "paypal").shared_assets, []);
   const none = { ...shared, asset_methods: { "upsell-payment-logos.svg": [] } };
   assert.ok(!paymentChromeArtifacts(none, "paypal").assets.includes(strip), "an empty list pictures no contract method; keyed by basename");
+});
+
+test("every public family reads the starter logo strip as PayPal and not as Klarna (F-268)", () => {
+  const strip = "images/upsell-payment-logos.svg";
+  const catalog = JSON.parse(readFileSync(new URL("../contracts/commerce-surface-catalog.json", import.meta.url), "utf8"));
+  for (const family of Object.keys(catalog.families)) {
+    const chrome = loadTemplateBrandContract(family).default_residue.payment_chrome;
+    assert.deepEqual(paymentChromeArtifacts(chrome, "klarna").assets, ["images/klarna-logo.svg"], family);
+    assert.ok(paymentChromeArtifacts(chrome, "paypal").assets.includes(strip), family);
+    // The entry speaks for the shipped file. An edited copy can show Klarna, so
+    // doctor's scan leaves the strip to browser QA, which reads its bytes.
+    assert.deepEqual(clearedPaymentChromeAssets(chrome, "klarna"), [strip], family);
+    assert.deepEqual(clearedPaymentChromeAssets(chrome, "paypal"), [], family);
+    assert.deepEqual(paymentMethodStaticScanGaps(chrome, "klarna").shared_assets, ["upsell-payment-logos.svg"], family);
+    // With no shipped hashes there is nothing to compare the bytes with.
+    assert.deepEqual(clearedPaymentChromeAssets({ ...chrome, asset_sha256: undefined }, "klarna"), [], family);
+  }
 });
 
 test("payment_chrome.asset_methods is validated when a contract loads", () => {

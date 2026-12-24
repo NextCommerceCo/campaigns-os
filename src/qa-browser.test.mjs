@@ -187,6 +187,124 @@ test("accepted upsell proof requires exact expected quantity", () => {
   assert.equal(exact.ok, true);
 });
 
+// An SDK 0.5 accept is judged by the lines its offer adds (the last argument);
+// expected_items is what older markup declares, and is empty there.
+function sdkAcceptProof(accepted, gained, { before = [{ product_title: "Bottle", quantity: 1, product_sku: "BOTTLE" }], packages, ...options } = {}) {
+  const { acceptedUpsellProof, extractReceiptLines } = __qaBrowserTestHooks;
+  const catalogue = packages || [
+    { ref_id: 5, qty: 1, name: "Serum L", product_sku: "SERUM-L", product_id: 70, product_variant_id: 705 },
+    { ref_id: 7, qty: 1, name: "Serum", product_sku: "SERUM", product_id: 70, product_variant_id: 707 },
+    { ref_id: 8, qty: 3, name: "Serum 3-pack", product_sku: "SERUM", product_id: 70, product_variant_id: 707 },
+    { ref_id: 9, qty: 1, name: "Protection", product_sku: "PLAN", product_id: 90, product_variant_id: 909 },
+  ];
+  const upsell = ([title, product_sku, quantity, price_incl_tax]) => ({ product_title: title, product_sku, quantity, price_incl_tax, is_upsell: true });
+  return acceptedUpsellProof(
+    extractReceiptLines({ lines: [...before, ...gained.map(upsell)] }),
+    extractReceiptLines({ lines: before }),
+    [],
+    { responses: [{ body: { packages: catalogue } }] },
+    accepted.map(([package_id, quantity]) => ({ package_id: String(package_id), quantity })),
+    options,
+  );
+}
+
+test("an SDK 0.5 accept passes when the order gained the accepted packages at their quantity", () => {
+  for (const [accepted, gained] of [
+    [[[7, 1]], [["Serum", "SERUM", 1]]],
+    [[[7, 2]], [["Serum", "SERUM", 2]]],
+    [[[7, 1], [9, 1]], [["Protection", "PLAN", 1], ["Serum", "SERUM", 1]]],
+    // An order line counts units: one or two three-unit packages.
+    [[[8, 1]], [["Serum", "SERUM", 3]]],
+    [[[8, 2]], [["Serum", "SERUM", 6]]],
+  ]) {
+    const proof = sdkAcceptProof(accepted, gained);
+    assert.equal(proof.ok, true, proof.reason);
+    assert.equal(proof.reason, null);
+    assert.equal(proof.matched_lines.length, gained.length);
+  }
+});
+
+test("an SDK 0.5 accept fails when the order gained another item or another quantity", () => {
+  const cases = [
+    [[[7, 2]], [["Protection", "PLAN", 1]], "7 x2", "Protection x1"],
+    [[[7, 2]], [["Serum", "SERUM", 1]], "7 x2", "Serum x1"],
+    [[[7, 1]], [["Serum", "SERUM", 2]], "7 x1", "Serum x2"],
+    // Another variant of the same product.
+    [[[7, 1]], [["Serum L", "SERUM-L", 1]], "7 x1", "Serum L x1"],
+    [[[8, 1]], [["Serum", "SERUM", 1]], "8 x1", "Serum x1"],
+    // One of two items charged, and one line for the same package added twice.
+    [[[7, 1], [9, 1]], [["Serum", "SERUM", 1]], "9 x1", "Serum x1"],
+    [[[7, 1], [7, 1]], [["Serum", "SERUM", 1]], "7 x1", "Serum x1"],
+  ];
+  for (const [accepted, gained, missing, charged] of cases) {
+    const proof = sdkAcceptProof(accepted, gained);
+    assert.equal(proof.ok, false, JSON.stringify([accepted, gained]));
+    assert.equal(proof.reason, `accepted upsell package(s) ${missing} not found in the upsell line(s) the order gained: ${charged}`);
+    assert.deepEqual(proof.matched_lines, []);
+  }
+});
+
+const SERUM_X2 = ["Serum", "SERUM", 2, "24.00"];
+
+test("an SDK 0.5 accept fails when the order was charged for more than the offer", () => {
+  for (const [accepted, gained, extra] of [
+    [[[7, 2]], [SERUM_X2, ["Protection", "PLAN", 1, "5.00"]], "Protection x1"],
+    // The offer itself, charged twice.
+    [[[7, 2]], [SERUM_X2, SERUM_X2], "Serum x2"],
+    [[[7, 2], [9, 1]], [["Protection", "PLAN", 1, "5.00"], ["Bottle", "BOTTLE", 1, "19.00"], SERUM_X2], "Bottle x1"],
+  ]) {
+    const proof = sdkAcceptProof(accepted, gained);
+    assert.equal(proof.ok, false, JSON.stringify([accepted, gained]));
+    assert.equal(proof.reason, `the order also gained ${extra}, which the accepted offer does not list`);
+    assert.deepEqual(proof.matched_lines, []);
+  }
+});
+
+test("an SDK 0.5 accept is not blamed for a free line, or for one that may be another accept's or an unknown package's", () => {
+  const protection = ["Protection", "PLAN", 1, "5.00"];
+  // A gift costs nothing; a line without a price says nothing about a charge.
+  for (const price of ["0.00", 0, undefined]) {
+    assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2, ["Gift", "GIFT", 1, price]]).ok, true, String(price));
+  }
+  // The gift can be the offer's own item, and stand before it.
+  assert.equal(sdkAcceptProof([[7, 2]], [["Serum", "SERUM", 2, "0.00"], SERUM_X2]).ok, true);
+  assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2, protection], { allowOtherLines: true }).ok, true);
+  assert.equal(sdkAcceptProof([[7, 2]], [protection], { allowOtherLines: true }).ok, false);
+  assert.equal(sdkAcceptProof([[4, 1], [7, 2]], [SERUM_X2, protection]).ok, true);
+  assert.equal(sdkAcceptProof([], [SERUM_X2, protection]).ok, true);
+});
+
+test("an SDK 0.5 accept is judged by its packages however the package list spells their id", () => {
+  for (const key of ["ref_id", "package_id", "id"]) {
+    const packages = [
+      { [key]: 7, qty: 1, name: "Serum", product_sku: "SERUM" },
+      { [key]: 9, qty: 1, name: "Protection", product_sku: "PLAN" },
+    ];
+    assert.equal(sdkAcceptProof([[7, 2]], [SERUM_X2], { packages }).ok, true, key);
+    assert.match(sdkAcceptProof([[7, 2]], [["Protection", "PLAN", 1]], { packages }).reason || "", /package\(s\) 7 x2 not found/, key);
+  }
+});
+
+test("an SDK 0.5 accept is not proven by an upsell line the order had before it", () => {
+  const before = [
+    { product_title: "Bottle", quantity: 1, product_sku: "BOTTLE" },
+    { product_title: "Serum", quantity: 1, product_sku: "SERUM", is_upsell: true },
+  ];
+  assert.equal(sdkAcceptProof([[7, 1]], [], { before }).reason, "no new upsell line appeared after accept");
+  assert.equal(sdkAcceptProof([[7, 1]], [["Protection", "PLAN", 1]], { before }).ok, false);
+  assert.equal(sdkAcceptProof([[7, 1]], [["Serum", "SERUM", 1]], { before }).ok, true);
+});
+
+test("an SDK 0.5 accept whose package or offer is unknown is judged as before, by any new upsell line", () => {
+  assert.equal(sdkAcceptProof([[7, 2]], [["Serum", "SERUM", 2]], { packages: [] }).ok, true);
+  // The unknown package does not stand in for the known one beside it.
+  const both = [[4, 1], [7, 1]];
+  assert.equal(sdkAcceptProof(both, [["Serum", "SERUM", 1], ["Gift", "GIFT", 1]]).ok, true);
+  assert.match(sdkAcceptProof(both, [["Protection", "PLAN", 1], ["Gift", "GIFT", 1]]).reason, /package\(s\) 7 x1 not found/);
+  assert.equal(sdkAcceptProof([], [["Protection", "PLAN", 1]]).ok, true);
+  assert.equal(sdkAcceptProof([], []).ok, false);
+});
+
 test("an order carrying a declined offer's upsell fails the path unless an accept on another offer explains it", () => {
   const { declinedUpsellLineFailures } = __qaBrowserTestHooks;
   const events = { responses: [{ body: { packages: [
@@ -254,6 +372,29 @@ test("an accept explains a declined offer's line only at the accepted item's qua
     "step 1: the order carries upsell package(s) 7 from the offer this path declined (https://shop.example.com/upsell-a/)",
   ]);
   assert.deepEqual(declinedUpsellLineFailures(steps, lines.slice(1), events), []);
+});
+
+test("an SDK 0.5 accept explains a declined offer's line only when its own offer lists it", () => {
+  const { declinedUpsellLineFailures, SDK_OFFER_LINES } = __qaBrowserTestHooks;
+  const events = { responses: [{ body: { packages: [
+    { ref_id: "7", qty: 1, product_id: 70 },
+    { ref_id: "8", qty: 1, product_id: 80 },
+    { ref_id: "9", qty: 1, product_id: 70 },
+  ] } }] };
+  const steps = (...offerLines) => [
+    { path: "decline", offer_url: "https://shop.example.com/upsell-a/", expected_items: [{ package_id: "7", quantity: 1 }] },
+    { path: "accept", offer_url: "https://shop.example.com/upsell-b/", expected_items: [], [SDK_OFFER_LINES]: offerLines },
+  ];
+  const line = (product_id, quantity = 1) => ({ is_upsell: true, quantity, product_id, title: "Add-on" });
+  const carried = ["step 1: the order carries upsell package(s) 7 from the offer this path declined (https://shop.example.com/upsell-a/)"];
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "8", quantity: 1 }), [line(80), line(70)], events), carried);
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "9", quantity: 2 }), [line(70)], events), carried);
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "8", quantity: 1 }), [line(80)], events), []);
+  // The same product, sold by the accepted offer.
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "9", quantity: 2 }), [line(70, 2)], events), []);
+  // An offer nothing is known of, whole or in part, may have sold anything.
+  assert.deepEqual(declinedUpsellLineFailures(steps(), [line(70)], events), []);
+  assert.deepEqual(declinedUpsellLineFailures(steps({ package_id: "4", quantity: 1 }), [line(70)], events), []);
 });
 
 test("upsell accept step: order read-back is authoritative over the live API observation", () => {
@@ -1343,7 +1484,7 @@ test("a card matches <pkg>:<qty> by any one of its declared items, preferring a 
 test("strict package selection reads bundle composition from rendered card markup", async () => {
   const { renderedPackageCardCandidates } = __qaBrowserTestHooks;
   const node = (attrs, children = {}) => ({
-    closest() { return this.card || this; },
+    closest(selector) { return selector.includes("data-next-upsell") ? null : this.card || this; },
     hasAttribute(name) { return Object.hasOwn(attrs, name); },
     getAttribute(name) { return attrs[name] ?? null; },
     querySelector(selector) { return children[selector] || null; },
@@ -1352,6 +1493,8 @@ test("strict package selection reads bundle composition from rendered card marku
   const nestedBundle = node({ "data-next-bundle-id": "bundle-2x" });
   const bundleCard = node({
     "data-next-bundle-items": '[{"packageId":1,"quantity":2}]',
+    "data-next-quantity": "5",
+    "data-next-max-quantity": "3",
   }, {
     "[data-next-package-id]": nestedPackage,
     "[data-next-bundle-id]": nestedBundle,
@@ -1365,11 +1508,24 @@ test("strict package selection reads bundle composition from rendered card marku
   };
 
   assert.deepEqual(await renderedPackageCardCandidates(page), [
-    { bundle_id: "bundle-2x", package_id: "1", items: [{ package_id: "1", quantity: 2 }] },
+    { bundle_id: "bundle-2x", package_id: "1", items: [{ package_id: "1", quantity: 6 }] },
     { bundle_id: null, package_id: "2", items: [{ package_id: "2", quantity: 3 }] },
     { bundle_id: null, package_id: "3", items: null },
   ]);
   assert.deepEqual(await renderedPackageCardCandidates({ locator: () => ({ evaluateAll: async () => { throw new Error("unreadable"); } }) }), []);
+});
+
+test("a card whose visibility cannot be read is not pressed by force", async () => {
+  const { selectPackageCard } = __qaBrowserTestHooks;
+  const clicks = [];
+  const card = {
+    click: async (options) => { clicks.push(options); throw new Error("click timed out"); },
+    evaluate: async () => { throw new Error("no such element"); },
+  };
+  const cards = [{ bundle_id: "one", package_id: "1", items: [{ package_id: "1", quantity: 1 }] }];
+  const page = { locator: () => ({ evaluateAll: async () => cards, first: () => card }) };
+  await assert.rejects(selectPackageCard(page, { packageId: "1", quantity: 1 }), /click timed out/);
+  assert.deepEqual(clicks.map((options) => options.force), [undefined]);
 });
 
 test("strict package selection clicks the quantity-matched bundle before checkout can submit", async () => {
@@ -1608,6 +1764,8 @@ test("a duplicate-order rejection keeps its reason through capture and names the
   // Any other rejection keeps its own reason and gains no remedy.
   assert.equal(orderCreateRejectionMessage({ status: 400, body: { detail: "Unknown voucher" } }), "order create rejected: HTTP 400: Unknown voucher");
   assert.equal(orderCreateRejectionMessage({ status: 400, body: { ref_id: "abc" } }), "order create rejected: HTTP 400");
+  // A server error is no refusal: the platform may have taken the order.
+  assert.equal(orderCreateRejectionMessage({ status: 504, body: null }), "order create failed: HTTP 504");
 });
 
 test("voucher extraction skips identity-less entries so bare amount rows cannot suppress the discount_total fallback", () => {
@@ -1680,6 +1838,15 @@ test("rejected order-create: the most recent create response decides, and query 
     { status: 400, url: "https://api.example.test/api/v1/orders/?expand=line_items", body: {} },
   ] });
   assert.equal(withQuery.status, 400);
+
+  // Reading that address is no create: neither after one, nor as the page one was sent on to.
+  const orders = "https://api.example.test/api/v1/orders/";
+  for (const status of [201, 303]) {
+    assert.equal(rejectedOrderCreateResponse({ responses: [
+      { status, method: "POST", url: orders, body: {} },
+      { status: 405, method: "GET", url: orders, body: {} },
+    ] }), null, `HTTP ${status}`);
+  }
 });
 
 test("network-level order-create failures are detected, but never alongside a successful create", () => {
@@ -1697,6 +1864,7 @@ test("network-level order-create failures are detected, but never alongside a su
     responses: [{ status: 201, url: "https://api.example.test/api/v1/orders/", body: {} }],
     failed: [failedCreate],
   }), null);
+  assert.equal(failedOrderCreateRequest({ responses: [], failed: [{ ...failedCreate, method: "GET" }] }), null);
 });
 
 test("browser QA names its own rerun command for a missing Playwright package or Chromium", () => {
@@ -1723,11 +1891,11 @@ test("SDK 0.5 option cards and order.lines receipts are recognized by browser QA
     selectPackageCard,
   } = __qaBrowserTestHooks;
 
-  const selectorRoot = { getAttribute: (name) => (name === "data-next-selector" ? "tiers" : null) };
-  const makeOption = (items, id, multiplier = "1") => ({
+  const selectorRoot = (id, defer = false) => ({ getAttribute: (name) => (name === "data-next-selector" ? id : null), hasAttribute: (name) => defer && name === "data-next-defer" });
+  const makeOption = (items, id, multiplier = "1", root = selectorRoot("tiers")) => ({
     closest(query) {
       if (query.includes("[data-next-option]")) return this;
-      if (query === "[data-next-selector]") return selectorRoot;
+      if (query === "[data-next-selector]") return root;
       return null;
     },
     hasAttribute(name) { return name === "data-next-option" || name === "data-next-items"; },
@@ -1770,6 +1938,14 @@ test("SDK 0.5 option cards and order.lines receipts are recognized by browser QA
   assert.deepEqual(candidates[1].items, [{ package_id: "101", quantity: 2 }]);
   await selectPackageCard(page, { packageId: "101", quantity: 2, quantityExplicit: true });
   assert.deepEqual(clicks, ['[data-next-selector="tiers"] [data-next-option="double"][data-next-items="101"]']);
+  // A selector without an id is "default", and its card is clicked in it, not
+  // in the first selector on the page.
+  optionNodes.push(makeOption("101", "101", "1", selectorRoot("", true)));
+  const placed = ({ selector_id, deferred, click_selector }) => ({ selector_id, deferred, click_selector });
+  assert.deepEqual((await renderedPackageCardCandidates(page)).filter((card) => card.option_id === "101").map(placed), [
+    { selector_id: "tiers", deferred: false, click_selector: '[data-next-selector="tiers"] [data-next-option="101"][data-next-items="101"]' },
+    { selector_id: "default", deferred: true, click_selector: '[data-next-selector=""] [data-next-option="101"][data-next-items="101"]' },
+  ]);
 
   const { vmPage } = await import("./readability-harness.test.mjs");
   const receiptVm = vmPage({
@@ -1866,7 +2042,7 @@ test("an active SDK bump is reconciled against its requested quantity independen
   const { vmPage } = await import("./readability-harness.test.mjs");
   const dom = vmPage({ body: [
     { tag: "div", attrs: { "data-next-selector": "main" }, children: [
-      { tag: "button", attrs: { "data-next-option": "base", "data-next-items": "1", "data-next-selected": "" } },
+      { tag: "button", attrs: { "data-next-option": "base", "data-next-items": "1", "data-next-selected": "", "data-next-bundle-card": "", "data-next-bundle-items": '[{"packageId":1,"quantity":2}]' } },
     ] },
     { tag: "button", attrs: { "data-next-option": "bump", "data-next-items": "4", "data-next-in-cart": "" } },
     { tag: "aside", attrs: { "data-next-cart-summary": "" }, children: [
@@ -1878,6 +2054,8 @@ test("an active SDK bump is reconciled against its requested quantity independen
   const display = await __qaBrowserTestHooks.checkoutDisplayEvidence({
     evaluate: async (fn, arg) => dom.run(`(${fn})(${JSON.stringify(arg)})`),
   });
+  // The option kept the attributes of the older card it was; the SDK reads neither.
+  assert.equal(JSON.stringify(display.selected_bundle_items), '[{"bundle_id":"base","items":[{"package_id":"1","quantity":1}]}]');
   const refs = [1, 4];
   const events = { responses: [{ body: { packages: refs.map((id) => ({ ref_id: id, qty: 1, product_id: id, product_sku: `SKU-${id}` })) } }] };
   const lines = refs.map((id) => ({ quantity: 1, product_id: id, sku: `SKU-${id}`, is_upsell: id === 4 }));

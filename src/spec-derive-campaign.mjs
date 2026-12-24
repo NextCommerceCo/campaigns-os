@@ -103,7 +103,9 @@ function indexByRef(list) {
 // where the spec already carries the key or the live value says something
 // (not null, false or an empty list, which is how Map Builder leaves a
 // one-time package's recurring fields out), so a refresh does not pad the
-// spec with empty keys.
+// spec with empty keys. An offer the Campaigns API answers with an empty
+// `packages` list was sent without its packages, so the spec's own list is
+// neither out of date nor emptied.
 function mirrorRows({ record, live, fields, path, source, pageId = null }) {
   const changes = [];
   const unchanged = [];
@@ -111,6 +113,7 @@ function mirrorRows({ record, live, fields, path, source, pageId = null }) {
     const key = LIVE_FIELD[field] || field;
     if (!Object.hasOwn(live, key) || live[key] === undefined) continue;
     const value = live[key];
+    if (field === "packages" && !value?.length) continue;
     const before = Object.hasOwn(record, field) ? record[field] : undefined;
     if (before === undefined && (value === null || value === false || (Array.isArray(value) && !value.length))) continue;
     const row = { field: pathLabel([...path, field]), path: [...path, field], before: clone(before), after: clone(value), source, ...(pageId ? { page_id: pageId } : {}) };

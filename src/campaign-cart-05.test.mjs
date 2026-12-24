@@ -14,9 +14,11 @@ import { AnalyticsContractShape } from "../campaign-spec/dist/rules/analytics-co
 import { REMOVED_IN_05, SDK_05_ONLY_ATTRIBUTES, SDK_05_ONLY_SDK_04_SPELLINGS, checkoutFieldSelector, sdk04Spelling, checkoutFieldSelectors, isSdk05, stripJsComments } from "./campaign-cart-05.mjs";
 import { collectPageIdentity, evaluateCampaignIdentity } from "./campaign-identity.mjs";
 import { inspectCheckoutFields, loadCheckoutFieldContract } from "./campaign-ecosystem.mjs";
+import { validateBuiltSdkMetaTags } from "./doctor/checks.mjs";
 import { doctorBuiltOutput } from "./doctor/inspect.mjs";
 import { observeBinding } from "./qa-binding-evidence.mjs";
 import { UPSELL_ACTION_SPELLINGS } from "./qa-browser.mjs";
+import { __qaNodeTestHooks } from "./qa-node.mjs";
 import { SDK_MARKUP, scanPageMarkup } from "./sdk-markup.mjs";
 import { planSdkRepin } from "./sdk-repin.mjs";
 
@@ -62,6 +64,181 @@ test("the fixture's checkout binds every field the checkout contract reads, as s
   // The same file judged on a 0.4.x pin: data-next-field is not scanned.
   const legacy = inspectCheckoutFields(FIXTURE, [file], contract, [], { sdkVersionForFile: () => ({ version: "0.4.43", source: "loader" }) });
   assert.deepEqual(legacy.bindings, []);
+});
+
+// --- The next page: data-next-go for the routing meta tags ----------------------
+
+// One plan for the fixture's pages plus a step before the checkout. Every hint
+// is the page an order leads to, which a page that takes no order never opens.
+const ROUTED_PAGES = [
+  { id: "presell", type: "presell", next_page: "https://elsewhere.example.test/checkout/?package=1", hints: { "next-success-url": "upsell/" } },
+  { id: "landing", type: "landing", next_page: "checkout", hints: { "next-success-url": "upsell/" } },
+  { id: "details", type: "checkout_step", next_page: "checkout", hints: { "next-success-url": "upsell/" } },
+  { id: "checkout", type: "checkout", success_url: "upsell", hints: { "next-success-url": "upsell/" } },
+  { id: "upsell", type: "upsell", on_accept: "extra", on_decline: "receipt", hints: { "next-upsell-accept-url": "extra/", "next-upsell-decline-url": "receipt/" } },
+  { id: "extra", type: "upsell", on_accept: "receipt", on_decline: "receipt" },
+  { id: "receipt", type: "thankyou" },
+];
+
+// What QA (served page) and doctor (built page) say of one page's routing
+// tags: per tag QA's status and the page it read, then doctor's codes. `plan`
+// changes the page's entry in the plan, `final_url` is where a redirect ended.
+async function routingChecks(id, html, plan = {}, final_url = undefined) {
+  const pages = ROUTED_PAGES.map((entry) => (entry.id === id ? { ...entry, ...plan } : entry))
+    .map(({ hints, ...entry }) => ({ ...entry, page_url: `${entry.id}/`, ...(hints && entry.id === id ? { sdk_hints: { meta_tags: hints } } : {}) }));
+  const spec = { schema_version: "5.0", campaign: {}, funnels: [{ id: "main", pages }] };
+  const [topology] = __qaNodeTestHooks.extractTopologies(spec, { baseUrl: `https://fixture.example.test/${SLUG}/`, publicRouteSlug: SLUG });
+  const { assertions } = await __qaNodeTestHooks.runPageChecks(topology.pages.find((entry) => entry.page_id === id), {}, {
+    bindingScriptLoader: async () => null,
+    sourceLoader: async () => ({ ok: true, status: 200, status_text: "OK", html, final_url }),
+  });
+  const qa = assertions.filter((row) => row.family === "meta-tags").map((row) => [row.status, row.actual]);
+  const doctor = withTempDir((dir) => {
+    mkdirSync(join(dir, "_site", SLUG, id), { recursive: true });
+    writeFileSync(join(dir, "_site", SLUG, id, "index.html"), html);
+    const errors = [];
+    validateBuiltSdkMetaTags({ spec, packet: { campaign: { public_route_slug: SLUG } }, errors, warnings: [], ready: [], derived: { target_repo: dir }, buildState: { report: { stages: { assembly: { status: "completed" } } } } });
+    return errors.map((issue) => issue.code.replace("sdk_hints.meta_tags.", ""));
+  });
+  return { qa, doctor };
+}
+
+const at = (route) => `/${SLUG}/${route}`;
+const fixturePage = (id) => readFileSync(join(FIXTURE, "_site", SLUG, id, "index.html"), "utf8");
+const html05 = (body, loader = LOADER_05) => page(loader, body).content;
+const form = (attributes, inner = "") => `<form data-next-checkout ${attributes}>${inner}<button>Continue</button></form>`;
+const offer = (accept, decline) => `<button data-next-action="acceptUpsell" ${accept}>Yes</button><button data-next-action="skipUpsell" ${decline}>No</button>`;
+const buy = (go) => `<button data-next-action="addItem" data-next-package-id="1" data-next-go="${go}">Buy now</button>`;
+
+test("a 0.5 page that names its next page itself does not owe the routing tag, in QA or doctor", async () => {
+  const cases = [
+    ["the fixture's checkout form", "checkout", fixturePage("checkout"), [at("upsell/")]],
+    ["the fixture's landing link", "landing", fixturePage("landing"), [at("checkout/")]],
+    ["a landing link with parameters", "landing", html05('<a href="../checkout?forcePackageId=1:3#pay">Continue</a>'), [at("checkout?forcePackageId=1:3#pay")]],
+    ["a presell link to the plan's full address", "presell", html05('<a href="https://elsewhere.example.test/checkout/?package=1">Continue</a>'), ["https://elsewhere.example.test/checkout/?package=1"]],
+    ["a landing's add button", "landing", html05(buy("../checkout/")), [at("checkout/")]],
+    ["a link beside another that is an add button", "landing", html05(`<a href="../checkout/" data-next-action="addItem" data-next-package-id="9">Add a case</a><a href="../checkout/">Continue</a>`), [at("checkout/")]],
+    ["a link in a discount-code form", "landing", html05('<form data-next-action="applyCoupon"><input data-next-field="code"><a href="../checkout/">Continue</a></form>'), [at("checkout/")]],
+    ["an add button for an older selector's pick", "landing", html05(`<div data-next-bundle-selector data-next-selector-id="main"></div>${buy("../checkout/")}`), [at("checkout/")]],
+    ["a step form", "details", html05(form('data-next-step data-next-go="../checkout/"')), [at("checkout/")]],
+    ["both offer buttons", "upsell", html05(offer('data-next-go="../extra/"', `data-next-go="${at("receipt/")}"`)), [at("extra/"), at("receipt/")]],
+  ];
+  for (const [label, id, html, named] of cases) {
+    assert.doesNotMatch(html, /next-success-url|next-upsell-/, `${label}: the page has no routing tag`);
+    assert.deepEqual(await routingChecks(id, html), { qa: named.map((route) => ["pass", route]), doctor: [] }, label);
+  }
+});
+
+test("a 0.5 page that names the wrong next page, or none, is still reported by QA and doctor", async () => {
+  const missing = { qa: [["fail", null]], doctor: ["missing"] };
+  const wrong = (route) => ({ qa: [["fail", route]], doctor: ["route_mismatch"] });
+  const cases = [
+    ["a checkout form that names no page", "checkout", form(""), missing],
+    ["a checkout form that names another page", "checkout", form('data-next-go="../receipt/"'), wrong(at("receipt/"))],
+    ["the right path on another host", "checkout", form(`data-next-go="https://elsewhere.example.test${at("upsell/")}"`), wrong(`https://elsewhere.example.test${at("upsell/")}`)],
+    // Held to the route as strictly as the tag it replaces.
+    ["a checkout form that adds parameters", "checkout", form('data-next-go="../upsell/?offer=2"'), wrong(at("upsell/?offer=2"))],
+    // The SDK checks a step's fields and moves on: this checkout takes no payment.
+    ["a checkout whose form is a step", "checkout", form('data-next-step data-next-go="../upsell/"'), missing],
+    ["a checkout with a link and no form", "checkout", '<a href="../upsell/">Continue</a>', missing],
+    ["a landing with no way on", "landing", '<div data-next-selector="main"></div>', missing],
+    ["a landing that links past the checkout", "landing", '<a href="../upsell/">Continue</a>', missing],
+    ["a presell link without the parameters the plan names", "presell", '<a href="https://elsewhere.example.test/checkout/">Continue</a>', missing],
+    ["a landing whose link sits in a template", "landing", '<template><a href="../checkout/">Continue</a></template>', missing],
+    // The SDK stops the click on an action, adds the item and opens no page.
+    ["a landing link that is an add button and names no page", "landing", '<a href="../checkout/" data-next-action="addItem" data-next-package-id="1">Buy now</a>', missing],
+    ["a landing link around an add button that names no page", "landing", '<a href="../checkout/"><button data-next-action="addItem" data-next-package-id="1">Buy now</button></a>', missing],
+    ["a landing link inside an add button that names no page", "landing", '<div data-next-action="addItem" data-next-package-id="1"><a href="../checkout/">Buy now</a></div>', missing],
+    ["a landing with one button to another page", "landing", `${buy("../checkout/")}${buy("../receipt/")}`, wrong(at("receipt/"))],
+    ["a button whose action the SDK does not have", "landing", buy("../checkout/").replace("addItem", "additem"), missing],
+    ["a step form that names another page", "details", form('data-next-step data-next-go="../upsell/"'), wrong(at("upsell/"))],
+    // Express buttons place the order on the step, and that order needs the tag.
+    ["a step form with express buttons", "details", form('data-next-step data-next-go="../checkout/"', "<div data-next-express></div>"), missing],
+  ];
+  for (const [label, id, body, expected] of cases) assert.deepEqual(await routingChecks(id, html05(body)), expected, label);
+
+  // A plan can name the step's next page in the tag. Without data-next-step
+  // the form places the order instead of leading there.
+  assert.deepEqual(await routingChecks("details", html05(form('data-next-go="../checkout/"')), { hints: { "next-success-url": "checkout/" } }), missing);
+  // With no next page in the plan, a link past the checkout proves nothing.
+  assert.deepEqual(await routingChecks("landing", html05('<a href="../upsell/">Continue</a>'), { next_page: undefined }), missing);
+
+  const swapped = await routingChecks("upsell", html05(offer('data-next-go="../receipt/"', 'data-next-go="../extra/"')));
+  assert.deepEqual(swapped, { qa: [["fail", at("receipt/")], ["fail", at("extra/")]], doctor: ["route_mismatch", "route_mismatch"] });
+  // One accept button that names no page, or an older one that reads the tag,
+  // leaves the accept side open; the decline side is named.
+  for (const extra of ['<button data-next-action="acceptUpsell">Yes</button>', '<button data-next-upsell-action="add">Yes</button>']) {
+    const half = await routingChecks("upsell", html05(offer('data-next-go="../extra/"', 'data-next-go="../receipt/"') + extra));
+    assert.deepEqual(half, { qa: [["fail", null], ["pass", at("receipt/")]], doctor: ["missing"] }, extra);
+  }
+});
+
+test("a plan that leads to another site is held to that site, in QA as in doctor", async () => {
+  const shop = "https://shop.example.test/thanks/";
+  const checkout = { hints: { "next-success-url": shop } };
+  assert.deepEqual(await routingChecks("checkout", html05(form(`data-next-go="${shop}"`)), checkout), { qa: [["pass", shop]], doctor: [] });
+  assert.deepEqual(await routingChecks("checkout", html05(form('data-next-go="/thanks/"')), checkout), { qa: [["fail", "/thanks/"]], doctor: ["route_mismatch"] });
+
+  const upsell = { hints: { "next-upsell-decline-url": shop } };
+  assert.deepEqual(await routingChecks("upsell", html05(offer("", `data-next-go="${shop}"`)), upsell), { qa: [["pass", shop]], doctor: [] });
+  assert.deepEqual(await routingChecks("upsell", html05(offer("", 'data-next-go="/thanks/"')), upsell), { qa: [["fail", "/thanks/"]], doctor: ["route_mismatch"] });
+
+  // The tag itself is judged as before.
+  const tagged = `${LOADER_05}<meta name="next-success-url" content="${shop}">`;
+  assert.deepEqual(await routingChecks("checkout", html05(form(""), tagged), checkout), { qa: [["pass", shop]], doctor: [] });
+  // The campaign's own site written out in full is still this site.
+  const own = { hints: { "next-success-url": `https://fixture.example.test${at("upsell/")}` } };
+  assert.deepEqual((await routingChecks("checkout", html05(form('data-next-go="../upsell/"')), own)).qa, [["pass", at("upsell/")]]);
+
+  // A checkout on another site has to name the way back in full.
+  const back = `https://fixture.example.test${at("upsell/")}`;
+  const away = { url: "https://pay.example.test/checkout/", hints: { "next-success-url": back } };
+  assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${back}"`)), away)).qa, [["pass", back]]);
+  assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${at("upsell/")}"`)), away)).qa, [["fail", at("upsell/")]]);
+});
+
+test("a page that a redirect serves from another host is judged on that host", async () => {
+  const served = (id) => `https://www.fixture.example.test${at(`${id}/`)}`;
+  const landing = [
+    ["a relative link", '<a href="../checkout/">Continue</a>'],
+    ["a link from the root", `<a href="${at("checkout/")}">Continue</a>`],
+    ["an add button", buy("../checkout/")],
+    ["a link to the host the plan names", `<a href="https://fixture.example.test${at("checkout/")}">Continue</a>`],
+    ["a link to the host that answered", `<a href="https://www.fixture.example.test${at("checkout/")}">Continue</a>`],
+  ];
+  for (const [label, body] of landing) {
+    assert.deepEqual((await routingChecks("landing", html05(body), {}, served("landing"))).qa, [["pass", at("checkout/")]], label);
+  }
+  for (const go of ["../upsell/", `https://fixture.example.test${at("upsell/")}`]) {
+    assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${go}"`)), {}, served("checkout"))).qa, [["pass", at("upsell/")]], go);
+  }
+  // A third host is still another site.
+  const elsewhere = `https://elsewhere.example.test${at("upsell/")}`;
+  assert.deepEqual((await routingChecks("checkout", html05(form(`data-next-go="${elsewhere}"`)), {}, served("checkout"))).qa, [["fail", elsewhere]]);
+});
+
+test("a page in 0.4.x markup, or pinned below 0.5.0, still owes the routing tag", async () => {
+  const missing = { qa: [["fail", null]], doctor: ["missing"] };
+  const starterLoader = LOADER_04.replace("0.4.43", "0.5.3");
+  const landing = '<div data-next-bundle-selector></div><a href="../checkout/">Continue</a>';
+  const olderButton = (url) => `<button data-next-action="add-to-cart" data-next-package-id="1"${url}>Buy now</button><a href="../checkout/">Continue</a>`;
+  const cases = [
+    ["a starter-style landing on 0.5.3", "landing", html05(landing, starterLoader)],
+    // The same markup once the 0.5 loader names the campaign, as an upgrade writes it.
+    ["an upgraded landing with an older selector", "landing", html05(landing)],
+    ["an upgraded landing whose add button names another page", "landing", html05(olderButton(' data-next-url="../receipt/"'))],
+    ["an upgraded landing whose add button names no page", "landing", html05(olderButton(""))],
+    ["a 0.4.43 landing", "landing", html05(landing, LOADER_04)],
+    ["a starter-style checkout on 0.5.3", "checkout", html05('<form data-next-checkout="form"></form>', starterLoader)],
+    ["data-next-go on 0.4.43, which never reads it", "checkout", html05(form('data-next-go="../upsell/"'), LOADER_04)],
+  ];
+  for (const [label, id, html] of cases) assert.deepEqual(await routingChecks(id, html), missing, label);
+  // A blank tag in the plan asks for nothing, whatever the form names.
+  assert.deepEqual((await routingChecks("checkout", fixturePage("checkout"), { hints: { "next-success-url": " " } })).qa, [["pass", null]]);
+  // A tag on the page is judged as before, whatever the markup names.
+  const tag = (route) => `${LOADER_05}<meta name="next-success-url" content="${at(route)}">`;
+  assert.deepEqual(await routingChecks("checkout", html05(form('data-next-go="../upsell/"'), tag("upsell/"))), { qa: [["pass", at("upsell/")]], doctor: [] });
+  assert.deepEqual(await routingChecks("checkout", html05(form('data-next-go="../upsell/"'), tag("receipt/"))), { qa: [["fail", at("receipt/")]], doctor: ["route_mismatch"] });
 });
 
 // --- WRONG_FIELD_NAME ----------------------------------------------------------

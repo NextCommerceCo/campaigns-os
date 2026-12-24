@@ -39,6 +39,7 @@ import {
 } from "./qa-test-order-topology.mjs";
 import {
   CART_ENTRY_CODES,
+  CART_ENTRY_ADD_SELECTOR,
   CART_ENTRY_BUNDLE_CARD_SELECTOR,
   CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
   CART_ENTRY_CONTROL_SELECTOR,
@@ -72,6 +73,7 @@ import { isSdkApiRequest, sentKeyAssertions } from "./qa-binding-evidence.mjs";
 import { CHECKOUT_FORM_SELECTOR, SDK_05_ERROR_ATTRIBUTE, SDK_05_ERROR_VALUES, SDK_05_READY_ATTRIBUTE, SDK_05_UPSELL_ACTIONS, checkoutFieldSelector, checkoutFieldSelectors } from "./campaign-cart-05.mjs";
 import {
   RESIDUE_PAGE_TYPES,
+  clearedPaymentChromeAssets,
   demoAssetConfig,
   forbiddenComputedColors,
   normalizeCssColor,
@@ -369,7 +371,7 @@ async function dispatchTestOrderPlans({ context, plans, checkoutPage, args = {},
         // again, and recovery cannot re-check an upsell read-only, so the
         // attempt stands and goes to manual review.
       } else if (!firstAttempt.ok) {
-        const classification = classifyTestOrderCreation(firstAttempt);
+        let classification = classifyTestOrderCreation(firstAttempt);
         if (classification.creation === "not_created") {
           // The failure is provably pre-submit, so re-running costs nothing and
           // answers "was that real?". One re-run per path per run, never a loop.
@@ -401,8 +403,10 @@ async function dispatchTestOrderPlans({ context, plans, checkoutPage, args = {},
               } else {
                 // The re-run decides the assertion. A first failure that does
                 // not reproduce was not a defect in this build; one that does,
-                // still is.
+                // still is. A failed re-run also decides what is said about the
+                // store, because it may have submitted where the first did not.
                 result = rerunAttempt;
+                if (!rerunAttempt.ok) classification = classifyTestOrderCreation(rerunAttempt);
               }
             } catch (error) {
               // A re-run that throws must not escape the loop: this plan would
@@ -413,6 +417,7 @@ async function dispatchTestOrderPlans({ context, plans, checkoutPage, args = {},
                 error: `re-run threw: ${error instanceof Error ? error.message : String(error)}`,
                 order: firstAttempt.order,
               };
+              classification = classifyTestOrderCreation(null);
             }
           } else {
             rerunSkipped = `not re-run: this run's remaining order-creation budget (${creationBudget.remaining()}) is reserved for ${pathsStillPlanned} planned path(s) that have not run yet. Raise --max-order-creations to re-run a path that already submitted.`;
@@ -1428,6 +1433,11 @@ function primaryCtaRoutelessForms(page) {
   return primaryCtaPageRoutesSdkControls(page) ? "form" : CHECKOUT_FORM_SELECTOR;
 }
 
+// Leaves express-wallet buttons out of a selector: a press on one places an order.
+const NOT_WALLET = ":not([data-next-express-checkout], [data-next-express-checkout] *, [data-next-express], [data-next-express] *)";
+// Leaves out the SDK's discount-code block: its button applies a code.
+const NOT_COUPON = ":not([data-next-coupon], [data-next-coupon] *)";
+
 // The SDK controls on this page that go to a route the page declares rather
 // than one they carry, each with that route: on a checkout, the checkout
 // form's submit button goes to the success route (the page's forward route);
@@ -1444,9 +1454,8 @@ function primaryCtaDeclaredRoutes(page) {
   // A checkout_step's form submits to its declared next step the same way the
   // Checkout's submits to its success route: the SDK navigates, not the form.
   if (["checkout", "checkout_step"].includes(String(page.page_type).toLowerCase())) {
-    const notWallet = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
     const submit = ['button[type="submit"]', "button:not([type])", 'input[type="submit"]']
-      .flatMap((control) => CHECKOUT_FORM_SELECTOR.split(", ").map((form) => `${form} ${control}${notWallet}`))
+      .flatMap((control) => CHECKOUT_FORM_SELECTOR.split(", ").map((form) => `${form} ${control}${NOT_WALLET}`))
       .join(", ");
     return page.expected_next_url ? [{ selector: submit, url: page.expected_next_url }] : [];
   }
@@ -2654,10 +2663,12 @@ async function templateResidueAssertions(browserPage, page, options = {}) {
       for (const method of unsupported) {
         const artifacts = artifactsByMethod.get(method);
         const visibleMatches = allVisibleMatches.filter((match) => artifacts.selectors.includes(match.selector));
+        const clearedAssets = clearedPaymentChromeAssets(chrome, method);
         const { residue, edited, starter } = await partitionReferencedAssets(browserPage, {
           html,
           pageUrl: page.url,
-          referencedAssets: referencedAssetBasenames(html, artifacts.assets),
+          referencedAssets: referencedAssetBasenames(html, [...artifacts.assets, ...clearedAssets]),
+          clearedAssets: referencedAssetBasenames(html, clearedAssets),
           method,
           cache: assetTextCache,
           shippedHashes,
@@ -3004,6 +3015,15 @@ function referencedAssetUrl(html, basename, pageUrl) {
   return null;
 }
 
+// Every file of this name the page HTML points to, by full address: images/ and
+// ./images/ are one folder. A match ends at the name, so ?v=2 is no other file.
+function referencedFiles(html, basename, pageUrl) {
+  const name = new RegExp(`^.*${basename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
+  // Split first: searching the whole page takes minutes on an inlined image.
+  const paths = String(html || "").split(/["'\s(=,;]/).flatMap((part) => part.match(name) || []);
+  return new Set(paths.map((path) => (URL.canParse(path, pageUrl) ? new URL(path, pageUrl).href : path)));
+}
+
 // Splits the referenced basenames into the ones that still carry the method and
 // the ones that no longer do. Anything we could not read — not textual, no
 // resolvable URL, a failed or non-OK fetch — stays residue: an asset we cannot
@@ -3013,8 +3033,11 @@ function referencedAssetUrl(html, basename, pageUrl) {
 // bytes decide: equal is the untouched starter asset, residue, also listed under
 // `starter` so the verdict can say why; different is edited in place, unless the
 // edited bytes still name the method, which is residue still. Without a hash the
-// token match alone decides, as before.
-async function partitionReferencedAssets(browserPage, { html, pageUrl, referencedAssets, method, cache, assetBounds, shippedHashes }) {
+// token match alone decides, as before. An asset in `clearedAssets` is one the
+// contract says does not show this method as shipped: its shipped bytes are
+// dropped, and any others are judged like the rest. A page that names a second
+// file of that name keeps the row, because only the first one is read.
+async function partitionReferencedAssets(browserPage, { html, pageUrl, referencedAssets, clearedAssets = [], method, cache, assetBounds, shippedHashes }) {
   const residue = [];
   const edited = [];
   const starter = [];
@@ -3045,6 +3068,7 @@ async function partitionReferencedAssets(browserPage, { html, pageUrl, reference
     }
     const shipped = shippedHashes instanceof Map ? shippedHashes.get(basename) : undefined;
     if (shipped && assetBytesMatchShipped(bytes, shipped)) {
+      if (clearedAssets.includes(basename) && referencedFiles(html, basename, pageUrl).size === 1) continue;
       residue.push(basename);
       starter.push(basename);
       continue;
@@ -3261,7 +3285,7 @@ async function pricingVisibilityAssertions(browserPage, page, options = {}) {
     // test-order path enters that cart from the landing page instead.
     const emptyEntry = visibleCount === 0 && totalVisibleCount === 0
       ? await Promise.all([
-        browserPage.evaluate(() => (typeof window.next?.getCartCount === "function" ? window.next.getCartCount() : null)),
+        browserPage.evaluate(sdkCartSnapshotScript()).then((cart) => cart.count),
         browserPage.evaluate(checkoutSelectionSurfaceScript()),
       ]).then(
         ([cart_count, selection_surface]) => ({ cart_count, selection_surface }),
@@ -4261,6 +4285,7 @@ async function runSingleBrowserTestOrder(context, checkoutPage, plan, args, runI
         stepPages,
         topologyPlan: normalizedPlan.topology_plan,
         path,
+        plansTier: normalizedPlan.source?.type === "selector_tier",
         args: planArgs,
         deadline: orderDeadline,
         reserveOrderCreation,
@@ -4347,7 +4372,7 @@ function stablePrivateCaptureError(value) {
   return projectAnalyticsCaptureError(value, { fallbackKind: "unreadable" });
 }
 
-async function executeTestOrderPath({ page, events, email, ladder, checkoutPage, entryPage = null, stepPages = [], topologyPlan, path, args, deadline, reserveOrderCreation = null, selectorProbeCache = null, tracking = null, cardReadyTimeoutMs = CARD_READY_TIMEOUT_MS }) {
+async function executeTestOrderPath({ page, events, email, ladder, checkoutPage, entryPage = null, stepPages = [], topologyPlan, path, plansTier = false, args, deadline, reserveOrderCreation = null, selectorProbeCache = null, tracking = null, cardReadyTimeoutMs = CARD_READY_TIMEOUT_MS }) {
   const stepTimeoutMs = numberArg(args["step-timeout-ms"], DEFAULT_STEP_TIMEOUT_MS);
   const budget = () => Math.min(stepTimeoutMs, deadline - Date.now());
   const hostedNow = () => hostedRedirectInfo(safePageUrl(page), checkoutPage.url);
@@ -4375,6 +4400,9 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
     startsOnCheckoutStep: formEntryPage !== checkoutPage,
   }), { timeoutMs: budget() });
   const enteredViaLanding = Boolean(entry && typeof entry === "object" && entry.entered);
+  // What the pages before the Checkout put in the cart. The Checkout may show
+  // no card for it, so the order check gets the quantities from here.
+  const enteredCards = enteredViaLanding ? [...(entry.entered_cards || [])] : [];
   // Responses captured from here on belong to the checkout the ladder drives.
   // The guard's cart-API fallback must not read a cart call the entry page
   // made before the hand-off.
@@ -4414,9 +4442,12 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
     // step's declared next page, then fill what the arrived page renders. No
     // order is placed until the Checkout (campaigns-os#641).
     for (const [index, step] of stepPages.entries()) {
-      await ladder.run("checkout_step_submitted", () => submitCheckoutStepAndArrive({
-        page, step, index, args, email, budget, checkoutUrl: checkoutPage.url, tracking,
-      }), { timeoutMs: budget() });
+      await ladder.run("checkout_step_submitted", async () => {
+        enteredCards.push(...await selectedPageCards(page));
+        return submitCheckoutStepAndArrive({
+          page, step, index, args, email, budget, checkoutUrl: checkoutPage.url, tracking,
+        });
+      }, { timeoutMs: budget() });
     }
     await ladder.run("coupon_applied", async () => {
       const code = stringArg(args["apply-coupon"]);
@@ -4452,11 +4483,18 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       if (cartBeforeSubmit.empty) {
         throw codedError(CART_ENTRY_CODES.CART_EMPTY_BEFORE_SUBMIT, cartEmptyMessage(cartBeforeSubmit));
       }
+      // Found before the reservation: a checkout with no pay button to click was
+      // never submitted, and the failure must say so.
+      const { button, detail } = await findPayButton(page);
+      // The step can run out of time during that look, and the run then says
+      // that nothing was submitted.
+      if (ladder.has("order_submitted")) throw new Error("the pay button was found after the step had ended. The checkout was not submitted");
       // Last gate before a real purchase. It throws rather than clicking, so an
       // exhausted budget can never be discovered by counting orders afterwards.
       if (typeof reserveOrderCreation === "function") reserveOrderCreation();
-      await submitCheckout(page);
+      await submitCheckout(button);
       await waitForCheckoutResult(page, events);
+      return { detail };
     }, { timeoutMs: budget(), evidence: () => (cartBeforeSubmit ? { cart_before_submit: cartBeforeSubmit } : null) });
   } catch (error) {
     if (error?.code === ORDER_CREATION_BUDGET_EXHAUSTED) throw error;
@@ -4481,9 +4519,11 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
     lines: order.receipt_line_items,
     display: checkoutDisplay,
     events,
-    selected_packages: selectedPackages,
+    // A tier plan writes one unit as a bare ref, and means one.
+    selected_packages: plansTier ? selectedPackages.map((item) => ({ ...item, quantityExplicit: true })) : selectedPackages,
     requested_cart: parseCart(args.cart),
     selected_cards: enteredViaLanding ? entry.selected_cards || [] : [],
+    entered_cards: enteredCards,
   });
   order.verification.total_parity = assessOrderTotalParity({
     display: checkoutDisplay,
@@ -4546,7 +4586,7 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       order.upsell_steps.push(upsell);
       order.final_url = safePageUrl(page);
       const { refreshed, lateUpsellEvidence } = await refreshUpsellStepEvidence({
-        page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody, initialLineItems, responseIndexBefore,
+        page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody, initialLineItems, responseIndexBefore, orderRef: order.ref_id,
         // Keep the rest of the step's budget for the read-back after the wait.
         lateWaitMs: Math.min(
           LATE_UPSELL_EVIDENCE_TIMEOUT_MS,
@@ -4564,7 +4604,10 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
         order.verification.currency = refreshed.verification.currency;
       }
       if (step === "accept") {
-        const proof = acceptedUpsellStepProof(upsell, lateUpsellEvidence, acceptedUpsellProof(order.receipt_line_items, initialLineItems, upsell.expected_items, events));
+        const proof = acceptedUpsellStepProof(upsell, lateUpsellEvidence, acceptedUpsellProof(order.receipt_line_items, initialLineItems, upsell.expected_items, events, upsell[SDK_OFFER_LINES], {
+          // The line of an earlier accept that nothing has proven yet can turn up now.
+          allowOtherLines: order.upsell_steps.some((other) => other !== upsell && other.path === "accept" && other.verification?.accepted_upsell_line_present !== true),
+        }));
         upsell.verification = {
           accepted_upsell_line_present: proof.unverified ? null : proof.ok,
           accepted_upsell_match: proof,
@@ -4572,6 +4615,8 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
           upsell_api_response_status: upsell.api_response_status,
         };
         stepFailures.push(...upsellActionStepFailures(stepIndex, step, upsell, proof));
+        // The next offer would charge that other order again.
+        if (lateUpsellEvidence?.source === "other_order") pathStopped = true;
         if (proof.ok && !upsell.api_response_seen) {
           upsell.verification.upsell_api_response_observation =
             "live order-upsell request not observed; confirmed via order read-back (upsell line present in persisted order)";
@@ -4808,7 +4853,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   const sdkReady = await waitForSdkReady(page, Math.min(stepLeft(), DEFAULT_SETTLE_TIMEOUT_MS));
   await tracking?.readDocument(page);
   const readControls = () => page.evaluate(cartEntryControlsScript(), {
-    selector: CART_ENTRY_CONTROL_SELECTOR,
+    selector: CART_ENTRY_ADD_SELECTOR,
     checkoutUrl: checkoutPage.url,
     checkoutButtonSelector: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
     bundleCardSelector: CART_ENTRY_BUNDLE_CARD_SELECTOR,
@@ -4835,30 +4880,43 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
     throw codedError(CART_ENTRY_CODES.ENTRY_CONTROL_MISSING, `${choice.reason} (entry page ${redactUrlQuery(entryPage.url)})`);
   }
   const control = choice.control;
+  // The index is the control's position among what its own locator matches,
+  // so it replays with nth(); no selector is rebuilt from an attribute value.
+  // A checkout button is held itself: after a card or variant is picked,
+  // another offer's link can lie in its place.
+  const place = page.locator({
+    add_to_cart: CART_ENTRY_ADD_SELECTOR,
+    checkout_button: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
+    script_cart: CART_ENTRY_SCRIPT_CONTROL_SELECTOR,
+  }[control.kind] || "a[href]").nth(control.index);
+  const target = control.kind === "checkout_button" ? await place.elementHandle({ timeout: 5000 }) : place;
   // A select page (#641): the bundle card is the cart. --select-package clicks
   // the matching data-next-bundle-card first, strictly, as on a checkout that
   // selects for itself; otherwise the page's pre-selected card stands.
   let cardSelection = null;
   const selectedCards = [];
-  if (control.kind === "checkout_button") {
-    cardSelection = choice.select_card ? await selectPackageCard(page, choice.select_card, selectedCards) : null;
-    control.package_id = choice.select_card?.packageId || await selectedBundleCardPackage(page);
+  if (choice.select_card) {
+    // Another offer or an add-on on the page can have the same card: only one
+    // whose pick this button takes along will do.
+    const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.no_card && !card.deferred && !card.standalone_option);
+    cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
   }
+  // The package asked for, else the first one the control adds or takes along.
+  control.package_id = selectedPackages[0]?.packageId || control.package_id
+    || (control.kind === "checkout_button" ? await selectedBundleCardPackage(page, control.selector_id) : null);
   // Each bundle slot may need a variant (size, colour) before the page lets
   // Next through (campaigns-os#667). Fill every visible empty slot variant
   // select with its first in-stock option now, after the card that decides
   // the slots, and refuse by name when one has nothing to choose.
   const variantSelections = control.kind === "checkout_button" ? await fillSlotVariants(page) : [];
-  // The index is the control's position among what its own locator matches,
-  // so it replays with nth(); no selector is rebuilt from an attribute value.
-  const controlSelector = {
-    add_to_cart: CART_ENTRY_CONTROL_SELECTOR,
-    checkout_button: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
-    script_cart: CART_ENTRY_SCRIPT_CONTROL_SELECTOR,
-  }[control.kind] || "a[href]";
-  const target = page.locator(controlSelector).nth(control.index);
+  const enteredCards = await entryPageCards(page, control);
   const perpetual = await scrollControlIntoView(target);
-  await clickControl(target, { timeout: 8000, perpetual });
+  // Forcing the click would press whatever the page has laid over the button.
+  const forceFallback = control.kind !== "checkout_button";
+  await clickControl(target, { timeout: 8000, forceFallback, perpetual }).catch((error) => {
+    if (forceFallback) throw error;
+    throw codedError(CART_ENTRY_CODES.ENTRY_CONTROL_MISSING, `"${control.text || "(no text)"}" could not be pressed, and no other button is pressed in its place (entry page ${redactUrlQuery(entryPage.url)}): ${error.message}`);
+  });
 
   // The SDK owns the navigation (data-next-url, or the link the SDK reads
   // forcePackageId from on arrival). Waiting for the URL is what proves the
@@ -4884,6 +4942,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
     // The card --select-package chose here, for the order check on checkout,
     // which renders no selector. Not recorded in the step.
     selected_cards: selectedCards,
+    entered_cards: enteredCards,
     detail: `entered via ${entryPage.page_type || "entry"} page: clicked "${control.text || "(no text)"}"${control.package_id ? ` (package ${control.package_id})` : ""}, ${handOff}`,
     evidence: {
       landing_url: redactUrlQuery(entryPage.url),
@@ -5076,15 +5135,49 @@ async function fillSlotVariants(page) {
 }
 
 // The package of the bundle card a select page shows as selected, or null.
-async function selectedBundleCardPackage(page) {
-  return page.evaluate((cardSelector) => {
+// `selectorId` limits it to the SDK 0.5 selector the clicked button names;
+// without one, a data-next-defer selector's pick is not in the cart.
+async function selectedBundleCardPackage(page, selectorId = null) {
+  return page.evaluate(({ cardSelector, selectorId }) => {
+    const taken = (selector) => (selectorId
+      ? (selector?.getAttribute("data-next-selector") || "default") === selectorId
+      : !selector?.hasAttribute("data-next-defer"));
     const card = Array.from(document.querySelectorAll(cardSelector)).find((node) => (
-      node.classList.contains("next-selected") || node.getAttribute("data-next-selected") === "true" || node.getAttribute("aria-checked") === "true"
+      taken(node.closest("[data-next-selector]"))
+      && (node.classList.contains("next-selected") || node.getAttribute("data-next-selected") === "true" || node.getAttribute("aria-checked") === "true")
     ));
     const holder = card && (card.hasAttribute("data-next-package-id") ? card : card.querySelector("[data-next-package-id]"));
-    const value = holder ? String(holder.getAttribute("data-next-package-id") || "").trim() : "";
+    const value = holder ? String(holder.getAttribute("data-next-package-id") || "").trim() : /^\s*(\d+)/.exec(card?.getAttribute("data-next-items") || "")?.[1];
     return value || null;
-  }, CART_ENTRY_BUNDLE_CARD_SELECTOR).catch(() => null);
+  }, { cardSelector: CART_ENTRY_BUNDLE_CARD_SELECTOR, selectorId }).catch(() => null);
+}
+
+// What leaving the entry page puts in the cart, as cards: the packages a
+// forcePackageId link names, those an add-to-cart control adds, or the
+// card(s) selected on the page. A button takes the pick of a data-next-defer
+// selector only when it names the selector; a page's own script may take any.
+async function entryPageCards(page, control) {
+  const forced = parseCart(forcedPackageIds(control.next_url));
+  if (forced.length) return [{ items: forced.map(({ packageId, quantity }) => ({ package_id: packageId, quantity })) }];
+  if (control.kind === "add_to_cart" && control.package_id) {
+    return [{ items: control.items || [{ package_id: control.package_id, quantity: control.quantity }] }];
+  }
+  return selectedPageCards(page, (option) => control.kind === "script_cart" || option.selector_id === control.selector_id);
+}
+
+function forcedPackageIds(href) {
+  try {
+    return new URL(href || "", "http://entry.invalid/").searchParams.get("forcePackageId");
+  } catch {
+    return null;
+  }
+}
+
+// The selected card(s) whose pick the cart carries on from this page. A
+// data-next-defer selector only remembers its pick until something adds it.
+async function selectedPageCards(page, addedDeferred = () => false) {
+  const inCart = (option) => !option.deferred || addedDeferred(option);
+  return (await checkoutDisplayEvidence(page, { counts: inCart })).selected_bundle_items || [];
 }
 
 // One checkout_step rung: the page must be on this step, its form's submit is
@@ -5124,18 +5217,27 @@ async function submitCheckoutStepAndArrive({ page, step, index, args, email, bud
   };
 }
 
+// A step form in SDK 0.5 markup. Both attributes are needed: without a next
+// page in data-next-go, the SDK places the order when the form is submitted.
+const SDK_05_STEP_FORM_SELECTOR = 'form[data-next-checkout][data-next-step][data-next-go]:not([data-next-go=""])';
+
 // The submit control of a checkout_step form. The step contract puts
-// data-next-checkout-step on the checkout form itself, so a page without one
-// is reported rather than submitted some other way.
+// data-next-checkout-step on the checkout form itself, or its SDK 0.5
+// spelling, so a page without either is reported rather than submitted some
+// other way.
 async function submitCheckoutStep(page) {
   await closeAddressAutocomplete(page);
   const scope = "form[data-next-checkout-step]";
-  // Never an express-wallet button: on a step page those place an order.
-  const notWallet = ":not([data-next-express-checkout]):not([data-next-express-checkout] *)";
-  const submit = page.locator([`button[type="submit"]`, "button:not([type])", `input[type="submit"]`]
-    .map((control) => `${scope} ${control}${notWallet}`).join(", ")).first();
-  if (!await submit.count().catch(() => 0)) {
-    throw new Error("checkout step page renders no form[data-next-checkout-step] with a submit control; the step form must carry data-next-checkout-step and data-next-step-number");
+  const marked = page.locator([`button[type="submit"]`, "button:not([type])", `input[type="submit"]`]
+    .map((control) => `${scope} ${control}${NOT_WALLET}${NOT_COUPON}`).join(", ")).first();
+  const found = await marked.count().catch(() => 0) ? [{ button: marked }] : await checkoutSubmitButtons(page, SDK_05_STEP_FORM_SELECTOR);
+  const labels = [...new Set(found.map(({ text }) => text))];
+  if (labels.length > 1) {
+    throw new Error(`the checkout step form has ${labels.length} buttons that submit it (${labels.map((text) => `"${text}"`).join(", ")}) and nothing says which one continues; put type="submit" on that one only`);
+  }
+  const submit = found[0]?.button;
+  if (!submit) {
+    throw new Error("checkout step page renders no form[data-next-checkout-step] with a visible submit control; the step form must carry data-next-checkout-step and data-next-step-number, or in SDK 0.5 markup data-next-step and the next page in data-next-go");
   }
   await submit.waitFor({ state: "visible" });
   const perpetual = await scrollControlIntoView(submit);
@@ -5164,7 +5266,7 @@ function resolvePathEntryPage(topologies, formEntryPage, stepPages) {
 // The SDK installs `window.next` late in boot. Bounded and tolerant: a page
 // without the SDK (a plain forcePackageId link) still has a cart entry.
 async function waitForSdkReady(page, timeoutMs) {
-  return page.waitForFunction(() => typeof window.next?.getCartCount === "function", null, { timeout: Math.max(250, timeoutMs) })
+  return page.waitForFunction(() => typeof (window.next?.getCartCount || window.next?.snapshot) === "function", null, { timeout: Math.max(250, timeoutMs) })
     .then(() => true)
     .catch(() => false);
 }
@@ -5617,9 +5719,18 @@ async function selectRequestedPackages(page, requested, cards = []) {
   return details.join("; ");
 }
 
-async function selectPackageCard(page, item, cards = []) {
-  const candidate = resolvePackageCardCandidate(await renderedPackageCardCandidates(page), item);
+// `takes` limits the search to the cards whose pick an entry page's button
+// takes along. The pick of a data-next-selection-mode="select" or
+// data-next-defer selector, or of an upsell's card, is in the cart only after a
+// button of its own (or the page's own script) adds it: the order would hold
+// what was picked before.
+async function selectPackageCard(page, item, cards = [], takes = null) {
+  const offered = async () => (await renderedPackageCardCandidates(page)).filter((card) => !takes || takes(card));
+  const candidate = resolvePackageCardCandidate(await offered(), item);
   const selector = packageCardClickSelector(candidate);
+  if (candidate.waits || (candidate.deferred && !takes)) {
+    throw new Error(`--select-package ${item.packageId}: the pick of ${selector} waits for a button of its own, so the order would not hold it${takes ? "" : "; where the page's own script adds it, use --cart"}`);
+  }
   const target = page.locator(selector).first();
   const perpetual = await scrollControlIntoView(target);
   await clickControl(target, { timeout: 5000, perpetual });
@@ -5632,7 +5743,7 @@ async function selectPackageCard(page, item, cards = []) {
   }
   // Re-read after the click. Dynamic selectors may rewrite bundle contents;
   // the composition at submit time, not the pre-click markup, is the proof.
-  const selected = resolvePackageCardCandidate(await renderedPackageCardCandidates(page), item);
+  const selected = resolvePackageCardCandidate(await offered(), item);
   if (packageCardIdentity(selected) !== packageCardIdentity(candidate)) {
     throw new Error(`--select-package ${item.packageId}: rendered selection changed to a different card after click`);
   }
@@ -5684,21 +5795,26 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
       || card.getAttribute("aria-pressed") === "true"
       || card.querySelector('input[type="radio"], input[type="checkbox"]')?.checked === true
     );
-    const parseItems = (value) => {
+    // Each item data-next-quantity times, within the card's min and max.
+    const parseItems = (card) => {
+      const value = card.getAttribute("data-next-bundle-items");
       if (!value) return null;
       try {
         const parsed = JSON.parse(value);
         if (!Array.isArray(parsed)) return null;
+        const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
+        const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
         return parsed.map((entry) => ({
           package_id: String(entry?.packageId ?? entry?.package_id ?? ""),
-          quantity: Number(entry?.quantity ?? 1),
+          quantity: Number(entry?.quantity ?? 1) * units,
         })).filter((entry) => entry.package_id && Number.isFinite(entry.quantity) && entry.quantity > 0);
       } catch {
         return null;
       }
     };
     for (const [index, element] of elements.entries()) {
-      const card = element.closest("[data-next-bundle-card], [data-next-selector-card], [data-next-option]") || element;
+      const holder = element.closest("[data-next-bundle-card], [data-next-selector-card], [data-next-option]");
+      const card = holder || element;
       if (seen.has(card)) continue;
       seen.add(card);
       const isOptionCard = card.hasAttribute("data-next-option");
@@ -5710,12 +5826,17 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         ? card
         : card.querySelector("[data-next-package-id]");
       const packageId = packageNode?.getAttribute("data-next-package-id") || null;
-      let items = parseItems(card.getAttribute("data-next-bundle-items"));
+      let items = isOptionCard && card.getAttribute("data-next-items") ? null : parseItems(card);
       const declaredQuantity = Number(card.getAttribute("data-next-quantity"));
       if (!items && !(isOptionCard && card.getAttribute("data-next-items")) && packageId && Number.isFinite(declaredQuantity) && declaredQuantity > 0) {
         items = [{ package_id: packageId, quantity: declaredQuantity }];
       }
       const candidate = { bundle_id: bundleId, package_id: packageId, items };
+      // Names a package without being a card: an add-to-cart button, a price.
+      if (!holder) candidate.no_card = true;
+      // Its pick stays out of the cart until a button of its own adds it. SDK
+      // 0.5 reads no selection mode for its options.
+      if (card.closest(`${isOptionCard ? "" : '[data-next-selection-mode="select"], '}[data-next-upsell-context], [data-next-upsell]`)) candidate.waits = true;
       let standaloneOption = false;
       if (isOptionCard) {
         const optionId = card.getAttribute("data-next-option") || "";
@@ -5726,6 +5847,10 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         const inUpsell = Boolean(upsellParent && upsellParent !== card);
         standaloneOption = !inSelector && !inUpsell;
         candidate.option_id = optionId;
+        if (inSelector) {
+          candidate.selector_id = selectorParent.getAttribute("data-next-selector") || "default";
+          candidate.deferred = selectorParent.hasAttribute("data-next-defer");
+        }
         if (standaloneOption) candidate.standalone_option = true;
         if (!items && rawItems) candidate.option = {
           rawItems,
@@ -5733,21 +5858,20 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
           min: inSelector ? card.getAttribute("data-next-min-quantity") : null,
           max: inSelector ? card.getAttribute("data-next-max-quantity") : null,
         };
-        if (!bundleId && !packageId) {
+        if (inSelector || (!bundleId && !packageId)) {
           const optionAttr = `[data-next-option="${esc(optionId)}"]`;
           const itemsAttr = rawItems ? `[data-next-items="${esc(rawItems)}"]` : "";
           let quantityAttr = "";
           if (!optionId && inSelector) {
-            quantityAttr = card.hasAttribute("data-next-quantity")
-              ? `[data-next-quantity="${esc(card.getAttribute("data-next-quantity"))}"]`
-              : ":not([data-next-quantity])";
+            quantityAttr = ["quantity", "min-quantity", "max-quantity"].map((name) => (card.hasAttribute(`data-next-${name}`)
+              ? `[data-next-${name}="${esc(card.getAttribute(`data-next-${name}`))}"]`
+              : `:not([data-next-${name}])`)).join("");
           }
           const optionSelector = optionId || rawItems ? `${optionAttr}${itemsAttr}${quantityAttr}` : null;
           if (optionSelector) {
             if (inSelector) {
               const selectorId = selectorParent.getAttribute("data-next-selector") || "";
-              const selectorPrefix = selectorId ? `[data-next-selector="${esc(selectorId)}"]` : "[data-next-selector]";
-              candidate.click_selector = `${selectorPrefix} ${optionSelector}`;
+              candidate.click_selector = `[data-next-selector="${esc(selectorId)}"] ${optionSelector}`;
             } else {
               candidate.click_selector = optionSelector;
             }
@@ -5980,6 +6104,7 @@ async function firstUsableCouponInput(page) {
 // button spelled any other way is not wired by the SDK, so it is found (if at
 // all) by its visible text like any hand-rolled control.
 const COUPON_APPLY_CONTROL_SELECTOR = '[data-next-coupon="apply"]';
+const COUPON_APPLY_TEXT = /^\s*apply\s*(?:code|coupon|discount)?\s*$/i;
 
 // The explicit branch is taken only when the SDK control is visible and the
 // click lands; a hidden or unclickable control (a collapsed disclosure, an
@@ -5991,7 +6116,7 @@ async function clickCouponApplyControl(page, input) {
     const clicked = await explicit.click({ timeout: 5000 }).then(() => true, () => false);
     if (clicked) return "clicked explicit apply control";
   }
-  const clicked = await clickVisibleControlByText(page, /^\s*apply\s*(?:code|coupon|discount)?\s*$/i, { within: "form" }).catch(() => false);
+  const clicked = await clickVisibleControlByText(page, COUPON_APPLY_TEXT, { within: "form" }).catch(() => false);
   if (clicked) return "clicked visible apply control";
   await input.press("Enter").catch(() => {});
   return "pressed Enter in the coupon input";
@@ -6391,10 +6516,68 @@ async function clickCreditPaymentMethod(page) {
   }
 }
 
-async function submitCheckout(page) {
+// A checkout form in SDK 0.5 markup.
+const SDK_05_CHECKOUT_FORM_SELECTOR = "form[data-next-checkout]:is([data-next-go], :has([data-next-field]))";
+
+// A typed submit button, but not a wallet's, not the SDK's discount-code block's
+// and not one in another form of a page that names its checkout form: a coupon's
+// or a newsletter's button submits its own form.
+const TYPED_SUBMIT_SELECTOR = `button[type="submit"]${NOT_WALLET}${NOT_COUPON}:not(:root:has(form[data-next-checkout]) form:not([data-next-checkout]) *)`;
+
+// The button that pays. A page that marks or types it keeps that choice. The
+// SDK 0.5 guide writes a plain <button> in the checkout form, which a browser
+// submits the form with, so in such a form with neither it is that one, when it
+// is the only one it can be, and the step's detail names it. Anything else is
+// refused by name.
+async function findPayButton(page) {
   await closeAddressAutocomplete(page);
-  const submit = page.locator('button.submit-button[os-checkout-payment="combo"], button[os-checkout-payment="combo"], button[type="submit"]').first();
-  await submit.waitFor({ state: "visible" });
+  const marked = page.locator(`button.submit-button[os-checkout-payment="combo"], button[os-checkout-payment="combo"], ${TYPED_SUBMIT_SELECTOR}`).first();
+  const plain = await marked.count() ? [] : await checkoutSubmitButtons(page, SDK_05_CHECKOUT_FORM_SELECTOR);
+  if (plain.length > 1) {
+    throw new Error(`the checkout form has ${plain.length} plain buttons (${plain.map(({ text }) => `"${text}"`).join(", ")}) and nothing says which one pays; add type="submit" to the pay button. The checkout was not submitted`);
+  }
+  const button = plain[0]?.button || marked;
+  await button.waitFor({ state: "visible" }).catch((error) => {
+    if (error?.name !== "TimeoutError") throw error;
+    throw new Error('no visible pay button on the checkout: looked for a button with type="submit" (not in another form, a wallet or a discount-code block) or os-checkout-payment="combo" and, in an SDK 0.5 checkout form on a page with neither, a plain <button> that is not a wallet, option or discount-code button. The checkout was not submitted');
+  });
+  return { button, detail: plain.length ? `clicked "${plain[0].text || "(no text)"}", taken as the pay button` : null };
+}
+
+// What else a button in a checkout form can be for: an express wallet (it
+// places its own order), an SDK action, the SDK's discount-code block, or a
+// package card, option or bump.
+const OTHER_FORM_BUTTONS = `[data-next-express-checkout], [data-next-express], [data-next-action], [data-next-coupon], [data-next-toggle-card], ${PACKAGE_CARD_QUERY}`;
+
+// The buttons a browser submits `form` with, less the ones above and a
+// hand-written discount code's apply button: the one straight after the code
+// box, with no other field or button between them, or the one the coupon step
+// would click by its text. Typed ones leave the plain ones out. A hidden one
+// stays in when it says something no visible one says: it may be the one meant.
+async function checkoutSubmitButtons(page, form) {
+  const buttons = page.locator(`:is(${form}) :is(button[type="submit"], button:not([type]), input[type="submit"]):not(${OTHER_FORM_BUTTONS}, :is(${form}) :is(${OTHER_FORM_BUTTONS}) *)`);
+  const codeBoxes = [...COUPON_INPUT_SELECTORS, '[data-next-field="code"]'].join(", ");
+  const found = await buttons.evaluateAll((elements, { form, codeBoxes }) => elements.flatMap((element, index) => {
+    const owner = element.form;
+    if (!owner?.matches(form)) return [];
+    const controls = Array.from(owner.querySelectorAll('input:not([type="hidden"]), select, textarea, button, iframe'));
+    const before = controls[controls.indexOf(element) - 1];
+    if (before?.matches(codeBoxes) && !["checkbox", "radio"].includes(before.type)) return [];
+    return [{ index, typed: element.hasAttribute("type"), text: String(element.textContent || element.value || "").replace(/\s+/g, " ").trim() }];
+  }), { form, codeBoxes });
+  const own = found.filter(({ text }) => !COUPON_APPLY_TEXT.test(text));
+  const typed = own.filter((entry) => entry.typed);
+  const visible = [];
+  const hidden = [];
+  for (const { index, text } of typed.length ? typed : own) {
+    const button = buttons.nth(index);
+    (await button.isVisible() ? visible : hidden).push({ text, button });
+  }
+  if (!visible.length) return [];
+  return [...visible, ...hidden.filter(({ text }) => !visible.some((entry) => entry.text === text))];
+}
+
+async function submitCheckout(submit) {
   const perpetual = await scrollControlIntoView(submit);
   await clickControl(submit, { forceFallback: false, perpetual });
 }
@@ -6439,38 +6622,42 @@ const DUPLICATE_ORDER_REMEDY =
 function orderCreateRejectionMessage(rejected) {
   const body = rejected?.body;
   const reason = [body?.detail, body?.payment_details].find((value) => typeof value === "string" && value.trim());
-  const base = `order create rejected: HTTP ${rejected?.status}${reason ? `: ${trim(reason)}` : ""}`;
+  const base = `order create ${rejected?.status >= 500 ? "failed" : "rejected"}: HTTP ${rejected?.status}${reason ? `: ${trim(reason)}` : ""}`;
   return reason && DUPLICATE_ORDER_PATTERN.test(reason) ? `${base} (${DUPLICATE_ORDER_REMEDY})` : base;
 }
 
 function rejectedOrderCreateResponse(events) {
-  for (let index = events.responses.length - 1; index >= 0; index -= 1) {
-    const response = events.responses[index];
-    if (!ORDER_CREATE_RESPONSE_PATTERN.test(response.url)) continue;
-    return response.status >= 400 ? response : null;
-  }
-  return null;
+  const response = events.responses.findLast(isOrderCreate);
+  return response?.status >= 400 ? response : null;
 }
 
 // Network-level failures (DNS, reset, abort) land in events.failed, not
 // events.responses. Only meaningful when no create response succeeded — an
 // aborted duplicate alongside a 2xx create is not a failed order.
 function failedOrderCreateRequest(events) {
-  const succeeded = events.responses.some((response) => (
-    ORDER_CREATE_RESPONSE_PATTERN.test(response.url) && response.status >= 200 && response.status < 300
-  ));
-  if (succeeded) return null;
-  for (let index = events.failed.length - 1; index >= 0; index -= 1) {
-    if (ORDER_CREATE_RESPONSE_PATTERN.test(events.failed[index].url)) return events.failed[index];
-  }
-  return null;
+  const succeeded = events.responses.some((response) => isOrderCreate(response) && response.status >= 200 && response.status < 300);
+  return succeeded ? null : events.failed.findLast(isOrderCreate) || null;
 }
 
-async function buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody = null, allowLateWait = true }) {
+// The order an order API address names, or null.
+function orderRefInUrl(url) {
+  return /\/api\/v1\/orders\/([^/?#]+)/i.exec(String(url || ""))?.[1] || null;
+}
+
+// Matches the logged responses of one order API address: of the order
+// `orderRef`, when that is known.
+function isAbout(pattern, orderRef = null) {
+  return (response) => pattern.test(response.url) && (!orderRef || orderRefInUrl(response.url) === orderRef);
+}
+
+async function buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody = null, allowLateWait = true, orderRef = null }) {
   if (allowLateWait) await waitForLateOrderEvidence(page, events);
-  const orderCreate = lastJsonResponse(events, ORDER_CREATE_RESPONSE_PATTERN);
-  const orderRead = lastJsonResponse(events, ORDER_DETAIL_RESPONSE_PATTERN);
-  const upsellOrderResponse = lastJsonResponse(events, ORDER_UPSELLS_RESPONSE_PATTERN);
+  const orderCreate = lastJsonResponse(events, isOrderCreate);
+  // The next page can still read an older order, so only responses about the
+  // created one count. Its address names it when the create's reply was lost.
+  const createdRef = orderRef || stringArg(orderCreate?.body?.ref_id) || refIdFromUrl(page.url());
+  const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, createdRef));
+  const upsellOrderResponse = lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN, createdRef));
   const orderBody = preferredOrderBody || upsellOrderResponse?.body || orderRead?.body || orderCreate?.body || null;
   const refId = stringArg(orderBody?.ref_id) || refIdFromUrl(page.url());
   const number = stringArg(orderBody?.number) || stringArg(orderBody?.id) || null;
@@ -6541,13 +6728,13 @@ function assessOrderCreation({ orderCreate, orderRead, upsellOrderResponse, refI
 // (the strongest live signal an order exists) but no order API evidence has
 // landed in the event log yet, poll briefly for the late capture.
 async function waitForLateOrderEvidence(page, events, { timeoutMs = 4000, intervalMs = 250 } = {}) {
+  const refId = refIdFromUrl(safePageUrl(page));
   const hasOrderEvidence = () => Boolean(
-    lastJsonResponse(events, ORDER_CREATE_RESPONSE_PATTERN)
-    || lastJsonResponse(events, ORDER_DETAIL_RESPONSE_PATTERN)
-    || lastJsonResponse(events, ORDER_UPSELLS_RESPONSE_PATTERN),
+    lastJsonResponse(events, isOrderCreate)
+    || lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, refId))
+    || lastJsonResponse(events, isAbout(ORDER_UPSELLS_RESPONSE_PATTERN, refId)),
   );
-  if (hasOrderEvidence()) return;
-  if (!refIdFromUrl(safePageUrl(page))) return;
+  if (!refId || hasOrderEvidence()) return;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
@@ -6615,10 +6802,13 @@ async function isPerpetuallyAnimated(locator, options = {}) {
 // for a control that can settle; a perpetually animated control is always
 // forced, whatever forceFallback says, because a strict click on it can only
 // time out. It must still become visible first, or the visibility error throws.
+// One with visibility: hidden, or whose visibility cannot be read, is never
+// forced: that presses whatever lies in its place. `locator` can be an element
+// handle: the click then fails when that element has left the page.
 async function clickControl(locator, { timeout, forceFallback = true, perpetual } = {}) {
   const animated = perpetual ?? await isPerpetuallyAnimated(locator);
   if (animated) {
-    await locator.waitFor({ state: "visible", timeout });
+    await (locator.waitForElementState?.("visible", { timeout }) ?? locator.waitFor({ state: "visible", timeout }));
     await locator.click({ force: true, timeout });
     return;
   }
@@ -6626,6 +6816,8 @@ async function clickControl(locator, { timeout, forceFallback = true, perpetual 
     await locator.click({ timeout });
   } catch (error) {
     if (!forceFallback) throw error;
+    const unseen = await locator.evaluate((element) => getComputedStyle(element).visibility !== "visible", null, { timeout: 1000 }).catch(() => true);
+    if (unseen) throw error;
     await locator.click({ force: true, timeout });
   }
 }
@@ -6669,7 +6861,12 @@ async function clickUpsellPath(page, path, { trace = null, clickTimeoutMs, mutat
     return { path, clicked: false, error: `Missing upsell control ${selector}` };
   }
   // What this offer sells: what an accept buys, and what a decline turns down.
-  const expectedItems = await selectedUpsellItems(page);
+  // The SDK's own model lists what an SDK 0.5 accept buys; a package id or an
+  // action that older markup leaves on the page says nothing about it.
+  const sdkAccept = path === "accept" && (action === SDK_05_UPSELL_ACTIONS.accept
+    || await control.evaluate((element, name) => element.getAttribute("data-next-action") === name, SDK_05_UPSELL_ACTIONS.accept).catch(() => false));
+  const expectedItems = sdkAccept ? [] : await selectedUpsellItems(page);
+  const offerLines = sdkAccept ? await sdkOfferLines(control) : [];
   const perpetual = await scrollControlIntoView(control);
   // Armed at the click, not before the scroll, and budgeted to outlast a
   // normal attempt that times out into its forced fallback: the watch must
@@ -6742,7 +6939,44 @@ async function clickUpsellPath(page, path, { trace = null, clickTimeoutMs, mutat
   // is this step's only when it answers this request.
   const mutationRequest = mutationResponse ? responseRequest(mutationResponse) : null;
   if (mutationRequest) record[REQUEST_IDENTITY] = mutationRequest;
+  if (sdkAccept) record[SDK_OFFER_LINES] = offerLines.length ? offerLines : postedUpsellLines(mutationRequest);
   return record;
+}
+
+// What an SDK 0.5 accept adds to the order, kept under a symbol key like the
+// request identity: the proof reads it and the recorded step stays as it was.
+const SDK_OFFER_LINES = Symbol("campaigns-os.sdk-offer-lines");
+
+// The packages and quantities the SDK's own model lists for the offer this
+// accept control names or sits in, looked up as the SDK does: its
+// data-next-selector-id, or the nearest offer around it. Empty when the page
+// lists none.
+async function sdkOfferLines(control) {
+  return control.evaluate(async (button) => {
+    const around = button.closest('[data-next-for^="selector."], [data-next-selector], [data-next-option]');
+    const selector = around?.closest("[data-next-selector]");
+    const id = button.getAttribute("data-next-selector-id")
+      || /^selector\.([^.]+)/.exec(around?.getAttribute("data-next-for") || "")?.[1]
+      || (selector ? selector.getAttribute("data-next-selector") || "default" : around && (around.getAttribute("data-next-option") || "offer"));
+    const lines = id ? await window.next.query(`selector.${id}.lines`) : null;
+    return (lines || []).map(({ package_id, packageId, quantity }) => ({ package_id, packageId, quantity }));
+  }).then(offerItems).catch(() => []);
+}
+
+// The packages and quantities the accept itself asked the order API to add.
+function postedUpsellLines(request) {
+  try {
+    return offerItems(request.postDataJSON().lines);
+  } catch {
+    return [];
+  }
+}
+
+// The offer those lines spell. A line that names no package leaves the offer
+// unknown: the ones beside it are not the whole of it.
+function offerItems(lines) {
+  const items = lines.map((line) => ({ package_id: String(line.package_id ?? line.packageId ?? ""), quantity: Number(line.quantity ?? 1) }));
+  return items.every((item) => item.package_id) ? items : [];
 }
 
 function receiptProofEvidence(order) {
@@ -6799,7 +7033,8 @@ function checkoutTotalSelectors() {
   return [...CHECKOUT_TOTAL_SELECTORS];
 }
 
-async function checkoutDisplayEvidence(browserPage) {
+// `counts` says which selected SDK 0.5 options belong in it.
+async function checkoutDisplayEvidence(browserPage, { counts = () => true } = {}) {
   const display = await browserPage.evaluate(async (totalSelectors) => {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
     const ID_ATTRIBUTES = ["data-package-id", "data-next-package-id", "data-next-bundle-id"];
@@ -6886,16 +7121,19 @@ async function checkoutDisplayEvidence(browserPage) {
     }
 
     // A bundle card's packages are the ones its data-next-bundle-items
-    // declares, at the per-package quantity the SDK puts in the cart. Its
+    // declares, at the per-package quantity the SDK puts in the cart: each
+    // data-next-quantity times, within the card's min and max. Its
     // data-next-bundle-id names the tier, not a package an order line can
     // carry, so it stands in only for a card that declares no items.
     const declaredItems = (card) => {
       try {
         const parsed = JSON.parse(card.getAttribute("data-next-bundle-items") || "null");
         if (!Array.isArray(parsed)) return null;
+        const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
+        const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
         const items = parsed.map((entry) => ({
           package_id: String(entry?.packageId ?? entry?.package_id ?? ""),
-          quantity: Number(entry?.quantity ?? 1),
+          quantity: Number(entry?.quantity ?? 1) * units,
         })).filter((entry) => entry.package_id && Number.isFinite(entry.quantity) && entry.quantity > 0);
         return items.length ? items : null;
       } catch {
@@ -6909,8 +7147,9 @@ async function checkoutDisplayEvidence(browserPage) {
       || card.getAttribute("aria-pressed") === "true"
       || card.querySelector('input[type="radio"], input[type="checkbox"]')?.checked === true
     );
+    // An SDK 0.5 option can keep the attributes of the older card it was.
     const selectedBundleCards = Array.from(document.querySelectorAll("[data-next-bundle-card]"))
-      .filter(isCardSelected);
+      .filter((card) => isCardSelected(card) && !card.hasAttribute("data-next-option"));
     const selectedSdk05Options = Array.from(document.querySelectorAll("[data-next-selector] [data-next-option]"))
       .filter(isCardSelected);
     const activeSdk05Bumps = Array.from(document.querySelectorAll("[data-next-option]"))
@@ -6930,6 +7169,8 @@ async function checkoutDisplayEvidence(browserPage) {
       .flatMap((card) => declaredItems(card)?.map((item) => item.package_id) || [idOf(card)])
       .filter(Boolean);
     const optionData = (card) => ({
+      selector_id: card.closest("[data-next-selector]").getAttribute("data-next-selector") || "default",
+      deferred: card.closest("[data-next-selector]").hasAttribute("data-next-defer"),
       bundle_id: card.getAttribute("data-next-option") || null,
       rawItems: card.getAttribute("data-next-items"),
       quantity: card.getAttribute("data-next-quantity"),
@@ -6984,7 +7225,7 @@ async function checkoutDisplayEvidence(browserPage) {
   }));
   if (!display.options && !display.bumps) return display;
   const { options = [], bumps = [], ...evidence } = display;
-  const optionCards = options.map((option) => ({ bundle_id: option.bundle_id, items: sdkOptionItems(option) }));
+  const optionCards = options.filter(counts).map((option) => ({ bundle_id: option.bundle_id, items: sdkOptionItems(option) }));
   const bumpItems = bumps.flatMap((option) => sdkOptionItems(option) || []);
   const selectedIds = optionCards.flatMap((card) => (card.items || []).map((item) => item.package_id));
   evidence.selected_bundle_items.push(...optionCards);
@@ -7079,7 +7320,77 @@ function selectedBundleDeclarations(display) {
   };
 }
 
-function reconcileOrderAgainstDisplay({ lines = [], display = null, events = null, selected_packages = [], requested_cart = [], selected_cards = [] } = {}) {
+// The quantities of the card(s) or link the cart was entered with before the
+// checkout, for the lines of an order that carries them. A card counts only
+// when every item it declares is charged on one line at its quantity;
+// otherwise, or when two cards declare a package at different quantities, the
+// order is judged without it. More of a picked product than was picked, on one
+// line or on several, is a quantity mismatch, unless the checkout itself shows
+// the package that line is (`shown`, at its quantity; one its selected card
+// declares is `declared`). A free gift is neither.
+function chargedCardQuantities(cards, lines, events, shown) {
+  const packages = latestEventPackages(events) || [];
+  const packageOf = (ref) => packages.find((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === ref);
+  const picks = (cards || []).map((card) => {
+    const pick = new Map();
+    for (const item of card?.items || []) {
+      const ref = String(item.package_id);
+      pick.set(ref, (pick.get(ref) || 0) + Number(item.quantity));
+    }
+    return pick;
+  });
+  const picked = new Map(picks.flatMap((pick) => [...pick])
+    .filter(([ref, quantity]) => picks.every((pick) => !pick.has(ref) || pick.get(ref) === quantity)));
+  const unitsPicked = (ref) => Number(packageOf(ref)?.qty ?? packageOf(ref)?.quantity) * picked.get(ref);
+  const isLineOf = (line, { packageId, quantity }) => packageMatchesLine(packageOf(packageId), line, { purchaseMultiplier: quantity });
+  // The units of each picked package that no line has charged yet.
+  const due = new Map();
+  const left = lines.filter((line) => !isGift(line, lines));
+  for (const [packageId, quantity] of picked) {
+    const index = left.findIndex((line) => isLineOf(line, { packageId, quantity }));
+    if (index >= 0) left.splice(index, 1);
+    due.set(packageId, index >= 0 ? 0 : unitsPicked(packageId));
+  }
+  const whole = new Set([...picked.keys()].filter((ref) => due.get(ref) === 0));
+  const explained = new Set(whole);
+  const chargedAgain = new Map();
+  for (const line of left.filter(lineCostsMoney)) {
+    const refs = [...picked.keys()].filter((ref) => packageIdentityMatchesLine(packageOf(ref), line));
+    if (!refs.length) continue;
+    const other = shown.find((item) => !explained.has(item.packageId) && (item.declared || !picked.has(item.packageId)) && isLineOf(line, item));
+    if (other) {
+      explained.add(other.packageId);
+      continue;
+    }
+    const units = Number(line.quantity);
+    const ref = refs.find((key) => due.get(key) >= units);
+    if (ref) due.set(ref, due.get(ref) - units);
+    else chargedAgain.set(refs[0], (chargedAgain.get(refs[0]) || 0) + units);
+  }
+  return {
+    quantities: picks.filter((pick) => [...pick.keys()].every((ref) => whole.has(ref)))
+      .flatMap((pick) => [...pick].map(([packageId, quantity]) => ({ packageId, quantity }))),
+    mismatches: [...chargedAgain].map(([ref, units]) => (
+      packageQuantityMismatch(ref, unitsPicked(ref) / picked.get(ref), picked.get(ref), unitsPicked(ref) - due.get(ref) + units)
+    )).filter(Boolean),
+  };
+}
+
+const lineCostsMoney = (line) => Number(line.price) > 0;
+
+// A free line beside a paid one of the same product: not what was bought.
+function isGift(line, lines) {
+  return !lineCostsMoney(line) && lines.some((other) => lineCostsMoney(other)
+    && packageIdentityMatchesLine({ product_sku: other.sku, product_variant_id: other.variant_id, product_id: other.product_id }, line));
+}
+
+// A free gift can be the bought item itself, so a line that costs money is the
+// one a purchase is matched with first.
+function paidLinesFirst(lines) {
+  return [...lines].sort((a, b) => Number(lineCostsMoney(b)) - Number(lineCostsMoney(a)));
+}
+
+function reconcileOrderAgainstDisplay({ lines = [], display = null, events = null, selected_packages = [], requested_cart = [], selected_cards = [], entered_cards = [] } = {}) {
   if (!display) {
     return { comparable: false, reason: "checkout display evidence was not captured for this order" };
   }
@@ -7110,12 +7421,24 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   const nonUpsellLines = (lines || []).filter((line) => !line?.is_upsell);
   // A two-unit bundle card puts its package in the cart at quantity two, so a
   // line resolves at the quantity the selected card declares; --select-package
-  // still wins for the packages it names.
+  // still wins for the packages it names, except that a ref without a quantity
+  // takes the one picked before the checkout. Several units entered there
+  // resolve the same way, for a package the checkout displays.
   const declarations = selectedBundleDeclarations(display);
-  const strictRefs = new Set((selected_packages || []).map((item) => String(item.packageId)));
+  const pickedRefs = new Set((entered_cards || []).flatMap((card) => (card?.items || []).map((item) => String(item.package_id))));
+  const strictPackages = (selected_packages || []).filter((item) => item.quantityExplicit !== false || !pickedRefs.has(String(item.packageId)));
+  const strictRefs = new Set(strictPackages.map((item) => String(item.packageId)));
+  const shown = [
+    ...resolved.displayed_package_ids.map((packageId) => ({ packageId, quantity: 1 })),
+    ...declarations.quantities.map((item) => ({ ...item, declared: true })),
+  ];
+  const entered = chargedCardQuantities(entered_cards, nonUpsellLines, events, shown);
   const resolutionPackages = [
-    ...(selected_packages || []),
+    ...strictPackages,
     ...declarations.quantities.filter((item) => !strictRefs.has(item.packageId)),
+    ...entered.quantities.filter((item) => item.quantity > 1
+      && resolved.displayed_package_ids.includes(item.packageId)
+      && !strictRefs.has(item.packageId) && !declarations.refs.has(item.packageId)),
   ];
   // Every explicit --cart <pkg>:<qty> is judged on its own: the order must
   // carry that package at that quantity, whichever card, if any, declares it.
@@ -7124,8 +7447,9 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   // other ref, such as an order bump, must still reach the order. A card
   // chosen on an entry page is not on the checkout display, so its items come
   // from where it was chosen.
+  const askedRefs = (selected_packages || []).map((item) => String(item.packageId));
   const enteredRefs = (selected_cards || []).flatMap((card) => (card?.items || []).map((item) => String(item?.package_id ?? "")));
-  const selectionRefs = strictRefs.size ? new Set([...strictRefs, ...declarations.refs, ...enteredRefs].filter(Boolean)) : new Set();
+  const selectionRefs = askedRefs.length ? new Set([...askedRefs, ...declarations.refs, ...enteredRefs].filter(Boolean)) : new Set();
   const requestedCart = (requested_cart || [])
     .filter((item) => item?.quantityExplicit && !selectionRefs.has(String(item.packageId)));
   const requestedCartByRef = new Map(requestedCart.map((item) => [String(item.packageId), Number(item.quantity || 1)]));
@@ -7142,7 +7466,8 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
   const extra = [];
   const unresolved = [];
   const matchedQuantities = [];
-  const quantityMismatches = [];
+  const quantityMismatches = [...entered.mismatches];
+  const chargedAgain = new Set(entered.mismatches.map((entry) => entry.package_ref_id));
   // A checkout order bump persists with is_upsell: true (the platform's
   // reporting tag, intended on a bump), yet the checkout displays it. Such a
   // line charges the bump whether the summary shows its row, only its active
@@ -7181,9 +7506,9 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
       // cannot prove a stray charge, so it is reported, never counted as one.
       unresolved.push({ title: line.title, quantity: line.quantity });
       unresolvedLines.push(line);
-      const mismatch = requestedPackageQuantityMismatch(events, line, [...selected_packages, ...requestedCart]);
+      const mismatch = isGift(line, nonUpsellLines) ? null : requestedPackageQuantityMismatch(events, line, [...strictPackages, ...requestedCart]);
       if (mismatch) {
-        quantityMismatches.push(mismatch);
+        if (!chargedAgain.has(mismatch.package_ref_id)) quantityMismatches.push(mismatch);
         answeredCartRefs.add(mismatch.package_ref_id);
       }
       continue;
@@ -7198,7 +7523,7 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
     });
     // The line resolved at the quantity the page selected; --cart asked for
     // another, so the order is not the one requested.
-    if (requestedCartByRef.has(ref)) {
+    if (requestedCartByRef.has(ref) && !isGift(line, nonUpsellLines)) {
       answeredCartRefs.add(ref);
       const mismatch = packageQuantityMismatch(ref, unitQuantity, requestedCartByRef.get(ref), Number(line.quantity));
       if (mismatch) quantityMismatches.push(mismatch);
@@ -7207,6 +7532,7 @@ function reconcileOrderAgainstDisplay({ lines = [], display = null, events = nul
       if (summaryIds.has(ref)) matchedSummaryIds.add(ref);
       continue;
     }
+    if (isGift(line, nonUpsellLines)) continue;
     extra.push({
       package_ref_id: ref,
       title: line.title,
@@ -7451,6 +7777,12 @@ function orderCurrencyAssertion(page, planIdentifier, order, args) {
   });
 }
 
+// Whether a logged request or response is an order create: a POST to the orders
+// address. One logged without its method counts as a POST.
+function isOrderCreate(entry) {
+  return ORDER_CREATE_RESPONSE_PATTERN.test(String(entry?.url || "")) && String(entry.method || "POST").toUpperCase() === "POST";
+}
+
 // --- What a failed attempt did to the store ----------------------------------
 //
 // This replaces the old `shouldRetryTestOrder` boolean, which asked only whether
@@ -7460,7 +7792,7 @@ function orderCurrencyAssertion(page, planIdentifier, order, args) {
 // same thing twice. A boolean cannot express the distinction that matters, so
 // this returns the distinction instead:
 //
-//   not_created — provably nothing reached the platform. Safe to re-run.
+//   not_created — provably no order was taken. Safe to re-run.
 //   created     — an order exists and was read back. Never resubmit; inspect it.
 //   ambiguous   — the submit may have created an order this runner cannot see.
 //                 Never resubmit, and say what the operator should check.
@@ -7477,21 +7809,21 @@ function orderCurrencyAssertion(page, planIdentifier, order, args) {
 // reached the platform and re-run the submit against a store that already holds
 // the order. So the counts are taken once, whole, and travel on the result.
 function summarizeOrderCreateActivity(events) {
-  const isCreate = (entry) => ORDER_CREATE_RESPONSE_PATTERN.test(String(entry?.url || ""));
   const responses = Array.isArray(events?.responses) ? events.responses : [];
   const requests = Array.isArray(events?.requests) ? events.requests : [];
   const failed = Array.isArray(events?.failed) ? events.failed : [];
-  const createResponses = responses.filter(isCreate);
+  const createResponses = responses.filter(isOrderCreate);
   const accepted = createResponses.filter((response) => response.status >= 200 && response.status < 300);
   // The ref id an accepted create announced, even when the attempt failed
   // afterwards and its order row carries none. It is what an operator searches
   // for when the runner refuses to re-run an ambiguous path.
   const observedRefId = accepted.map((response) => stringArg(response?.body?.ref_id)).find(Boolean) || null;
   return {
-    create_requests: requests.filter((entry) => isCreate(entry) && String(entry.method || "POST").toUpperCase() === "POST").length,
+    create_requests: requests.filter(isOrderCreate).length,
     accepted_create_responses: accepted.length,
-    rejected_create_responses: createResponses.filter((response) => response.status >= 400).length,
-    failed_create_requests: failed.filter(isCreate).length,
+    // Only a 4xx refuses the order. A 5xx can follow an order the platform took.
+    rejected_create_responses: createResponses.filter((response) => response.status >= 400 && response.status < 500).length,
+    failed_create_requests: failed.filter(isOrderCreate).length,
     ...(observedRefId ? { observed_ref_id: observedRefId } : {}),
   };
 }
@@ -7567,8 +7899,12 @@ function classifyTestOrderCreation(attempt) {
     return decide("ambiguous", "an order create failed at the network level after it was sent, so the platform may still have processed it");
   }
   if (signals.submitted) {
-    if (signals.rejected_create_responses > 0) {
-      return decide("not_created", "the platform rejected every observed order create and none succeeded");
+    // A refusal speaks only for the create it answers.
+    if (signals.rejected_create_responses > 0 && signals.rejected_create_responses >= signals.create_requests) {
+      return decide("not_created", "the platform rejected every order create that was sent");
+    }
+    if (signals.create_requests > 0) {
+      return decide("ambiguous", "an order create got no answer or a server error, so the platform may still have taken the order");
     }
     return decide("ambiguous", "the checkout was submitted and no order-create outcome was observed");
   }
@@ -7580,7 +7916,7 @@ function classifyTestOrderCreation(attempt) {
 }
 
 const AMBIGUOUS_CREATION_OPERATOR_CHECK =
-  "Look for an existing order against this run's QA email (and the observed ref id, when there is one) before running this path again. The runner did not resubmit, because a duplicate purchase is worse than an unproved path.";
+  "Look for an existing order against this run's QA email (and the observed ref id, when there is one) before running this path again. The runner does not submit again, because a duplicate purchase is worse than an unproved path.";
 
 // --- The actual-creation budget ----------------------------------------------
 //
@@ -7724,7 +8060,7 @@ async function recoverCreatedOrder({ context, attempt, plan = null, checkoutPage
     // the ORIGINAL attempt's line items would re-assess the receipt using
     // numbers this pass never re-confirmed, which is the dishonest stop the
     // recovery contract exists to forbid.
-    const orderRead = lastJsonResponse(events, ORDER_DETAIL_RESPONSE_PATTERN);
+    const orderRead = lastJsonResponse(events, isAbout(ORDER_DETAIL_RESPONSE_PATTERN, order.ref_id));
     const orderReadOk = Boolean(
       orderRead && orderRead.status >= 200 && orderRead.status < 300 && orderRead.body && typeof orderRead.body === "object",
     );
@@ -7948,10 +8284,9 @@ function testOrderAssertion(page, plan, result, firstAttempt = null, creationRec
     });
   }
   const failureText = result.error || result.order?.verification?.error || "order not created";
-  // An ambiguous creation outcome is not just a failure — it is a failure the
-  // runner deliberately refused to re-run, and the operator needs to know that
-  // before they run the path again by hand.
-  const stoppedForAmbiguity = creationRecord?.action === "stopped";
+  // An ambiguous creation outcome is not just a failure: an order may exist,
+  // and the operator needs to know that before they run the path again by hand.
+  const orderMayExist = creationRecord?.classification?.creation === "ambiguous";
   // The order was created and nothing failed, but an accepted upsell could
   // not be checked: its mutation body never loaded and no read-back arrived.
   // Neither proved nor disproved, so a human decides, as for a hosted checkout.
@@ -7977,8 +8312,8 @@ function testOrderAssertion(page, plan, result, firstAttempt = null, creationRec
       ? upsellUnverified
         ? `${result.order.next_order_id || result.order.ref_id}; ${upsellUnverified.join("; ")}`
         : result.order.next_order_id || result.order.ref_id
-      : stoppedForAmbiguity
-        ? `${failureText} — not re-run: ${creationRecord.classification.reason}. Check for an existing order against this run's QA email before running this path again.`
+      : orderMayExist
+        ? `${failureText} — ${creationRecord.action === "stopped" ? "not re-run: " : ""}${creationRecord.classification.reason}. Check for an existing order against this run's QA email before running this path again.`
         : failureText,
     evidence: created
       ? {
@@ -8112,7 +8447,12 @@ function captureCheckoutEvents(page, tracking = null) {
     // (#516): the late-body search finds it by request identity.
     const request = responseRequest(response);
     let chainUrl = null;
-    try { chainUrl = request?.url() ?? null; } catch { /* identity only */ }
+    let hopMethod = null;
+    try {
+      chainUrl = request?.url() ?? null;
+      // A redirected POST can end in a GET.
+      hopMethod = response.request().method();
+    } catch { /* identity only */ }
     // Tracking: a script the page received is scanned for page-script
     // attribution calls, and an accepted create marks the post-order point.
     let orderSource = null;
@@ -8151,6 +8491,7 @@ function captureCheckoutEvents(page, tracking = null) {
     }
     const entry = {
       status: response.status(),
+      method: hopMethod,
       url: response.url(),
       request_started_at: requestStartedAt,
       body: await readBody(),
@@ -8160,7 +8501,7 @@ function captureCheckoutEvents(page, tracking = null) {
   });
   page.on("requestfailed", (request) => {
     if (!interesting.test(request.url())) return;
-    events.failed.push({ url: request.url(), failure: request.failure()?.errorText || "request failed" });
+    events.failed.push({ method: request.method(), url: request.url(), failure: request.failure()?.errorText || "request failed" });
   });
   page.on("framenavigated", (frame) => {
     try {
@@ -8326,12 +8667,10 @@ async function readJsonResponseBodyBounded(response, timeoutMs) {
   }
 }
 
-function lastJsonResponse(events, pattern) {
-  for (let index = events.responses.length - 1; index >= 0; index -= 1) {
-    const response = events.responses[index];
-    if (pattern.test(response.url) && response.body && typeof response.body === "object" && !Array.isArray(response.body)) return response;
-  }
-  return null;
+function lastJsonResponse(events, matches) {
+  return events.responses.findLast((response) => (
+    matches(response) && response.body && typeof response.body === "object" && !Array.isArray(response.body)
+  )) || null;
 }
 
 // A persisted exit: every URL is origin+path; bodies are summarized; then
@@ -8341,6 +8680,7 @@ function sanitizedEvents(events) {
     requests: events.requests.slice(-20).map((request) => ({ ...request, url: redactUrlQuery(request.url) })),
     responses: events.responses.slice(-20).map((response) => ({
       status: response.status,
+      ...(response.method ? { method: response.method } : {}),
       url: redactUrlQuery(response.url),
       body: summarizeResponseBody(response.body, { status: response.status }),
     })),
@@ -8396,7 +8736,9 @@ function summarizeResponseBody(body, { status = null } = {}) {
 
 async function clickVisibleControlByText(page, pattern, { within = null } = {}) {
   const root = within ? page.locator(within) : page;
-  const controls = root.locator('button:visible, a:visible, [role="button"]:visible, input[type="submit"]:visible, input[type="button"]:visible, div[class*="button"]:visible, div[class*="btn"]:visible');
+  // Never a wallet button, nor the box around one: a press lands in its middle.
+  const controls = root.locator(["button", "a", '[role="button"]', 'input[type="submit"]', 'input[type="button"]', 'div[class*="button"]', 'div[class*="btn"]']
+    .map((control) => `${control}:visible${NOT_WALLET}:not(:has([data-next-express-checkout], [data-next-express]))`).join(", "));
   const count = await controls.count();
   for (let index = 0; index < count; index += 1) {
     const control = controls.nth(index);
@@ -9169,14 +9511,15 @@ function isPlacedTestOrder(order) {
 }
 
 // The coverage row for a run that drove no browser test order at all
-// (`--test-order off`), so its verdict never reads as every decline clicked.
-// Null when no funnel has offer pages, as in a run that placed orders.
-export function upsellActionCoverageWithoutOrders(topologies = []) {
+// (`--test-order off`, or orders asked for but not started), so its verdict
+// never reads as every decline clicked. Null when no funnel has offer pages,
+// as in a run that placed orders.
+export function upsellActionCoverageWithoutOrders(topologies = [], { testOrdersOff = true } = {}) {
   return upsellActionCoverageAssertion({
     topologies,
     orders: [],
     checkoutPage: findPaymentPage(topologies),
-    testOrdersOff: true,
+    testOrdersOff,
   });
 }
 
@@ -9381,7 +9724,10 @@ function upsellBodyUnavailable(upsell) {
 // "order_read_back_missing_line", and the step fails instead of going to
 // manual review. A read-back requested before that, or with no known start
 // time, never counts as a negative.
-async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, mutationRespondedAt = null, initialLineItems, expectedItems, timeoutMs, intervalMs = 250 }) {
+//
+// A read-back of another order than `orderRef` is no evidence at all.
+async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutationRequest = null, orderRef = null, mutationRespondedAt = null, initialLineItems, expectedItems, offerLines = [], timeoutMs, intervalMs = 250 }) {
+  const isReadBack = isAbout(ORDER_DETAIL_RESPONSE_PATTERN, orderRef);
   const started = Date.now();
   const deadline = started + Math.max(0, Number(timeoutMs) || 0);
   const latestMissingLineReadBack = () => {
@@ -9390,7 +9736,7 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
       const response = fresh[index];
       if (!response.body || typeof response.body !== "object" || Array.isArray(response.body)) continue;
       if (!(response.status >= 200 && response.status < 300)) continue;
-      if (!ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)) continue;
+      if (!isReadBack(response)) continue;
       if (!(Number.isFinite(mutationRespondedAt) && Number.isFinite(response.request_started_at) && response.request_started_at >= mutationRespondedAt)) continue;
       const lines = extractReceiptLines(response.body);
       if (!Array.isArray(lines) || lines.length === 0) continue;
@@ -9412,8 +9758,9 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
       const response = fresh[index];
       if (!response.body || typeof response.body !== "object" || Array.isArray(response.body)) continue;
       if (!(response.status >= 200 && response.status < 300)) continue;
-      if (!ORDER_DETAIL_RESPONSE_PATTERN.test(response.url)) continue;
-      const proof = acceptedUpsellProof(extractReceiptLines(response.body), initialLineItems, expectedItems, events);
+      if (!isReadBack(response)) continue;
+      // Whether it carries more than the offer is for the proof to judge.
+      const proof = acceptedUpsellProof(extractReceiptLines(response.body), initialLineItems, expectedItems, events, offerLines, { allowOtherLines: true });
       if (proof.ok) return { source: "order_read_back", body: response.body };
     }
     return null;
@@ -9430,26 +9777,55 @@ async function waitForLateUpsellEvidence(events, { responseIndexBefore, mutation
   }
 }
 
+// SDK 0.5 does not read the order again after an accept, so when the accept's
+// reply is lost no later page shows what it added. The page the accept led to
+// is made to ask for the order, with the key the accept was sent with. Nothing
+// here waits for the answer: the event log records it like any other
+// read-back, and without one the step stays unverified.
+function requestOrderReadBack(page, acceptRequest) {
+  try {
+    const url = acceptRequest.url().replace(/upsells\/?(?:[?#].*)?$/i, "");
+    const { authorization } = acceptRequest.headers();
+    page.evaluate(([orderUrl, headers]) => {
+      fetch(orderUrl, { headers }).catch(() => {});
+    }, [url, authorization ? { authorization } : {}]).catch(() => {});
+  } catch {
+    // No accept request to read the order's address from.
+  }
+}
+
 // The order evidence an upsell step is judged against. An accept whose
 // mutation body is unavailable first waits for later evidence of that
 // mutation (waitForLateUpsellEvidence), and judges from that body when one
 // arrives: the runner's last order body is the checkout's otherwise.
-async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody = null, initialLineItems, responseIndexBefore, lateWaitMs = LATE_UPSELL_EVIDENCE_TIMEOUT_MS }) {
+//
+// `orderRef` is the order the checkout created, else the one the accept names.
+// An offer page can hold on to an older order: an accept that went to one shows
+// nothing about this order, whatever its body carries.
+async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPage, args, step, upsell, preferredOrderBody = null, initialLineItems, responseIndexBefore, orderRef = null, lateWaitMs = LATE_UPSELL_EVIDENCE_TIMEOUT_MS }) {
   let lateUpsellEvidence = null;
   let judgedBody = preferredOrderBody;
-  if (step === "accept" && upsellBodyUnavailable(upsell)) {
+  const acceptedOn = orderRefInUrl(upsell[REQUEST_IDENTITY]?.url?.() || upsell.api_response_url);
+  if (orderRef && acceptedOn && acceptedOn !== orderRef) {
+    judgedBody = null;
+    lateUpsellEvidence = { source: "other_order", body: null, waited_ms: 0 };
+    upsell.late_evidence = { source: "other_order", waited_ms: 0 };
+  } else if (step === "accept" && upsellBodyUnavailable(upsell)) {
+    if (upsell[SDK_OFFER_LINES]) requestOrderReadBack(page, upsell[REQUEST_IDENTITY]);
     lateUpsellEvidence = await waitForLateUpsellEvidence(events, {
       responseIndexBefore,
       mutationRequest: upsell[REQUEST_IDENTITY] || null,
+      orderRef: orderRef || acceptedOn,
       mutationRespondedAt: upsell.mutation_responded_at,
       initialLineItems,
       expectedItems: upsell.expected_items,
+      offerLines: upsell[SDK_OFFER_LINES],
       timeoutMs: lateWaitMs,
     });
     upsell.late_evidence = { source: lateUpsellEvidence.source, waited_ms: lateUpsellEvidence.waited_ms };
     if (lateUpsellEvidence.body) judgedBody = lateUpsellEvidence.body;
   }
-  const refreshed = await buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody: judgedBody });
+  const refreshed = await buildOrderEvidence({ page, events, path, email, checkoutPage, args, preferredOrderBody: judgedBody, orderRef: orderRef || acceptedOn });
   return { refreshed, lateUpsellEvidence };
 }
 
@@ -9464,7 +9840,12 @@ async function refreshUpsellStepEvidence({ page, events, path, email, checkoutPa
 // one: lines on hand before this step's mutation answered cannot carry its
 // upsell, and can carry an earlier step's (whose body may have landed on the
 // same order-upsells URL meanwhile), so it is unverified too (#505).
+//
+// An accept that went to another order fails, whatever this order's lines say.
 function acceptedUpsellStepProof(upsell, lateEvidence, proof) {
+  if (lateEvidence?.source === "other_order") {
+    return { ...proof, ok: false, reason: "the accept went to another order than the one this checkout created", matched_lines: [] };
+  }
   if (!upsellBodyUnavailable(upsell)) return proof;
   if (lateEvidence && lateEvidence.source !== "none") return proof;
   const read = upsell.api_response_body_read;
@@ -9480,7 +9861,7 @@ function acceptedUpsellStepProof(upsell, lateEvidence, proof) {
   };
 }
 
-function acceptedUpsellProof(lines, initialLines, expectedItems, events) {
+function acceptedUpsellProof(lines, initialLines, expectedItems, events, offerLines = [], { allowOtherLines = false } = {}) {
   if (!Array.isArray(lines) || lines.length === 0) {
     return { ok: false, reason: "final order lines were empty", expected_items: expectedItems || [], matched_lines: [] };
   }
@@ -9508,12 +9889,35 @@ function acceptedUpsellProof(lines, initialLines, expectedItems, events) {
 
   const newLines = addedLines(lines, initialLines);
   const matchedLines = newLines.filter((line) => line.is_upsell);
-  return {
-    ok: matchedLines.length > 0,
-    reason: matchedLines.length ? null : "no new upsell line appeared after accept",
-    expected_items: [],
-    matched_lines: matchedLines,
-  };
+  if (!matchedLines.length) {
+    return { ok: false, reason: "no new upsell line appeared after accept", expected_items: [], matched_lines: [] };
+  }
+  // SDK 0.5 markup: every package the accept adds needs its own new line, and
+  // no other new line may cost money (a free gift is no charge). A package
+  // missing from the campaign's own list cannot be judged, and may be any line.
+  const known = offerLines.filter((item) => campaignPackageMeta(events, item.package_id));
+  const unclaimed = paidLinesFirst(matchedLines);
+  const missing = known.filter((item) => {
+    const index = unclaimed.findIndex((line) => offerItemCanBeLine(item, line, events));
+    if (index >= 0) unclaimed.splice(index, 1);
+    return index < 0;
+  });
+  const extra = known.length && known.length === offerLines.length && !allowOtherLines
+    ? unclaimed.filter(lineCostsMoney)
+    : [];
+  const listed = (charged) => charged.map((line) => `${line.title || "(no title)"} x${line.quantity}`).join(", ");
+  const reason = missing.length
+    ? `accepted upsell package(s) ${missing.map((item) => `${item.package_id} x${item.quantity}`).join(", ")} not found in the upsell line(s) the order gained: ${listed(matchedLines)}`
+    : extra.length ? `the order also gained ${listed(extra)}, which the accepted offer does not list` : null;
+  return { ok: !reason, reason, expected_items: [], matched_lines: reason ? [] : matchedLines };
+}
+
+// Whether an order line can be this package of an SDK 0.5 offer. A line counts
+// units, so a three-unit package added once is a line of three. A package the
+// campaign's own list does not have can be any line.
+function offerItemCanBeLine(item, line, events) {
+  const pkg = campaignPackageMeta(events, item.package_id);
+  return !pkg || packageMatchesLine({ quantity: 1, ...pkg }, line, { purchaseMultiplier: item.quantity });
 }
 
 // The page a planned path declares step `stepIndex` leads to: the next offer
@@ -9541,11 +9945,13 @@ function declinedUpsellLineFailures(steps, lines, events) {
     // An accept explains a line it bought, at its quantity (as
     // acceptedUpsellProof matches). One whose items are unknown may have
     // bought anything.
-    const explained = (line) => steps.some((other) => other.path === "accept"
-      && canonicalHttpUrl(other.offer_url) !== offerKey
-      && (!other.expected_items?.length || other.expected_items.some((item) => (
+    const explained = (line) => steps.some((other) => {
+      if (other.path !== "accept" || canonicalHttpUrl(other.offer_url) === offerKey) return false;
+      if (other[SDK_OFFER_LINES]?.length) return other[SDK_OFFER_LINES].some((item) => offerItemCanBeLine(item, line, events));
+      return !other.expected_items?.length || other.expected_items.some((item) => (
         Number(line.quantity || 0) === Number(item.quantity || 1) && lineMatchesExpectedUpsell(line, item, events)
-      ))));
+      ));
+    });
     const carried = step.expected_items.filter((item) => upsellLines.some((line) => !explained(line) && lineIsDeclinedItem(line, item, events)));
     if (carried.length) {
       failures.push(`step ${index + 1}: the order carries upsell package(s) ${carried.map((item) => item.package_id).join(", ")} from the offer this path declined (${redactUrlQuery(step.offer_url)})`);
@@ -9609,7 +10015,7 @@ function campaignPackageMeta(events, packageId) {
   for (let index = events.responses.length - 1; index >= 0; index -= 1) {
     const body = events.responses[index]?.body;
     if (!Array.isArray(body?.packages)) continue;
-    const match = body.packages.find((pkg) => String(pkg.ref_id) === target);
+    const match = body.packages.find((pkg) => String(pkg?.ref_id ?? pkg?.package_id ?? pkg?.id ?? "") === target);
     if (match) return match;
   }
   return null;
@@ -9807,6 +10213,7 @@ export const __qaBrowserTestHooks = Object.freeze({
   waitForSdkDisplayReady,
   fillCardExpiry,
   hasVisibleCheckoutFields,
+  findPayButton,
   renderedUpsellControlAssertions,
   orderCurrencyAssertion,
   qaBrowserMissing,
@@ -9842,6 +10249,7 @@ export const __qaBrowserTestHooks = Object.freeze({
   refreshUpsellStepEvidence,
   acceptedUpsellStepProof,
   REQUEST_IDENTITY,
+  SDK_OFFER_LINES,
   captureCheckoutEvents,
   buildOrderEvidence,
   testEmail,
@@ -9896,6 +10304,7 @@ export const __qaBrowserTestHooks = Object.freeze({
   pathCurrencyLoad,
   createSelectorProbeCache,
   RESIDUE_PAGE_TYPES,
+  templateResidueAssertions,
   computedStyleResidueAssertions,
   logoResidueAssertion,
   methodPaymentArtifacts,

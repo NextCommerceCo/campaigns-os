@@ -158,6 +158,12 @@ declares `campaign.route_root: "/"`. Rules:
   never `sdk_hints.meta_tags.missing` and never appear in the pre-build
   "CampaignSpec expects SDK meta tags (...)" list. The fix is an edit to the
   Map's page hints, not to the build.
+- A built page in Campaign Cart SDK 0.5 markup can name its next page with
+  `data-next-go` (or, where it takes no order, with a link) in place of a
+  routing meta tag. Doctor then does not report
+  `sdk_hints.meta_tags.missing`; a `data-next-go` that names another page is
+  `sdk_hints.meta_tags.route_mismatch`. QA applies the same rule
+  (`docs/qa-and-test-orders.md`).
 
 Page-kit also needs `campaign.store_url` for `_data/campaigns.json`. Additional Store Profile fields live under `campaign.store_*` as optional storefront/legal metadata because they are not Campaigns API data: the operator enters them, or `spec derive --from-store` derives them from the store (see "Deriving the spec from the repo" below).
 
@@ -708,7 +714,7 @@ fields the spec mirrors from the live campaign:
 | Spec field (mirrored) | Live campaign authority |
 |---|---|
 | each page package's `name`, `price`, `price_retail`, `product_name`, `product_sku`, `product_variant_name`, `product_purchase_availability`, `product_inventory_availability`, `image`, the recurring fields `is_recurring`, `price_recurring`, `interval`, `interval_count`, and `variant_attributes` (the campaign's `product_variant_attribute_values`) | the campaign's package with the same `ref_id`; a field the spec lacks is not added when the live value is null, `false` or an empty list, as Map Builder leaves it out; a package the campaign marks `is_recurring: false` has no `interval` or `interval_count`, whatever cadence the campaign states for it |
-| `offers[]` records: `name`, `type`, `code`, `condition`, `benefit`, `packages` | the campaign's offer with the same `ref_id`; a live offer missing from `offers[]` is added |
+| `offers[]` records: `name`, `type`, `code`, `condition`, `benefit`, `packages` | the campaign's offer with the same `ref_id`; a live offer missing from `offers[]` is added; an empty live `packages` list means the API did not send the packages, so the spec keeps its own |
 | each page's `offers[]` copy: `name`, `type`, `code`, `condition`, `benefit` | the same offer |
 
 Which packages and offers a page carries, and a package's `qty`,

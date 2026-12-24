@@ -93,7 +93,7 @@ import {
 } from "../upsell-selector-scope.mjs";
 import { CAMPAIGN_IDENTITY, evaluateCampaignIdentity, externalScriptSources } from "../campaign-identity.mjs";
 import { demoKeyDeclaredMessage, isDemoCampaignKey } from "../demo-campaign-keys.mjs";
-import { SDK_MARKUP, evaluateSdkMarkup } from "../sdk-markup.mjs";
+import { SDK_MARKUP, evaluateSdkMarkup, sdk05NextPage } from "../sdk-markup.mjs";
 import { SCRIPT_SYNTAX, collectBuiltScriptSyntaxInputs, evaluateBuiltScriptSyntax } from "../built-script-syntax.mjs";
 import { collectBuiltScriptObservations, evaluateBuiltScriptObservations } from "../built-script-observations.mjs";
 import { FAMILY_SCRIPT_DIVERGENCE, collectFamilyScriptDivergence, familyScriptCandidates, recordFamilyScriptDivergence } from "../family-script-divergence.mjs";
@@ -123,7 +123,7 @@ import { evaluatePageKitAnalyticsVendors, PAGE_KIT_ANALYTICS_VENDORS_SCOPE } fro
 // `npm run build:spec` (tsc -> campaign-spec/dist) so the package runs on the
 // node engine in package.json without type-stripping. build runs on `prepare`,
 // so a fresh install (including the git-ref consumer) always has dist.
-import { CHECKOUT_FLOW_PAGE_TYPES, checkoutPathFrom, isReleasedSdkVersion, normalize as normalizeCampaignSpec, runRules, specOnlyRules, upgradeCampaignSpec } from "../../campaign-spec/dist/index.js";
+import { CHECKOUT_FLOW_PAGE_TYPES, checkoutPathFrom, forwardRouteTarget, forwardTargetPage, isReleasedSdkVersion, normalize as normalizeCampaignSpec, runRules, specOnlyRules, upgradeCampaignSpec } from "../../campaign-spec/dist/index.js";
 import { cmd, asInvocation } from "../install-invocation.mjs";
 import { specHashesMatch, specMaterialHash } from "../spec-identity.mjs";
 import {
@@ -1893,6 +1893,17 @@ export function validateBuiltSdkMetaTags({ spec, packet, errors, warnings, ready
     return;
   }
 
+  const specRoute = (value) => runtimeRouteForMetaValue(value, publicRouteSlug, campaignRouteRoot(packet), effectiveMapPublicRouteSlug(packet));
+  // The route a page is served at, from where Page Kit writes its file.
+  const servedRoute = (page) => {
+    const dir = posixPath(relative(siteRoot, dirname(builtHtmlPathForPage(targetRepo, publicRouteSlug, page, derived))));
+    return `${campaignRouteRoot(packet)}${dir ? `${dir}/` : ""}`;
+  };
+  const nextRoute = (page) => {
+    const next = forwardTargetPage(activeSpecPages(spec), page);
+    return next ? servedRoute(next) : specRoute(forwardRouteTarget(page));
+  };
+
   const outOfScopePageIds = declaredOutOfScopePageIds(buildState);
   const skippedOutOfScope = [];
   let checked = 0;
@@ -1921,25 +1932,37 @@ export function validateBuiltSdkMetaTags({ spec, packet, errors, warnings, ready
     for (const [name, expectedValue] of Object.entries(metaTags)) {
       if (isSdkIgnoredMetaTag(name)) continue;
       const actualValue = extractMetaContent(content, name);
+      const expectedRoute = SDK_ROUTING_META_TAGS.includes(name) ? specRoute(expectedValue) : null;
       if (!isNonEmptyString(actualValue)) {
+        // An SDK 0.5 page names its next page without the tag.
+        const named = expectedRoute && sdk05NextPage({
+          content,
+          tag: name,
+          page_type: page.type,
+          url: `https://built.invalid${servedRoute(page)}`,
+          sdk_version: campaignSdkPin(targetRepo, publicRouteSlug),
+          expected: expectedRoute,
+          next: nextRoute(page),
+          samePath: (path, route) => path === route,
+        });
+        if (named?.matches) continue;
         addIssue(
           assemblyComplete ? errors : warnings,
-          "sdk_hints.meta_tags.missing",
-          `Built page "${page.id}" is missing SDK meta tag "${name}" expected from CampaignSpec.`,
+          named ? "sdk_hints.meta_tags.route_mismatch" : "sdk_hints.meta_tags.missing",
+          named
+            ? `Built page "${page.id}" leads to "${named.actual}", expected "${named.expected}" (${named.note}).`
+            : `Built page "${page.id}" is missing SDK meta tag "${name}" expected from CampaignSpec.`,
           { page_id: page.id, file: relFromDir(targetRepo, builtPath) }
         );
         continue;
       }
-      if (SDK_ROUTING_META_TAGS.includes(name) && isNonEmptyString(expectedValue)) {
-        const expectedRoute = runtimeRouteForMetaValue(expectedValue, publicRouteSlug, campaignRouteRoot(packet), effectiveMapPublicRouteSlug(packet));
-        if (expectedRoute && actualValue.trim() !== expectedRoute) {
-          addIssue(
-            assemblyComplete ? errors : warnings,
-            "sdk_hints.meta_tags.route_mismatch",
-            `Built page "${page.id}" emits ${name}="${actualValue}", expected "${expectedRoute}".`,
-            { page_id: page.id, file: relFromDir(targetRepo, builtPath) }
-          );
-        }
+      if (expectedRoute && actualValue.trim() !== expectedRoute) {
+        addIssue(
+          assemblyComplete ? errors : warnings,
+          "sdk_hints.meta_tags.route_mismatch",
+          `Built page "${page.id}" emits ${name}="${actualValue}", expected "${expectedRoute}".`,
+          { page_id: page.id, file: relFromDir(targetRepo, builtPath) }
+        );
       }
     }
   }
