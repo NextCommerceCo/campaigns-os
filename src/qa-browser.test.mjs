@@ -1515,6 +1515,19 @@ test("strict package selection reads bundle composition from rendered card marku
   assert.deepEqual(await renderedPackageCardCandidates({ locator: () => ({ evaluateAll: async () => { throw new Error("unreadable"); } }) }), []);
 });
 
+test("a card whose visibility cannot be read is not pressed by force", async () => {
+  const { selectPackageCard } = __qaBrowserTestHooks;
+  const clicks = [];
+  const card = {
+    click: async (options) => { clicks.push(options); throw new Error("click timed out"); },
+    evaluate: async () => { throw new Error("no such element"); },
+  };
+  const cards = [{ bundle_id: "one", package_id: "1", items: [{ package_id: "1", quantity: 1 }] }];
+  const page = { locator: () => ({ evaluateAll: async () => cards, first: () => card }) };
+  await assert.rejects(selectPackageCard(page, { packageId: "1", quantity: 1 }), /click timed out/);
+  assert.deepEqual(clicks.map((options) => options.force), [undefined]);
+});
+
 test("strict package selection clicks the quantity-matched bundle before checkout can submit", async () => {
   const { PACKAGE_CARD_QUERY, selectPackageCard } = __qaBrowserTestHooks;
   const cards = [

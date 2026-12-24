@@ -439,7 +439,7 @@ export function cartEntryControlsScript() {
     const cardItems = (card) => {
       const [times, min, max] = ["quantity", "min-quantity", "max-quantity"].map((name) => Number(card.getAttribute(`data-next-${name}`)));
       const units = Math.min(Math.max(Math.round(times || 1), min || 1), max || 999);
-      const lines = card.getAttribute("data-next-items") ? readItems(card) : olderCardItems(card);
+      const lines = card.hasAttribute("data-next-option") ? readItems(card) : olderCardItems(card);
       return lines.map((line) => ({ ...line, quantity: line.quantity * units }));
     };
     const packageIdsOf = (list) => [...new Set(list.flatMap((card) => {
@@ -449,7 +449,7 @@ export function cartEntryControlsScript() {
     }))];
     // A hidden card is no offer, nor is an older one whose pick waits for an
     // add-to-cart button of its own.
-    const isOffer = (card) => isVisible(card) && !card.closest('[data-next-selection-mode="select"]:not([data-next-selector])');
+    const isOffer = (card) => isVisible(card) && (card.hasAttribute("data-next-option") || !card.closest('[data-next-selection-mode="select"]'));
     // The cards whose pick a button takes to the checkout: for an addItem, the
     // options of the selector it names; for anything else, the cards whose pick
     // is already in the cart, which a data-next-defer selector's is not.

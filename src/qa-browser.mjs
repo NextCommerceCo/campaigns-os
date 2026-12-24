@@ -5816,7 +5816,7 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
         ? card
         : card.querySelector("[data-next-package-id]");
       const packageId = packageNode?.getAttribute("data-next-package-id") || null;
-      let items = parseItems(card);
+      let items = isOptionCard && card.getAttribute("data-next-items") ? null : parseItems(card);
       const declaredQuantity = Number(card.getAttribute("data-next-quantity"));
       if (!items && !(isOptionCard && card.getAttribute("data-next-items")) && packageId && Number.isFinite(declaredQuantity) && declaredQuantity > 0) {
         items = [{ package_id: packageId, quantity: declaredQuantity }];
@@ -5824,8 +5824,9 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
       const candidate = { bundle_id: bundleId, package_id: packageId, items };
       // Names a package without being a card: an add-to-cart button, a price.
       if (!holder) candidate.no_card = true;
-      // Its pick stays out of the cart until a button of its own adds it.
-      if (card.closest('[data-next-selection-mode="select"]:not([data-next-selector]), [data-next-upsell-context], [data-next-upsell]')) candidate.waits = true;
+      // Its pick stays out of the cart until a button of its own adds it. SDK
+      // 0.5 reads no selection mode for its options.
+      if (card.closest(`${isOptionCard ? "" : '[data-next-selection-mode="select"], '}[data-next-upsell-context], [data-next-upsell]`)) candidate.waits = true;
       let standaloneOption = false;
       if (isOptionCard) {
         const optionId = card.getAttribute("data-next-option") || "";
@@ -6791,8 +6792,8 @@ async function isPerpetuallyAnimated(locator, options = {}) {
 // for a control that can settle; a perpetually animated control is always
 // forced, whatever forceFallback says, because a strict click on it can only
 // time out. It must still become visible first, or the visibility error throws.
-// One with visibility: hidden is never forced: that presses whatever lies in
-// its place.
+// One with visibility: hidden, or whose visibility cannot be read, is never
+// forced: that presses whatever lies in its place.
 async function clickControl(locator, { timeout, forceFallback = true, perpetual } = {}) {
   const animated = perpetual ?? await isPerpetuallyAnimated(locator);
   if (animated) {
@@ -6804,7 +6805,7 @@ async function clickControl(locator, { timeout, forceFallback = true, perpetual 
     await locator.click({ timeout });
   } catch (error) {
     if (!forceFallback) throw error;
-    const unseen = await locator.evaluate((element) => getComputedStyle(element).visibility !== "visible", null, { timeout: 1000 }).catch(() => false);
+    const unseen = await locator.evaluate((element) => getComputedStyle(element).visibility !== "visible", null, { timeout: 1000 }).catch(() => true);
     if (unseen) throw error;
     await locator.click({ force: true, timeout });
   }
