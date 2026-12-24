@@ -2,4 +2,5 @@
 *.test.mjs
 qc-test-factories.mjs
 qa-tracking-params-fixtures.mjs
+qa-cart-entry-fixtures.mjs
 input-test-factories.mjs
