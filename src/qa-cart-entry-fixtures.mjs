@@ -1,7 +1,7 @@
 // Shared by the browser tests of the cart entry step
 // (src/qa-cart-entry*.browser.test.mjs): a local server for the pages under
 // fixtures/qa-cart-entry/ with a fake orders API, one run against it, and the
-// landing-page markup both files use. Imported only by those tests; never
+// markup more than one file uses. Imported only by those tests; never
 // shipped (src/.npmignore).
 
 import { createServer } from "node:http";
@@ -211,8 +211,48 @@ export async function runFixture(name, { withLanding = true, cardFields, cardBeh
 }
 
 export const stepsByName = (steps) => Object.fromEntries(steps.map((entry) => [entry.step, entry]));
+export const orderedLines = (server) => server.orders.map((order) => order.lines.map((entry) => [entry.product_title, entry.quantity]));
+
+// Multi-step checkout (campaigns-os#641). The topologies are the shapes
+// extractTopologies emits for a v5 spec: page_type is the spec type.
+export function selectTopologies(base) {
+  return [{ funnel_id: "default", funnel_name: "Default", pages: [
+    { page_id: "select", page_type: "select", order: 1, is_entry: true, url: `${base}/x/select/`, expected_next_url: `${base}/x/checkout/` },
+    { page_id: "checkout", page_type: "checkout", order: 2, url: `${base}/x/checkout/`, expected_next_url: `${base}/x/receipt/` },
+    { page_id: "receipt", page_type: "receipt", order: 3, url: `${base}/x/receipt/` },
+  ] }];
+}
+
+export function threeStepTopologies(base) {
+  return [{ funnel_id: "default", funnel_name: "Default", pages: [
+    { page_id: "information", page_type: "checkout_step", order: 1, url: `${base}/x/information/`, expected_next_url: `${base}/x/shipping/` },
+    { page_id: "shipping", page_type: "checkout_step", order: 2, url: `${base}/x/shipping/`, expected_next_url: `${base}/x/billing/` },
+    { page_id: "billing", page_type: "checkout", order: 3, url: `${base}/x/billing/`, expected_next_url: `${base}/x/receipt/` },
+    { page_id: "receipt", page_type: "receipt", order: 4, url: `${base}/x/receipt/` },
+  ] }];
+}
+
+export async function runMultiStep(name, topologiesFor, args = {}, edit = {}, charge = undefined) {
+  const server = await serveFixture(name, { edit, charge });
+  try {
+    const result = await runBrowserTestOrders(topologiesFor(server.base), { ...ARGS, ...args }, `qa-multi-step-${name}`);
+    const order = result.orders[0];
+    return { result, order, steps: order?.evidence?.steps || [], server };
+  } finally {
+    await server.close();
+  }
+}
+
+// A card of an older select page, as SDK 0.4 reads it.
+export const TIER = (id, items) => `<div class="card" data-next-bundle-card data-next-bundle-id="${id}" data-next-bundle-items='${JSON.stringify(items)}'>${id}<b data-next-package-id="2"></b></div>`;
 
 // Landing pages as the SDK 0.5 guide writes them.
 export const CONTINUE = '<a href="/x/checkout/">Continue</a>';
 export const BUY_PICK = '<button data-next-action="addItem" data-next-selector-id="main" data-next-go="/x/checkout/">Buy now</button>';
 export const landingWith = (markup) => ({ landing: (html) => html.replace(/<button type="button" data-next-action="add-to-cart".*<\/button>/, markup) });
+
+// A checkout as the SDK 0.5 guide writes it: a bare data-next-checkout form
+// that ends in a plain <button>, which a browser submits the form with.
+export const guideCheckout = (html) => html
+  .replace("<form data-fixture-checkout>", '<form data-next-checkout data-next-go="/x/receipt/" data-fixture-checkout>')
+  .replace('<button type="submit">Complete order</button>', "<button>Complete order</button>");

@@ -8,7 +8,8 @@
 // Chromium is not part of `npm ci --ignore-scripts`, so the whole file skips
 // when it cannot launch locally. The browser CI lane requires Chromium. The browser-free halves of the same logic are
 // covered unconditionally in qa-cart-entry.test.mjs. Select pages and checkouts
-// of several steps are in qa-cart-entry-steps.browser.test.mjs.
+// of several steps are in qa-cart-entry-steps.browser.test.mjs, and what a pick
+// changes on the page is in qa-cart-entry-picks.browser.test.mjs.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -20,6 +21,7 @@ import {
   CATALOGUE_PATH,
   chromiumAvailable,
   CONTINUE,
+  guideCheckout,
   landingWith,
   runFixture,
   serveFixture,
@@ -358,12 +360,6 @@ browserTest("SDK 0.5 landing page: an addItem button that opens another page, wi
   assert.equal(server.orders.length, 0, "no order was posted");
   assert.equal(assertion.status, "fail");
 });
-
-// A checkout as the SDK 0.5 guide writes it: a bare data-next-checkout form
-// that ends in a plain <button>, which a browser submits the form with.
-const guideCheckout = (html) => html
-  .replace("<form data-fixture-checkout>", '<form data-next-checkout data-next-go="/x/receipt/" data-fixture-checkout>')
-  .replace('<button type="submit">Complete order</button>', "<button>Complete order</button>");
 
 browserTest("SDK 0.5 guide checkout: the plain pay button places the order", async () => {
   const { steps, assertion, server } = await runFixture("landing-entry", { edit: { checkout: guideCheckout } });

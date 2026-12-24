@@ -1130,15 +1130,14 @@ campaigns-os#329 and is not available today.
 ## Cart-state verification: do not trust `cartLines`
 
 When QA needs to confirm the cart actually holds the expected items, **do not read
-`next.getCartData().cartLines`**. That field is currently always an empty array
-regardless of cart contents — `getCartData()` returns `cartStore.enrichedItems`,
+`next.getCartData().cartLines`**. Before SDK 0.4.37 that field is always an empty
+array regardless of cart contents — `getCartData()` returns `cartStore.enrichedItems`,
 which is initialized `[]` and never populated; the real line items live in the
 store's `items` / `summary.lines`. See
 [NextCommerceCo/campaign-cart#36](https://github.com/NextCommerceCo/campaign-cart/issues/36).
 Verified live on deployed checkouts (SDK 0.4.18 and 0.4.24): a correctly committed
 bundle shows populated internal `items` while `cartLines` stays `[]`. An assertion
-like `cartLines.length > 0` therefore **silently passes on an empty array** — a
-false-positive "cart populated" verdict.
+like `cartLines.length > 0` therefore **calls a filled cart empty** there.
 
 Use the signals this runner already relies on instead:
 
@@ -1153,8 +1152,10 @@ Use the signals this runner already relies on instead:
   selection and are not proof that a line committed.
 
 This is enforced by `scripts/check-cart-readiness-contract.mjs` (part of
-`npm run check`), which fails if QA source reaches for `cartLines`. Relax or
-retire that guard once #36 ships and `cartLines` is populated.
+`npm run check`), which fails if QA source reaches for `cartLines`. One read is
+allowed there: `--select-package` looks for a pick that waits for a button of its
+own, and takes an empty list for "cannot be read" while the cart holds something.
+Relax or retire the guard once no campaign runs an SDK before 0.4.37.
 
 ## Analytics correctness (inventory, then receipt Purchase)
 
@@ -1939,7 +1940,18 @@ by its `data-next-bundle-items`, times its `data-next-quantity`. A button whose
 fitting card is hidden comes last. The card is looked for only among those the
 clicked button takes to the checkout, and an older one that waits for an
 add-to-cart button of its own (`data-next-selection-mode="select"`) is refused by
-name, because its pick is not in the cart. The runner then **waits for the page to reach the checkout URL** — the SDK owns
+name, because its pick is not in the cart. A pick or a variant choice can redraw
+the page around the checkout button. The runner presses the button it chose, never
+whatever lies in its old place. While that button is switched off (`disabled`), hidden
+or off the page, it waits for it for up to 8 seconds. When the page has taken it away and
+drawn it anew, with the same text or picture and the same address (`data-next-action`,
+`data-next-selector-id`, `data-next-url`, `data-next-go`, `href`), the new one is pressed
+at once. When the new one says something else, such as a price, it is pressed once the
+time is up, and so is a button that was hidden before and says the same. Any other button
+with that address can be another offer's and is not pressed. The step fails when none
+comes, also when the page then opens the checkout by itself, and when several come and
+their number, their order and what they say do not settle which one it is. The runner then
+**waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
 the runner never opens the checkout itself after the click, because a fresh
 navigation is what would throw the cart away. `opened_checkout` then records
@@ -1960,7 +1972,8 @@ filled only when the debugger cart store is present, and an unreadable read is
 failed. The failure codes are
 `cart_entry_unresolved` (no selection surface on checkout and no entry page
 resolves from the topology), `cart_entry_control_missing` (the entry page
-renders no control, or none carrying the requested ref), and
+renders no control, or none carrying the requested ref, or its checkout button
+is gone, hidden or disabled after the pick), and
 `cart_entry_no_navigation` (the click did not reach the checkout URL), and
 `cart_entry_variant_unfilled` (a bundle slot's variant control has no in-stock
 option or row, or its row could not be clicked, named by slot). Each fails the path inside the step budget with the
@@ -2065,9 +2078,9 @@ the SDK's public API first (`window.next.getCartCount()`, the store's own
 `totalQuantity`, or in SDK 0.5, which has no such function,
 `window.next.snapshot().cart` with its line items), the debugger's cart store
 second (`window.nextDebug.stores.cart`, present with `?debugger=true`, and
-the only public place 0.4.x's line items and package ids are readable), and the
-observed cart-API create response third. The enriched line list on
-`getCartData()` is never read, for the reason the cart-state verification
+before SDK 0.4.37 the only public place with the line items and package ids), and
+the observed cart-API create response third. This guard never reads the enriched
+line list on `getCartData()`, for the reason the cart-state verification
 section above gives. A cart that reads as zero items fails
 the step with `cart_empty_before_submit` — no submit click is made and no
 creation slot is reserved, so the failure classifies as `not_created` under the
@@ -2122,7 +2135,18 @@ Two flags target funnels the default-tier drive cannot prove:
   selected-state marker (`data-next-selected="true"`, bare `data-next-selected`, or `.next-selected`) after
   the click. A missing card, ambiguous composition, wrong quantity, or
   unverifiable/refused selection **fails the `selected_bundle` step** instead
-  of silently driving the pre-selected default tier. A bundle ref remains an
+  of silently driving the pre-selected default tier. The click does not put a card
+  in the cart that is in a `data-next-selection-mode="select"` or `data-next-defer`
+  selector, or in an upsell block: a button of its own or the page's script has to.
+  For such cards the runner reads the cart right before it presses the pay button.
+  When the cart does not hold all of them at the same time, each package at the
+  cards' quantity, within 5 seconds, `order_submitted` fails and no order starts. A
+  page whose script turns two picks into one other package (a scent and a plan, say)
+  therefore fails: leave the flag out there and pick in the page's address, when it
+  takes one. A card that names no package fails as well. The runner reads
+  `next.snapshot()` (SDK 0.5) or `next.getCartData()` (0.4.37 and later); an SDK
+  before that lists the cart only in its debugger, so there such a card fails unless
+  the page turns the debugger on. A bundle ref remains an
   authoritative identity when exactly one rendered card declares it. Use this
   flag to traverse non-default tiers of a multi-tier selector. `--cart` remains
   the best-effort variant. For a package that bundle cards declare, `--cart

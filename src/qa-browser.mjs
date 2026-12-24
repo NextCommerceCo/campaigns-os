@@ -48,6 +48,7 @@ import {
   CART_ENTRY_SCRIPT_CONTROL_SELECTOR,
   CART_ENTRY_STEP,
   assessCartBeforeSubmit,
+  cartHoldsItems,
   cartEmptyMessage,
   cartEntryControlsScript,
   checkoutSelectionSurfaceScript,
@@ -56,6 +57,7 @@ import {
   isCartEntryCode,
   resolveCartEntryPage,
   sdkCartSnapshotScript,
+  sdkCartUnitsScript,
   SLOT_VARIANT_DROPDOWN_ROW_SELECTOR,
   SLOT_VARIANT_DROPDOWN_TOGGLE_SELECTOR,
   SLOT_VARIANT_FIELD_SELECTOR,
@@ -4409,11 +4411,11 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
   const checkoutResponseOffset = events.responses.length;
 
   await ladder.run("opened_checkout", () => openCheckoutForPath({ page, checkoutPage: formEntryPage, entry, args, budget, tracking, currencyLoad }), { timeoutMs: budget() });
+  const selectedCards = [];
   await ladder.run("selected_bundle", async () => {
     // The requested package was selected on the entry page, where the cards
     // live; checkout renders none, so re-running strict selection here would
     // fail for the wrong reason.
-    const selectedCards = [];
     const strictSelection = enteredViaLanding && selectedPackages.length
       ? `selected on entry page: ${entry.package_id || "(no package id on control)"}`
       : await selectRequestedPackages(page, selectedPackages, selectedCards);
@@ -4466,6 +4468,7 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       return { detail: `cart create responded ${cart.status ?? "(no status)"}, ${lines}`, evidence: cart };
     }, { timeoutMs: budget() });
     await ladder.run("order_submitted", async () => {
+      const stepEnds = Date.now() + budget();
       ensurePageFillable(page, checkoutPage.url);
       // What the checkout displayed at the moment of submit. Captured here and
       // not as its own ladder step so the step contract is unchanged; the
@@ -4485,16 +4488,19 @@ async function executeTestOrderPath({ page, events, email, ladder, checkoutPage,
       }
       // Found before the reservation: a checkout with no pay button to click was
       // never submitted, and the failure must say so.
-      const { button, detail } = await findPayButton(page);
-      // The step can run out of time during that look, and the run then says
+      let pay = await findPayButton(page);
+      // Now, because the page can change the cart while the button is awaited.
+      // It can change its buttons while the cart is, so that one is found again.
+      if (await requirePicksInCart(page, selectedPackages, selectedCards, stepEnds)) pay = await findPayButton(page);
+      // The step can run out of time during those looks, and the run then says
       // that nothing was submitted.
       if (ladder.has("order_submitted")) throw new Error("the pay button was found after the step had ended. The checkout was not submitted");
       // Last gate before a real purchase. It throws rather than clicking, so an
       // exhausted budget can never be discovered by counting orders afterwards.
       if (typeof reserveOrderCreation === "function") reserveOrderCreation();
-      await submitCheckout(button);
+      await submitCheckout(pay.button);
       await waitForCheckoutResult(page, events);
-      return { detail };
+      return { detail: pay.detail };
     }, { timeoutMs: budget(), evidence: () => (cartBeforeSubmit ? { cart_before_submit: cartBeforeSubmit } : null) });
   } catch (error) {
     if (error?.code === ORDER_CREATION_BUDGET_EXHAUSTED) throw error;
@@ -4887,11 +4893,9 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
     checkout_button: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR,
     script_cart: CART_ENTRY_SCRIPT_CONTROL_SELECTOR,
   }[control.kind] || "a[href]");
-  // Picking a card or a variant can add or remove a link above the button, so
-  // the button's position is read again before the click.
-  const button = control.kind === "checkout_button"
-    ? await matches.nth(control.index).elementHandle({ timeout: 5000 }).catch(() => null)
-    : null;
+  const held = control.kind === "checkout_button" ? await holdCheckoutButton(page, control.index) : null;
+  const entryUrl = safePageUrl(page);
+  const atCheckout = checkoutUrlPredicate(checkoutPage.url);
   // A select page (#641): the bundle card is the cart. --select-package clicks
   // the matching data-next-bundle-card first, strictly, as on a checkout that
   // selects for itself; otherwise the page's pre-selected card stands.
@@ -4902,10 +4906,10 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
     // whose pick this button takes along will do.
     const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.no_card && !card.deferred && !card.standalone_option);
     const card = resolvePackageCardCandidate((await renderedPackageCardCandidates(page)).filter(takes), choice.select_card);
-    if (card.waits) {
+    if (!card.waits) cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
+    if (card.waits || selectedCards[0].waiting) {
       throw new Error(`--select-package ${choice.select_card.packageId}: the pick of ${packageCardClickSelector(card)} waits for a button of its own, so "${control.text}" would not take it to the checkout`);
     }
-    cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
   }
   // The package asked for, else the first one the control adds or takes along.
   control.package_id = selectedPackages[0]?.packageId || control.package_id
@@ -4916,15 +4920,20 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   // the slots, and refuse by name when one has nothing to choose.
   const variantSelections = control.kind === "checkout_button" ? await fillSlotVariants(page) : [];
   const enteredCards = await entryPageCards(page, control);
-  const index = button ? await matches.evaluateAll((elements, known) => elements.indexOf(known), button).catch(() => -1) : -1;
-  const target = matches.nth(index < 0 ? control.index : index);
-  const perpetual = await scrollControlIntoView(target);
-  await clickControl(target, { timeout: 8000, perpetual });
+  if (control.kind === "checkout_button") {
+    const isCheckout = (url) => url !== entryUrl && atCheckout(url);
+    if (!held || !await clickHeldButton(page, held, isCheckout, stepLeft)) {
+      throw codedError(CART_ENTRY_CODES.ENTRY_CONTROL_MISSING, `"${control.text || "(no text)"}" is gone, hidden or disabled after the pick, and no button with the same address clearly took its place (entry page ${redactUrlQuery(entryPage.url)})`);
+    }
+  } else {
+    const target = matches.nth(control.index);
+    const perpetual = await scrollControlIntoView(target);
+    await clickControl(target, { timeout: 8000, perpetual });
+  }
 
   // The SDK owns the navigation (data-next-url, or the link the SDK reads
   // forcePackageId from on arrival). Waiting for the URL is what proves the
   // hand-off happened; a goto here would be the runner faking it.
-  const atCheckout = checkoutUrlPredicate(checkoutPage.url);
   const navigationTimeout = Math.max(1000, Math.min(budget(), numberArg(args["browser-timeout"], DEFAULT_BROWSER_TIMEOUT_MS)));
   await page.waitForURL((url) => atCheckout(url.toString()), { timeout: navigationTimeout }).catch(() => {
     throw codedError(
@@ -5153,6 +5162,118 @@ async function selectedBundleCardPackage(page, selectorId = null) {
     const value = holder ? String(holder.getAttribute("data-next-package-id") || "").trim() : /^\s*(\d+)/.exec(card?.getAttribute("data-next-items") || "")?.[1];
     return value || null;
   }, { cardSelector: CART_ENTRY_BUNDLE_CARD_SELECTOR, selectorId }).catch(() => null);
+}
+
+// The attributes that say where a checkout button leads, and whose pick it
+// takes along.
+const CHECKOUT_BUTTON_ADDRESS = ["data-next-action", "data-next-selector-id", "data-next-url", "data-next-go", "href"];
+
+// The page's checkout buttons, in page order: where each one leads, what it
+// says (or its picture), and whether a shopper can see it, by the rules of
+// cartEntryControlsScript.
+function checkoutButtons(page) {
+  return page.evaluateHandle(({ selector, names }) => {
+    const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
+    const shown = (node) => getComputedStyle(node).visibility === "visible";
+    return [...document.querySelectorAll(selector)].map((node) => {
+      // An inline link around a floated picture has no box of its own.
+      const parts = getComputedStyle(node).display === "inline" ? [node, ...node.querySelectorAll("*")] : [node];
+      return {
+        node,
+        address: JSON.stringify(names.map((name) => node.getAttribute(name))),
+        label: clean(node.textContent) || clean(node.getAttribute("aria-label")) || clean(node.getAttribute("value")) || clean(node.innerHTML),
+        visible: shown(node) && parts.some((part) => {
+          const box = part.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 && shown(part);
+        }),
+      };
+    });
+  }, { selector: CART_ENTRY_CHECKOUT_BUTTON_SELECTOR, names: CHECKOUT_BUTTON_ADDRESS });
+}
+
+// Takes hold of the entry page's checkout button before the card and the
+// variants are picked. `twins` are it and the visible buttons with its address,
+// `labels` is what they say, `place` is its place among them, and `drawn` holds
+// every element of the page. Null when it has left the page since it was read.
+async function holdCheckoutButton(page, index) {
+  const before = await checkoutButtons(page);
+  const button = (await before.evaluateHandle((before, index) => before[index]?.node, index)).asElement();
+  if (!button) return null;
+  const twins = await before.evaluateHandle((before, index) => before.filter((other, at) => at === index || (other.visible && other.address === before[index].address)), index);
+  const known = await twins.evaluate((twins, button) => {
+    const place = twins.findIndex(({ node }) => node === button);
+    return { address: twins[place].address, labels: twins.map(({ label }) => label), place };
+  }, button);
+  const drawn = await page.evaluateHandle(() => new Set(document.querySelectorAll("*")));
+  return { ...known, button, old: { before, twins, drawn } };
+}
+
+// The page's address and the button to press on it now, if any, read in one
+// go: a button is never taken from another page than the address says. That is
+// the held button while it is visible, else the one that takes its place. Only
+// a button with the same address can do that, and it has to be new on the page,
+// or to have been there out of sight and say what a missing one said: any other
+// is another button, maybe another offer's. As many have to come as the picks
+// have hidden or taken away, and what they say must not name another one than
+// their order does: otherwise nothing tells whose they are. `sure` is false
+// while the held button can still come back, and when the other one was there
+// before or says something new. A disabled one cannot be pressed yet.
+async function heldButtonNow(page, { address, labels, place, old }) {
+  const now = await checkoutButtons(page);
+  const state = await now.evaluateHandle((now, { address, labels, place, old: { before = [], twins, drawn } }) => {
+    const shown = (node) => now.some((button) => button.visible && button.node === node);
+    const wasHidden = ({ node }) => before.some((button) => button.node === node && !button.visible);
+    const isNew = ({ node }) => !drawn?.has(node);
+    const alike = (button) => button.label === labels[place];
+    // After a page load all the old ones are gone.
+    const gone = [...labels.keys()].filter((at) => !twins || !shown(twins[at].node));
+    const missed = (button) => wasHidden(button) && gone.some((at) => labels[at] === button.label);
+    const come = now.filter((button) => button.visible && button.address === address && (isNew(button) || missed(button)));
+    const next = come.length === gone.length ? come[gone.indexOf(place)] : null;
+    const other = next && (alike(next) || !(come.some(alike) || labels.includes(next.label))) ? next : null;
+    const held = twins?.[place].node;
+    const target = shown(held) ? held : other?.node;
+    const sure = target === held || Boolean(other && !held?.isConnected && isNew(other) && alike(other));
+    return { href: location.href, sure, target: target?.matches(":disabled") ? null : target };
+  }, { address, labels, place, old });
+  const parts = await state.getProperties();
+  const [href, sure] = await Promise.all(["href", "sure"].map((name) => parts.get(name).jsonValue()));
+  return { href, sure, target: parts.get("target")?.asElement() };
+}
+
+// Presses the held button after the picks. A pick can add or remove a link
+// above the button, hide or disable it for a moment or draw it anew, so the
+// element itself is pressed and never its old place, where another offer's link
+// can lie by then. It is awaited for up to 8 seconds, and its click may take as
+// long again. One that is not surely the same button is pressed only after the
+// whole 8 seconds. Resolves to false when there is none to press, also because
+// the page has opened the checkout by itself: nothing tells with which pick.
+async function clickHeldButton(page, held, isCheckout, stepLeft) {
+  const timeLeft = () => Math.min(stepLeft() - 500, 8000);
+  const start = Date.now();
+  const deadline = start + timeLeft();
+  let failure = null, last = false;
+  // Some pages keep a button hidden until it is scrolled to.
+  await scrollControlIntoView(held.button);
+  for (;;) {
+    const { href, sure, target } = await heldButtonNow(page, held)
+      .catch(() => heldButtonNow(page, { ...held, old: {} }))
+      .catch(() => ({ href: safePageUrl(page) }));
+    const left = isCheckout(href);
+    if (failure && (left || (last && target))) throw failure;
+    if (left || last) return false;
+    last = Date.now() >= deadline;
+    if (target && (sure || Date.now() >= start + 8000)) {
+      try {
+        await clickControl(target, { timeout: Math.max(timeLeft(), 1000), perpetual: await scrollControlIntoView(target) });
+        return true;
+      } catch (error) {
+        failure = error;
+        last = Date.now() >= deadline;
+      }
+    }
+    await page.waitForTimeout(250);
+  }
 }
 
 // What leaving the entry page puts in the cart, as cards: the packages a
@@ -5722,14 +5843,65 @@ async function selectRequestedPackages(page, requested, cards = []) {
   return details.join("; ");
 }
 
-// `takes` limits the search to the cards the caller can use.
-async function selectPackageCard(page, item, cards = [], takes = () => true) {
-  const offered = async () => (await renderedPackageCardCandidates(page)).filter(takes);
+// The pick of a data-next-selection-mode="select" or data-next-defer selector,
+// or of an upsell's card, is in the cart only when a button or the page's own
+// script puts it there. Without it the order would hold what was picked before.
+// All such picks have to be there at the same time: one can push another out.
+// `cards` holds one card per requested item. A package that several of them
+// sell counts for each. Resolves to false when there is no such pick.
+async function requirePicksInCart(page, requested, cards, stepEnds) {
+  const itemsOf = (card) => {
+    if (card.items?.length) return card.items;
+    return card.package_id ? [{ package_id: String(card.package_id), quantity: 1 }] : [];
+  };
+  // A card that serves two items counts once, and waits when one click found it so.
+  const key = (card) => packageCardClickSelector(card) + packageCardProofIdentity({ ...card, items: itemsOf(card) });
+  const chosen = [...new Map([...cards].sort((a, b) => a.waiting - b.waiting).map((card) => [key(card), card])).values()];
+  const waiting = chosen.filter((card) => card.waiting);
+  if (!waiting.length) return false;
+  const refs = `--select-package ${requested.map((item) => item.packageId).join(",")}`;
+  const unnamed = waiting.find((card) => !itemsOf(card).length);
+  if (unnamed) throw new Error(`${refs}: ${packageCardClickSelector(unnamed)} names no package, so nothing shows whether its pick is in the cart`);
+  const awaited = waiting.flatMap(itemsOf).map((item) => item.package_id);
+  const items = chosen.flatMap(itemsOf).filter((item) => awaited.includes(item.package_id));
+  const deadline = Math.min(Date.now() + DEFAULT_SETTLE_TIMEOUT_MS, stepEnds - 500);
+  for (;;) {
+    const units = await page.evaluate(sdkCartUnitsScript()).catch(() => null);
+    if (cartHoldsItems(units, items)) return true;
+    if (Date.now() >= deadline) {
+      const held = units && Object.entries(units).map(([id, count]) => `${id}:${count}`).join(", ");
+      const pick = `the pick of ${waiting.map(packageCardClickSelector).join(" and ")}, which a button of its own or the page's script has to put there`;
+      throw new Error(`${refs}: ${units ? `the cart holds ${held || "nothing"} and not` : "the cart's lines cannot be read to find"} ${pick}`);
+    }
+    await page.waitForTimeout(250);
+  }
+}
+
+// The card that a click on this selector reaches now: the first on the page that
+// holds a match, which can be another one than the card it was made for.
+async function clickedCard(page, selector) {
+  const index = await page.locator(PACKAGE_CARD_QUERY).evaluateAll((elements, selector) => {
+    const cardOf = (element) => element.closest("[data-next-bundle-card], [data-next-selector-card], [data-next-option]") || element;
+    const hit = elements.find((element) => element.matches(selector));
+    return elements.findIndex((element) => hit && cardOf(element) === cardOf(hit));
+  }, selector).catch(() => -1);
+  const cards = await renderedPackageCardCandidates(page, { placement: true }).catch(() => []);
+  return cards.find((card) => card.element_index === index);
+}
+
+// `takes` limits the search to the cards whose pick an entry page's button
+// takes along. `waiting` says that the click may have left the cart as it was.
+async function selectPackageCard(page, item, cards = [], takes = null) {
+  const offered = async () => (await renderedPackageCardCandidates(page)).filter((card) => !takes || takes(card));
+  const waits = (card) => card?.waits || (card?.deferred && !takes?.(card));
   const candidate = resolvePackageCardCandidate(await offered(), item);
   const selector = packageCardClickSelector(candidate);
   const target = page.locator(selector).first();
   const perpetual = await scrollControlIntoView(target);
+  // Read on both sides of the click, which can change what comes first.
+  const clicked = [await clickedCard(page, selector)];
   await clickControl(target, { timeout: 5000, perpetual });
+  clicked.push(await clickedCard(page, selector));
   const state = await packageCardSelectionState(page, selector);
   if (state === "unselected") {
     throw new Error(`--select-package ${item.packageId}: card matched ${selector} but did not enter a selected state after click`);
@@ -5746,7 +5918,7 @@ async function selectPackageCard(page, item, cards = [], takes = () => true) {
   if (packageCardProofIdentity(selected) !== packageCardProofIdentity(candidate)) {
     throw new Error(`--select-package ${item.packageId}: rendered card composition changed after click`);
   }
-  cards.push(selected);
+  cards.push({ ...selected, waiting: [candidate, selected, ...clicked].some(waits) });
   const quantity = item.quantity || 1;
   return `${item.packageId}:${quantity} via ${selector}${state === "unknown" ? " (card exposes no selected-state marker; composition verified)" : ""}`;
 }
@@ -6799,11 +6971,12 @@ async function isPerpetuallyAnimated(locator, options = {}) {
 // forced, whatever forceFallback says, because a strict click on it can only
 // time out. It must still become visible first, or the visibility error throws.
 // One with visibility: hidden, or whose visibility cannot be read, is never
-// forced: that presses whatever lies in its place.
+// forced: that presses whatever lies in its place. `locator` can be an element
+// handle: the click then fails when that element has left the page.
 async function clickControl(locator, { timeout, forceFallback = true, perpetual } = {}) {
   const animated = perpetual ?? await isPerpetuallyAnimated(locator);
   if (animated) {
-    await locator.waitFor({ state: "visible", timeout });
+    await (locator.waitForElementState?.("visible", { timeout }) ?? locator.waitFor({ state: "visible", timeout }));
     await locator.click({ force: true, timeout });
     return;
   }

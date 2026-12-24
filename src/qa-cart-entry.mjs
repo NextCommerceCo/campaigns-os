@@ -701,12 +701,12 @@ export function slotVariantLabel({ bundle_id: bundleId, slot, variant_code: code
 // first: `window.next.getCartCount()`, SDK 0.4.x's `totalQuantity`, or
 // `window.next.snapshot().cart` in 0.5, which lists the lines too. The
 // debugger's cart store comes second (`window.nextDebug.stores.cart`, present
-// with `?debugger=true`), the only public place 0.4.x's line items and their
-// package ids are readable.
+// with `?debugger=true`), before SDK 0.4.37 the only public place with the line
+// items and their package ids.
 // The enriched line list on `getCartData()` is deliberately NOT read: it is
-// always empty on the shipped SDK (campaign-cart#36; see the cart-state
+// always empty before SDK 0.4.37 (campaign-cart#36; see the cart-state
 // verification section of docs/qa-and-test-orders.md), so it would call every
-// cart empty. Reports `readable: false` when neither source is present so the
+// cart empty there. Reports `readable: false` when neither source is present so the
 // guard can say "could not read" instead of guessing.
 export function sdkCartSnapshotScript() {
   return () => {
@@ -747,6 +747,43 @@ export function sdkCartSnapshotScript() {
     if (debugItems) return cartOf("nextDebug.stores.cart", debugItems);
     return { readable: false, source: null, count: null, line_count: null, package_ids: [] };
   };
+}
+
+// evaluate() body: the units of each package in the SDK cart, or null when they
+// cannot be read. SDK 0.5 lists its lines in snapshot(), 0.4.37 and later in
+// getCartData(). Before that getCartData() lists none, whatever the cart holds
+// (campaign-cart#36), so an empty list there is no proof of an empty cart, and
+// only the debugger's cart store tells.
+export function sdkCartUnitsScript() {
+  return () => {
+    const attempt = (read) => {
+      try {
+        return read();
+      } catch {
+        return undefined;
+      }
+    };
+    const current = attempt(() => window.next.snapshot().cart.lines);
+    const lines = Array.isArray(current) ? current : [
+      attempt(() => window.next.getCartData().cartLines), // cart-readiness-contract:allow
+      attempt(() => window.nextDebug.stores.cart.getState().items),
+    ].find((list) => Array.isArray(list) && list.length);
+    if (!lines && attempt(() => window.next.getCartCount()) !== 0) return null;
+    const units = {};
+    for (const line of lines || []) {
+      const id = String(line.package_id ?? line.packageId);
+      units[id] = (units[id] || 0) + (Number(line.quantity) || 0);
+    }
+    return units;
+  };
+}
+
+// Whether the cart holds each package of a card at the card's quantity. Other
+// packages may stand beside them.
+export function cartHoldsItems(units, items) {
+  const wanted = {};
+  for (const { package_id: id, quantity } of items) wanted[id] = (wanted[id] || 0) + quantity;
+  return Boolean(units) && Object.entries(wanted).every(([id, quantity]) => units[id] === quantity);
 }
 
 // The guard's decision. `cartApi` is the cart-create observation
