@@ -625,21 +625,21 @@ test("--select-package takes the control or selector that sells the package alon
 test("a hidden control is used only when nothing visible fits, with and without --select-package", () => {
   const ask = (packageId, quantity) => [{ packageId, quantity: quantity || 1, quantityExplicit: Boolean(quantity) }];
   const cards = takes([line("2")], [line("9", 2)]);
-  const unstated = { ...checkoutButton, bundle_package_ids: ["2"], bundle_items: [[]] };
   const hidden = (...items) => ({ ...adds(...items), visible: false });
   assert.equal(chooseCartEntryControl([hiddenAction, checkoutButton]).control, checkoutButton);
   assert.equal(chooseCartEntryControl([hiddenAction, { ...checkoutButton, visible: false }]).control, hiddenAction);
   for (const [controls, wanted, expected] of [
     [[hidden(line("2")), cards], ask("2"), cards],
     [[hidden(line("9"), line("2")), cards], ask("2"), cards],
-    [[hidden(line("2")), unstated], ask("2"), unstated],
-    // selectPackageCard refuses the visible one by name; nothing is pressed.
-    [[hidden(line("9", 3)), cards], ask("9", 3), cards],
+    // Nothing sells it so: selectPackageCard refuses the card by name.
+    [[hidden(line("2")), cards], ask("9", 3), cards],
   ]) {
     assert.deepEqual(chooseCartEntryControl(controls, wanted), { control: expected, select_card: wanted[0], reason: null });
   }
-  const unseen = hidden(line("2"));
-  assert.equal(chooseCartEntryControl([unseen, { ...cards, visible: false }], ask("2")).control, unseen);
+  // The visible card sells two units, not three; the hidden button may show.
+  const unseen = hidden(line("9", 3));
+  assert.deepEqual(chooseCartEntryControl([unseen, cards], ask("9", 3)), { control: unseen, reason: null });
+  assert.equal(chooseCartEntryControl([unseen, { ...cards, visible: false }], ask("9", 3)).control, unseen);
 });
 
 test("--select-package is held to the packages a selector button's next page forces, and picks no card for them", () => {

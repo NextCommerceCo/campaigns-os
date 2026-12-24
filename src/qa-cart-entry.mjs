@@ -317,10 +317,11 @@ export function cartEntryControlsScript() {
     const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
     // An inline link around a floated or absolute picture has no box of its own.
     const isVisible = (element) => {
-      const style = getComputedStyle(element);
-      if (style.display === "none" || style.visibility === "hidden") return false;
-      const nodes = style.display === "inline" ? [element, ...element.querySelectorAll("*")] : [element];
-      return nodes.map((node) => node.getBoundingClientRect()).some((box) => box.width > 0 && box.height > 0);
+      const nodes = getComputedStyle(element).display === "inline" ? [element, ...element.querySelectorAll("*")] : [element];
+      return nodes.some((node) => {
+        const box = node.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility !== "hidden";
+      });
     };
     const canonical = (value, base = document.baseURI) => {
       try {
@@ -446,7 +447,7 @@ export function cartEntryControlsScript() {
       return [own, ...nested, ...cardItems(card).map((line) => line.package_id)].filter(Boolean);
     }))];
     // A hidden card is no offer, nor is an older one whose pick waits for an
-    // add-to-cart button of its own: with --select-package they come last.
+    // add-to-cart button of its own.
     const isOffer = (card) => isVisible(card) && !card.closest('[data-next-selection-mode="select"]');
     // The cards whose pick a button takes to the checkout: for an addItem, the
     // options of the selector it names; for anything else, the cards whose pick
@@ -572,11 +573,11 @@ function chooseUnmarkedControl(controls = [], requested = []) {
   const selling = offers.filter((control) => soldBy(control).some((lines) => lines.some(fits(control))));
   const aloneAs = (match) => selling.filter((control) => soldBy(control).some((lines) => lines.length === 1 && match(control)(lines[0])));
   const exactAmongOthers = selling.filter((control) => soldBy(control).some((lines) => lines.some(isExact)));
-  // A card that is no offer, or sells another quantity: selectPackageCard
+  // Last, a card that is no offer or sells another quantity: selectPackageCard
   // takes or refuses it by name.
   const withCard = cardButtons.filter((control) => (control.bundle_package_ids || []).map(String).includes(String(packageId)));
-  const ranked = [aloneAs(() => isExact), aloneAs(fits), exactAmongOthers, selling, withCard];
-  const control = ranked.map(visible).find(Boolean) || ranked.flat()[0];
+  const ranked = [aloneAs(() => isExact), aloneAs(fits), exactAmongOthers, selling];
+  const control = ranked.map(visible).find(Boolean) || ranked.flat()[0] || visible(withCard) || withCard[0];
   if (control) return { control, ...(takesCard(control) ? { select_card: wanted[0] } : {}), reason: null };
 
   const carried = list.filter((entry) => !takesCard(entry)).flatMap(linesOf).filter(isAsked);

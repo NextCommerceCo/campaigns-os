@@ -4889,6 +4889,10 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
     // Another offer or an add-on on the page can have the same card: only one
     // whose pick this button takes along will do.
     const takes = (card) => (control.selector_id ? card.selector_id === control.selector_id : !card.no_card && !card.deferred && !card.standalone_option);
+    const card = resolvePackageCardCandidate((await renderedPackageCardCandidates(page)).filter(takes), choice.select_card);
+    if (card.waits) {
+      throw new Error(`--select-package ${choice.select_card.packageId}: the pick of ${packageCardClickSelector(card)} waits for a button of its own, so "${control.text}" would not take it to the checkout`);
+    }
     cardSelection = await selectPackageCard(page, choice.select_card, selectedCards, takes);
   }
   // The package asked for, else the first one the control adds or takes along.
@@ -5820,6 +5824,8 @@ async function renderedPackageCardCandidates(page, { placement = false } = {}) {
       const candidate = { bundle_id: bundleId, package_id: packageId, items };
       // Names a package without being a card: an add-to-cart button, a price.
       if (!holder) candidate.no_card = true;
+      // Its pick stays out of the cart until a button of its own adds it.
+      if (card.closest('[data-next-selection-mode="select"], [data-next-upsell-context], [data-next-upsell]')) candidate.waits = true;
       let standaloneOption = false;
       if (isOptionCard) {
         const optionId = card.getAttribute("data-next-option") || "";

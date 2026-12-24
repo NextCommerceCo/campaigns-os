@@ -1484,7 +1484,7 @@ test("a card matches <pkg>:<qty> by any one of its declared items, preferring a 
 test("strict package selection reads bundle composition from rendered card markup", async () => {
   const { renderedPackageCardCandidates } = __qaBrowserTestHooks;
   const node = (attrs, children = {}) => ({
-    closest() { return this.card || this; },
+    closest(selector) { return selector.includes("data-next-upsell") ? null : this.card || this; },
     hasAttribute(name) { return Object.hasOwn(attrs, name); },
     getAttribute(name) { return attrs[name] ?? null; },
     querySelector(selector) { return children[selector] || null; },

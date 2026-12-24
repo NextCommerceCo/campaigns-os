@@ -20,8 +20,9 @@
 //   6. Multi-step checkout (campaigns-os#641): a swap-mode
 //      `[data-next-bundle-card]` click replaces the cart with its
 //      `data-next-bundle-items` (or the package it names), `data-next-quantity`
-//      times, a `[data-next-action="checkout"]` control navigates to its
-//      `data-next-url`, a `form[data-next-checkout-step]` submit navigates to
+//      times, and one in an upsell or a `data-next-selection-mode="select"`
+//      selector leaves the cart alone; a `[data-next-action="checkout"]` control
+//      navigates to its `data-next-url`, a `form[data-next-checkout-step]` submit navigates to
 //      that step URL only when the fields named by
 //      `data-fixture-step-requires` are filled (the SDK's step validation),
 //      and `body[data-fixture-main-package]` fills an empty cart the way a
@@ -72,7 +73,7 @@
     var times = Number(card.getAttribute("data-next-quantity") || 1);
     return items.map(function (item) { return { packageId: item.packageId, quantity: item.quantity * times }; });
   }
-  var bundleDefault = document.querySelector('[data-next-bundle-selector] [data-next-bundle-card].next-selected:is([data-next-package-id], [data-next-bundle-items])');
+  var bundleDefault = document.querySelector('[data-next-bundle-selector]:not([data-next-selection-mode="select"]) [data-next-bundle-card].next-selected:is([data-next-package-id], [data-next-bundle-items])');
   if (bundleDefault && !read().length) write(cardLines(bundleDefault));
   document.addEventListener("click", function (event) {
     var card = event.target.closest("[data-next-bundle-card]:is([data-next-package-id], [data-next-bundle-items])");
@@ -80,7 +81,7 @@
     Array.prototype.forEach.call(card.parentNode.querySelectorAll("[data-next-bundle-card]"), function (other) {
       other.classList.toggle("next-selected", other === card);
     });
-    write(cardLines(card));
+    if (!card.closest('[data-next-selection-mode="select"], [data-next-upsell]')) write(cardLines(card));
   });
   document.addEventListener("click", function (event) {
     var control = event.target.closest('[data-next-action="checkout"]');
