@@ -4922,7 +4922,7 @@ async function enterCartViaLanding({ page, checkoutPage, entryPage, selectedPack
   const enteredCards = await entryPageCards(page, control);
   if (control.kind === "checkout_button") {
     const isCheckout = (url) => url !== entryUrl && atCheckout(url);
-    if (!held || !await clickHeldButton(page, held, isCheckout, stepLeft)) {
+    if (!held || !await clickHeldButton(page, held, { isEntry: checkoutUrlPredicate(entryUrl), isCheckout, stepLeft })) {
       throw codedError(CART_ENTRY_CODES.ENTRY_CONTROL_MISSING, `"${control.text || "(no text)"}" is gone, hidden or disabled after the pick, and no button with the same address clearly took its place (entry page ${redactUrlQuery(entryPage.url)})`);
     }
   } else {
@@ -5217,10 +5217,11 @@ async function holdCheckoutButton(page, index) {
 // have hidden or taken away, and what they say must not name another one than
 // their order does: otherwise nothing tells whose they are. `sure` is false
 // while the held button can still come back, and when the other one was there
-// before or says something new. A disabled one cannot be pressed yet.
-async function heldButtonNow(page, { address, labels, place, old }) {
+// before or says something new. A disabled one cannot be pressed yet. `unseen`
+// is a new one that is hidden, maybe until it is scrolled to: each in its turn.
+async function heldButtonNow(page, { address, labels, place, old }, turn) {
   const now = await checkoutButtons(page);
-  const state = await now.evaluateHandle((now, { address, labels, place, old: { before = [], twins, drawn } }) => {
+  const state = await now.evaluateHandle((now, { address, labels, place, old: { before = [], twins, drawn }, turn }) => {
     const shown = (node) => now.some((button) => button.visible && button.node === node);
     const wasHidden = ({ node }) => before.some((button) => button.node === node && !button.visible);
     const isNew = ({ node }) => !drawn?.has(node);
@@ -5234,11 +5235,12 @@ async function heldButtonNow(page, { address, labels, place, old }) {
     const held = twins?.[place].node;
     const target = shown(held) ? held : other?.node;
     const sure = target === held || Boolean(other && !held?.isConnected && isNew(other) && alike(other));
-    return { href: location.href, sure, target: target?.matches(":disabled") ? null : target };
-  }, { address, labels, place, old });
+    const hidden = now.filter((button) => !button.visible && button.address === address && isNew(button));
+    return { href: location.href, sure, target: target?.matches(":disabled") ? null : target, unseen: hidden[turn % hidden.length]?.node };
+  }, { address, labels, place, old, turn });
   const parts = await state.getProperties();
   const [href, sure] = await Promise.all(["href", "sure"].map((name) => parts.get(name).jsonValue()));
-  return { href, sure, target: parts.get("target")?.asElement() };
+  return { href, sure, target: parts.get("target")?.asElement(), unseen: parts.get("unseen")?.asElement() };
 }
 
 // Presses the held button after the picks. A pick can add or remove a link
@@ -5248,16 +5250,22 @@ async function heldButtonNow(page, { address, labels, place, old }) {
 // long again. One that is not surely the same button is pressed only after the
 // whole 8 seconds. Resolves to false when there is none to press, also because
 // the page has opened the checkout by itself: nothing tells with which pick.
-async function clickHeldButton(page, held, isCheckout, stepLeft) {
+async function clickHeldButton(page, held, { isEntry, isCheckout, stepLeft }) {
   const timeLeft = () => Math.min(stepLeft() - 500, 8000);
   const start = Date.now();
   const deadline = start + timeLeft();
   let failure = null, last = false;
+  // A page load takes the elements of before away. Only the entry page, loaded
+  // again, can still have the button: one on another page is another button.
+  const afterLoad = async (turn) => {
+    const state = await heldButtonNow(page, { ...held, old: {} }, turn);
+    return isEntry(state.href) ? state : { href: state.href };
+  };
   // Some pages keep a button hidden until it is scrolled to.
   await scrollControlIntoView(held.button);
-  for (;;) {
-    const { href, sure, target } = await heldButtonNow(page, held)
-      .catch(() => heldButtonNow(page, { ...held, old: {} }))
+  for (let turn = 0; ; turn += 1) {
+    const { href, sure, target, unseen } = await heldButtonNow(page, held, turn)
+      .catch(() => afterLoad(turn))
       .catch(() => ({ href: safePageUrl(page) }));
     const left = isCheckout(href);
     if (failure && (left || (last && target))) throw failure;
@@ -5271,6 +5279,8 @@ async function clickHeldButton(page, held, isCheckout, stepLeft) {
         failure = error;
         last = Date.now() >= deadline;
       }
+    } else if (unseen) {
+      await scrollControlIntoView(unseen);
     }
     await page.waitForTimeout(250);
   }
@@ -5845,10 +5855,11 @@ async function selectRequestedPackages(page, requested, cards = []) {
 
 // The pick of a data-next-selection-mode="select" or data-next-defer selector,
 // or of an upsell's card, is in the cart only when a button or the page's own
-// script puts it there. Without it the order would hold what was picked before.
-// All such picks have to be there at the same time: one can push another out.
-// `cards` holds one card per requested item. A package that several of them
-// sell counts for each. Resolves to false when there is no such pick.
+// script puts it there. Without it the order would hold what was picked before,
+// and it can push any other pick out. So with such a pick all of them have to
+// be there at the same time. `cards` holds one card per requested item. A
+// package that several of them sell counts for each. Resolves to false when
+// there is no such pick.
 async function requirePicksInCart(page, requested, cards, stepEnds) {
   const itemsOf = (card) => {
     if (card.items?.length) return card.items;
@@ -5860,17 +5871,18 @@ async function requirePicksInCart(page, requested, cards, stepEnds) {
   const waiting = chosen.filter((card) => card.waiting);
   if (!waiting.length) return false;
   const refs = `--select-package ${requested.map((item) => item.packageId).join(",")}`;
-  const unnamed = waiting.find((card) => !itemsOf(card).length);
+  const unnamed = chosen.find((card) => !itemsOf(card).length);
   if (unnamed) throw new Error(`${refs}: ${packageCardClickSelector(unnamed)} names no package, so nothing shows whether its pick is in the cart`);
-  const awaited = waiting.flatMap(itemsOf).map((item) => item.package_id);
-  const items = chosen.flatMap(itemsOf).filter((item) => awaited.includes(item.package_id));
+  const items = chosen.flatMap(itemsOf);
   const deadline = Math.min(Date.now() + DEFAULT_SETTLE_TIMEOUT_MS, stepEnds - 500);
   for (;;) {
     const units = await page.evaluate(sdkCartUnitsScript()).catch(() => null);
     if (cartHoldsItems(units, items)) return true;
     if (Date.now() >= deadline) {
       const held = units && Object.entries(units).map(([id, count]) => `${id}:${count}`).join(", ");
-      const pick = `the pick of ${waiting.map(packageCardClickSelector).join(" and ")}, which a button of its own or the page's script has to put there`;
+      const missing = chosen.filter((card) => !cartHoldsItems(units, itemsOf(card)));
+      const named = missing.length ? missing : chosen;
+      const pick = `the pick of ${named.map(packageCardClickSelector).join(" and ")}${named.some((card) => card.waiting) ? ", which a button of its own or the page's script has to put there" : ""}`;
       throw new Error(`${refs}: ${units ? `the cart holds ${held || "nothing"} and not` : "the cart's lines cannot be read to find"} ${pick}`);
     }
     await page.waitForTimeout(250);

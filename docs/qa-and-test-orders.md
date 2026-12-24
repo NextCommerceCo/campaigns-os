@@ -1946,11 +1946,12 @@ whatever lies in its old place. While that button is switched off (`disabled`), 
 or off the page, it waits for it for up to 8 seconds. When the page has taken it away and
 drawn it anew, with the same text or picture and the same address (`data-next-action`,
 `data-next-selector-id`, `data-next-url`, `data-next-go`, `href`), the new one is pressed
-at once. When the new one says something else, such as a price, it is pressed once the
-time is up, and so is a button that was hidden before and says the same. Any other button
-with that address can be another offer's and is not pressed. The step fails when none
-comes, also when the page then opens the checkout by itself, and when several come and
-their number, their order and what they say do not settle which one it is. The runner then
+at once, also when the pick loads the entry page again. When the new one says something
+else, such as a price, it is pressed once the time is up, and so is a button that was
+hidden before and says the same. Any other button with that address can be another offer's
+and is not pressed. The step fails when none comes, also when the page then opens the
+checkout or another page by itself, and when several come and their number, their order
+and what they say do not settle which one it is. The runner then
 **waits for the page to reach the checkout URL** — the SDK owns
 that navigation through `data-next-url`, or `data-next-go` in SDK 0.5 markup;
 the runner never opens the checkout itself after the click, because a fresh
@@ -2138,15 +2139,15 @@ Two flags target funnels the default-tier drive cannot prove:
   of silently driving the pre-selected default tier. The click does not put a card
   in the cart that is in a `data-next-selection-mode="select"` or `data-next-defer`
   selector, or in an upsell block: a button of its own or the page's script has to.
-  For such cards the runner reads the cart right before it presses the pay button.
-  When the cart does not hold all of them at the same time, each package at the
-  cards' quantity, within 5 seconds, `order_submitted` fails and no order starts. A
-  page whose script turns two picks into one other package (a scent and a plan, say)
-  therefore fails: leave the flag out there and pick in the page's address, when it
-  takes one. A card that names no package fails as well. The runner reads
-  `next.snapshot()` (SDK 0.5) or `next.getCartData()` (0.4.37 and later); an SDK
-  before that lists the cart only in its debugger, so there such a card fails unless
-  the page turns the debugger on. A bundle ref remains an
+  When one of the picked cards is such a card, the runner reads the cart right before
+  it presses the pay button. When the cart does not hold all picked cards at the same
+  time, each package at the cards' quantity, within 5 seconds, `order_submitted` fails
+  and no order starts. A page whose script turns two picks into one other package (a
+  scent and a plan, say) therefore fails: leave the flag out there and pick in the
+  page's address, when it takes one. A card that names no package fails as well. The
+  runner reads `next.snapshot()` (SDK 0.5) or `next.getCartData()` (0.4.37 and
+  later); an SDK before that lists the cart only in its debugger, so there such a
+  card fails unless the page turns the debugger on. A bundle ref remains an
   authoritative identity when exactly one rendered card declares it. Use this
   flag to traverse non-default tiers of a multi-tier selector. `--cart` remains
   the best-effort variant. For a package that bundle cards declare, `--cart

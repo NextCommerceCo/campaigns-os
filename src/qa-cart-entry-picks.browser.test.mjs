@@ -37,7 +37,8 @@ browserTest("select → checkout, a pick that takes a link above the button off 
 });
 
 // Another offer's link comes to lie where the button was, and another offer's
-// button with the same address is on the page all along.
+// button with the same address is on the page all along. On the checkout and the
+// receipt such a control is another page's.
 const CASE = '<a href="/x/checkout/?forcePackageId=9">Buy a case</a>';
 const SAME_ADDRESS = '<button data-next-action="checkout" data-next-url="/x/checkout/" onclick="next.swapCart([{ packageId: 9, quantity: 3 }])">Buy three cases</button>';
 const REDRAWN = '<button data-next-action="checkout" data-next-url="/x/checkout/">Checkout now</button>';
@@ -47,8 +48,8 @@ const LINK = '<a href="/x/checkout/">Checkout now</a>';
 const ICON = (button) => button.replace(/>(.*)</, ' aria-label="$1"><svg width="90" height="30"></svg><');
 const WIDGET = `<pay-later></pay-later><script>customElements.define("pay-later", class extends HTMLElement {
   connectedCallback() { this.attachShadow({ mode: "open" }).innerHTML = '<a href="#terms">Pay later</a>'; } });</script>`;
-const SHOWN_BY_SCROLL = `<script>{ const box = document.getElementById("buy").lastChild;
-  new IntersectionObserver((seen) => { if (seen[0].isIntersecting) box.style.visibility = ""; }).observe(box); }</script>`;
+const SHOW_BY_SCROLL = `{ const box = document.getElementById("buy").lastChild;
+  new IntersectionObserver((seen) => { if (seen[0].isIntersecting) box.style.visibility = ""; }).observe(box); }`;
 const PICK_FROM_ADDRESS = '<script>if (location.search === "?pack=two") document.querySelectorAll(".card")[1].classList.add("next-selected");</script>';
 const START_AGAIN = `<a href="/x/checkout/" onclick="next.swapCart([{ packageId: 9, quantity: 3 }])">Start again</a>`;
 for (const [name, onPick, lines, buttons = `$&</div>${SAME_ADDRESS}`] of [
@@ -64,13 +65,16 @@ for (const [name, onPick, lines, buttons = `$&</div>${SAME_ADDRESS}`] of [
   ["loads the page again, with the pick in its address: the button there is pressed", 'location.search = "?pack=two";', [[["Package 2", 1]]], `$&</div>${SAME_ADDRESS}${PICK_FROM_ADDRESS}`],
   ["switches a link off by its href and then draws it anew: the new one is pressed", `buy.firstChild.removeAttribute("href"); setTimeout(() => { buy.innerHTML = '${LINK}'; }, 1500);`, [[["Package 2", 1]]], `${LINK}</div>`],
   ["changes nothing, on a page with a link in a web component above the button: the button is pressed", "", [[["Package 2", 1]]], `${WIDGET}$&</div>`],
-  ["changes nothing, on a page that shows the button once it is scrolled to: the button is pressed", "", [[["Package 2", 1]]], `<p style="height:3000px"></p><div style="visibility:hidden">$&</div></div>${SHOWN_BY_SCROLL}`],
+  ["changes nothing, on a page that shows the button once it is scrolled to: the button is pressed", "", [[["Package 2", 1]]], `<p style="height:3000px"></p><div style="visibility:hidden">$&</div></div><script>${SHOW_BY_SCROLL}</script>`],
+  ["draws the button anew and shows it once it is scrolled to: the new one is pressed", `buy.lastChild.outerHTML = '<div style="visibility:hidden">${REDRAWN}</div>'; ${SHOW_BY_SCROLL}`, [[["Package 2", 1]]], `<p style="height:3000px"></p><div>$&</div></div>${SAME_ADDRESS}`],
   ["draws a link around a floated picture anew, and one nobody could see is gone: it is pressed", "buy.innerHTML = buy.firstChild.outerHTML;", [[["Package 2", 1]]], `${PICTURE}${PICTURE.replace("float:left", "$&;visibility:hidden")}</div><p style="clear:both">`],
   ["hides the button and shows its twin a moment later: the twin is pressed", "buy.firstChild.hidden = true; setTimeout(() => { buy.lastChild.hidden = false; }, 1500);", [[["Package 2", 1]]], `$&${REDRAWN.replace("<button", "$& hidden")}</div>${SAME_ADDRESS}`],
   ["takes the button and the other offer's away and shows the hidden copy of both: the button in the copy is pressed", "buy.nextElementSibling.hidden = false; buy.remove();", [[["Package 2", 1]]], `$&${SAME_ADDRESS}</div><div hidden>${REDRAWN}${SAME_ADDRESS}</div>`],
   ["hides the button for a moment and swaps the other offer's for its twin: it is waited for", "buy.firstChild.hidden = buy.nextElementSibling.hidden = true; buy.nextElementSibling.nextElementSibling.hidden = false; setTimeout(() => { buy.firstChild.hidden = false; }, 1500);", [[["Package 2", 1]]], `$&</div>${SAME_ADDRESS}${SAME_ADDRESS.replace("<button", "$& hidden")}`],
   ["hides the button for a moment and gives the other offer's its address: it is waited for", `buy.firstChild.hidden = true; buy.nextElementSibling.setAttribute("data-next-url", "/x/checkout/"); setTimeout(() => { buy.firstChild.hidden = false; }, 1500);`, [[["Package 2", 1]]], `$&</div>${SAME_ADDRESS.replace('url="/x/checkout/', "$&?offer=case")}`],
   ["takes the button away and opens the checkout itself: the step stops, and no order starts", `buy.innerHTML = '${CASE}'; setTimeout(() => { location.href = "/x/checkout/?forcePackageId=9:1"; }, 1500);`, [], `${LINK}</div>`],
+  ["draws the button anew with another text and shows it once it is scrolled to, below another offer's that stays hidden: the new one is pressed", `buy.lastChild.outerHTML = '<div hidden>${SAME_ADDRESS}</div><div style="visibility:hidden">${OTHER_TEXT}</div>'; ${SHOW_BY_SCROLL}`, [[["Package 2", 1]]], `<p style="height:3000px"></p><div>$&</div></div>`],
+  ["holds the button back and then opens another page with one like it: the step stops, and no order starts", 'buy.firstChild.disabled = true; setTimeout(() => { location.href = "/x/receipt/"; }, 1500);', [], "$&</div>"],
   ["disables the button for good: the step stops, and no order starts", "buy.firstChild.disabled = true;", []],
   ["shows another offer's button and draws its own anew: the new one is pressed", "buy.firstChild.hidden = false; buy.lastChild.replaceWith(buy.lastChild.cloneNode(true));", [[["Package 2", 1]]], `${SAME_ADDRESS.replace("<button", "$& hidden")}$&</div>`],
   ["draws the button anew with another text and shows another offer's with the old one: the step stops, and no order starts", `buy.firstChild.outerHTML = '${OTHER_TEXT}'; buy.lastChild.hidden = false;`, [], `$&${SAME_ADDRESS.replace("<button", "$& hidden").replace("Buy three cases", "Checkout now")}</div>`],
@@ -84,7 +88,8 @@ for (const [name, onPick, lines, buttons = `$&</div>${SAME_ADDRESS}`] of [
     const script = `<script>document.querySelectorAll(".card")[1].addEventListener("click", () => { const buy = document.getElementById("buy"); ${onPick} });</script>`;
     const select = (html) => html.replace(/<div class="card[^]*<\/div>/, cards).replace(/<a href=.*<\/a>/, "").replace(/<button.*<\/button>/, `<div id="buy">${buttons}${script}`);
     const checkout = (html) => html.replace("</main>", `${START_AGAIN}$&`);
-    const { steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2" }, { select, checkout });
+    const receipt = (html) => html.replace("</main>", `${SAME_ADDRESS.replace("Buy three cases", "Checkout now")}$&`);
+    const { steps, server } = await runMultiStep("select-bundle-entry", selectTopologies, { "select-package": "2" }, { select, checkout, receipt });
     const { status, error } = stepsByName(steps).entered_via_landing;
     assert.deepEqual([status, orderedLines(server)], [lines.length ? "ok" : "failed", lines], error);
     if (!lines.length) assert.match(error, /^cart_entry_control_missing: "Checkout now" is gone, hidden or disabled after the pick, and no button with the same address clearly took its place/);
@@ -115,6 +120,8 @@ const codeBoxWithPick = `<script>addEventListener("input", () => setTimeout(() =
   ${inCart(1)}; document.querySelector("form > button").insertAdjacentHTML("beforebegin", '<input name="promo_code"><button onclick="event.preventDefault()">Apply</button>');
 }, 4000), { once: true });</script>`;
 const third = (card) => card.replaceAll('"extra"', '"third"').replace('"packageId":2', '"packageId":3');
+// A card whose pick the SDK puts in the cart at once.
+const plainCard = third(waitingCard()).replace(' data-next-selection-mode="select"', "");
 // Two kits with package 7 in both, and a page script that fills the cart.
 const kits = (sevens) => ["extra", "third"].map((id, index) => waitingCard().replaceAll('"extra"', `"${id}"`)
   .replace("[{", `[{"packageId":7,"quantity":1},{`).replace('"packageId":2', `"packageId":${index + 2}`)).join("")
@@ -127,6 +134,7 @@ for (const [name, markup, refusal, page = (html) => html, picks = "2", bought = 
   ["waits for a button of its own (a data-next-defer selector)", deferredOption, "the cart holds 1:1 and not the pick of"],
   ["comes into the cart twice", waitingCard(` onclick="${inCart(2)}"`), "the cart holds 2:2 and not the pick of"],
   ["is pushed out of the cart by the next one", waitingCard(swapLater(2)) + third(waitingCard(swapLater(3))), "the cart holds 3:1 and not the pick of", undefined, "2,3"],
+  ["pushes the one beside it, which does not wait, out of the cart", plainCard + waitingCard(swapLater(2)), 'the cart holds 2:1 and not the pick of [data-next-bundle-id="third"]', undefined, "3,2"],
   ["is pushed out of the cart while the pay button is still hidden", waitingCard(` onclick="${inCart(1)}"`) + refill, "the cart holds 1:1 and not the pick of", payHidden],
   ["is no longer marked as waiting once it is clicked", deferredOption.replace('option="extra"', `$& onclick="setTimeout(() => this.parentNode.removeAttribute('data-next-defer'))"`), "the cart holds 1:1 and not the pick of"],
   ["also serves the next item, and is no longer marked as waiting then", deferredOption.replace('items="2"', 'items="2,3"').replace('option="extra"', `$& onclick="setTimeout(() => this.parentNode.removeAttribute('data-next-defer'))"`)
@@ -137,9 +145,11 @@ for (const [name, markup, refusal, page = (html) => html, picks = "2", bought = 
   ["has the older bundle id of the next one's", slots, "the cart holds 3:1 and not the pick of", undefined, "2,3"],
   ["shares a package with the next one's, and one unit is missing", kits(1), "the cart holds 2:1, 3:1, 7:1 and not the pick of", undefined, "extra,third"],
   ["has a card that says nothing about what it sells", waitingCard().replace('id="extra" data-next-bundle-items=\'[{"packageId":2,"quantity":1}]', 'id="1" data-next-bundle-items=\'[]'), '[data-next-bundle-id="1"] names no package', undefined, "1"],
+  ["stands beside a card that says nothing about what it sells", plainCard.replace('[{"packageId":3,"quantity":1}]', "[]") + waitingCard(` onclick="${inCart(1)}"`), '[data-next-bundle-id="third"] names no package', undefined, "third,2"],
   ["cannot be looked up in the cart", `${waitingCard(` onclick="${inCart(1)}"`)}<script>addEventListener("load", () => { delete window.nextDebug; });</script>`, "the cart's lines cannot be read to find the pick of"],
   ["shares a package with the next one's", kits(2), null, undefined, "extra,third", [["Package 7", 2], ["Package 2", 1], ["Package 3", 1]]],
   ["is put in the cart by the page's own script", waitingCard(swapLater(2)), null],
+  ["is put in the cart beside the one that does not wait", plainCard + waitingCard(' onclick="next.swapCart([3, 2].map((packageId) => ({ packageId, quantity: 1 })))"'), null, undefined, "3,2", [["Package 3", 1], ["Package 2", 1]]],
   ["is put in the cart as a code box comes above a plain pay button", waitingCard() + codeBoxWithPick, null, (html) => guideCheckout(html)],
   ["is put in the cart by the button that opens the form", waitingCard() + formOpener, null, formShut],
   ["is put in the cart by the button that brings the parked form on screen", waitingCard(), null, formParked],

@@ -766,7 +766,10 @@ export function sdkCartUnitsScript() {
     const current = attempt(() => window.next.snapshot().cart.lines);
     const lines = Array.isArray(current) ? current : [
       attempt(() => window.next.getCartData().cartLines), // cart-readiness-contract:allow
-      attempt(() => window.nextDebug.stores.cart.getState().items),
+      attempt(() => {
+        const store = window.nextDebug.stores.cart;
+        return (typeof store.getState === "function" ? store.getState() : store).items;
+      }),
     ].find((list) => Array.isArray(list) && list.length);
     if (!lines && attempt(() => window.next.getCartCount()) !== 0) return null;
     const units = {};

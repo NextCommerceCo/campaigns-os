@@ -681,6 +681,7 @@ test("the cart's packages are read from the SDK's own lines, and a list an older
   assert.equal(unitsIn(older([], 2)), "null");
   const debug = { stores: { cart: { getState: () => ({ items: [{ packageId: 7, quantity: 2 }] }) } } };
   assert.equal(unitsIn({ ...older([], 2), nextDebug: debug }), '{"7":2}');
+  assert.equal(unitsIn({ ...older([], 2), nextDebug: { stores: { cart: debug.stores.cart.getState() } } }), '{"7":2}');
   assert.equal(unitsIn({ ...current([]), nextDebug: debug }), "{}");
   assert.equal(unitsIn({}), "null");
 });
