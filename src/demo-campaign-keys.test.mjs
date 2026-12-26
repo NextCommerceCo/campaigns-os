@@ -61,8 +61,10 @@ for (const demoKey of DEMO_KEYS) {
     const [finding] = refused.findings;
     assert.match(finding.message, /^_site\/example-campaign\/config\.js is bound to a starter-template demo campaign key/);
     assert.equal(finding.message.split(". ").length, 2, "two sentences");
-    assert.match(finding.message, /npm run config/);
-    assert.match(refused.required_actions[0].description, /npm run config/);
+    // The config file leads: `npm run config` needs an interactive terminal.
+    const fix = /Put the merchant campaign's own key in src\/<slug>\/assets\/config\.js \(or run `npm run config` in an interactive terminal\), then rebuild\.$/;
+    assert.match(finding.message, fix);
+    assert.match(refused.required_actions[0].description, fix);
 
     // A raw family render (doctor --built) is not refused.
     assert.equal(evaluateCampaignIdentity({ pages: [builtPage(demoKey)] }).status, "pass");

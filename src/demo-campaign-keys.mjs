@@ -76,8 +76,10 @@ export function isStarterFamilyDemoKey(value, familySlug) {
   return cachedFamiliesByKey.get(value.trim())?.has(slug) === true;
 }
 
-// The how-to-fix sentence every refusal ends with.
-export const DEMO_CAMPAIGN_KEY_FIX = "Bind the merchant's campaign with `npm run config` (or put the campaign's own key in assets/config.js), then rebuild.";
+// The how-to-fix sentence every refusal ends with. The file comes first because
+// `npm run config` prompts: with no interactive terminal it can exit 0 and
+// leave the demo key in place.
+export const DEMO_CAMPAIGN_KEY_FIX = "Put the merchant campaign's own key in src/<slug>/assets/config.js (or run `npm run config` in an interactive terminal), then rebuild.";
 
 // Two sentences: where the demo key is, and how to bind the merchant's campaign.
 export function demoBoundPageMessage(where) {

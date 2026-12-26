@@ -2762,7 +2762,9 @@ QA adds a `demo-campaign-key:<page_id>` blocker when the page declares one, and
 A packet or CampaignSpec that names a demo key as the expected key adds a
 campaign-level `demo-campaign-key:expected` blocker that names where the key
 came from (packet, CampaignSpec or env source). None of these record the key.
-The page rows say to bind the merchant's campaign with `npm run config`.
+The page rows say to put the merchant campaign's own key in
+`src/<slug>/assets/config.js`, or to run `npm run config` in an interactive
+terminal, then rebuild.
 While any of them stands, `--test-order` and `--legacy-api-test-order` start no
 order run, and the blocker says so; with `--test-order` the upsell coverage row
 says it too. A key that a page script puts together is only seen with
