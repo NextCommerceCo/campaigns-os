@@ -2,6 +2,12 @@
 
 Notable supported-surface changes are recorded here.
 
+## [1.72.3+agent.1] - 2026-12-26
+
+### Fixed
+
+- The demo-key refusal in `doctor` and `qa run` tells you to put the merchant campaign's own key in `src/<slug>/assets/config.js` first, and offers `npm run config` only for an interactive terminal. Without one, that command can exit successfully and leave the demo key in place. What is refused does not change (#701).
+
 ## [1.72.3] - 2026-12-24
 
 This release makes doctor, QA and test orders work on funnels written in Campaign Cart SDK 0.5 markup, and publishes the sections on `main` since 1.72.2 (`1.72.2+agent.1` to `agent.11`). No command or flag is added or removed. A funnel nobody changed can get another result than on 1.72.2: `doctor` and `qa run` refuse pages that still carry a starter demo campaign key, `--select-package` picks an older bundle card by the quantity it sells, and a server error on the order create no longer counts as "no order was created". To take it, pin `@nextcommerce/campaigns-os@1.72.3` and refresh the installed skills to `1.72.3+skills.1`.

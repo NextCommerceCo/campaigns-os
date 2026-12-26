@@ -1032,7 +1032,10 @@ intended) when:
   (`…demo_key_bound`), on both the packet path and `doctor --built`. The keys
   are listed in `contracts/demo-campaign-keys.v0.json`. A page bound to one runs
   against NEXT's demo campaign, so nothing doctor or QA sees on it is about the
-  merchant's. Bind the merchant's campaign with `npm run config`, then rebuild.
+  merchant's. Put the merchant campaign's own key in
+  `src/<slug>/assets/config.js`, then rebuild. `npm run config` does the same
+  in an interactive terminal; without one it can exit successfully and leave
+  the demo key in place.
   `doctor --built` allows a family's own demo key in the toolkit's certified
   fixtures and in the starter catalog's `_site/<family>/` render when its
   verification manifest and family source are present. A merchant build with

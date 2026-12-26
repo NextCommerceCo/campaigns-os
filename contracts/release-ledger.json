@@ -8119,6 +8119,33 @@
         }
       ],
       "entry_sha256": "28c1ebc16a14b20c0dd37c936313f3a5e67ff7a5cc77e6516837718f6bbc5271"
+    },
+    {
+      "id": "RL-0411",
+      "sequence": 393,
+      "date": "2026-12-26",
+      "kind": "release",
+      "surface_version": null,
+      "changelog_section": "1.72.3+agent.1",
+      "changelog_sha256": "b55f1e3c0165e9ceb073ec426bea710d39c15056eb755cf7a14ab9177965b7e6",
+      "agent_impact": "When doctor or qa run refuses a page bound to a starter demo campaign key, set the merchant campaign's own key in src/<slug>/assets/config.js and rebuild. Do not rely on npm run config without an interactive terminal: it can exit successfully and leave the demo key in place. Issue codes, severities and what is refused are unchanged.",
+      "compatibility": "compatible",
+      "migration": "none",
+      "changes": [
+        {
+          "class": "named_surface",
+          "path": "docs/build-packet.md",
+          "surface_entry": "docs/build-packet.md",
+          "summary": "The demo_key_bound repair names src/<slug>/assets/config.js first and limits npm run config to an interactive terminal."
+        },
+        {
+          "class": "named_surface",
+          "path": "docs/qa-and-test-orders.md",
+          "surface_entry": "docs/qa-and-test-orders.md",
+          "summary": "Describes the reworded repair on the demo-campaign-key page rows."
+        }
+      ],
+      "entry_sha256": "40ab8b46e19a99a122a6f9c3d350c85b8fae85a9a64ed6492202fd85dc989d31"
     }
   ]
 }
